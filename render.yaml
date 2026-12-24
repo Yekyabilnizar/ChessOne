@@ -7,7 +7,10 @@ services:
     buildCommand: npm ci --include=dev && npm run build
     startCommand: npm start
     healthCheckPath: /healthz
+    domains:
+      - chessone.getcomput.com
     envVars:
+      - { key: PUBLIC_URL, value: "https://chessone.getcomput.com" }
       - { key: NODE_VERSION, value: "24" }
       - { key: DATABASE_URL, sync: false }
       - { key: GOOGLE_CLIENT_ID, sync: false }
