@@ -195,7 +195,7 @@ def comb(p, n):
     low = np.array([0, -1, -.55])
     d = up * side + (1 - up) * low
     return unit(d - n * d.dot(n))
-guides = []
+guides, roots = [], []
 pick = rng.choice(len(T), 40000, p=area / area.sum())
 for t in pick:
     if len(guides) == GUIDES: break
@@ -220,7 +220,7 @@ for t in pick:
         loc, nn, _, _ = scalp.find_nearest(Vector(q))
         n = unit(.5 * n + .5 * np.array(nn)); q = np.array(loc) + n * lift * (1 - (1 - min(1, u / .5)) ** 2) * (1 - .25 * u)
         pts.append(q)
-    guides.append(pts)
+    guides.append(pts); roots.append(uv)
 print('garis rambut', ear_y, top_y, max(g[0][2] for g in guides))
 G = np.array(guides); lo, size = G.reshape(-1, 3).min(0), float(np.ptp(G.reshape(-1, 3), 0).max())
 hair = {'count': len(G), 'steps': STEPS, 'lo': lo.tolist(), 'size': size, 'pos': put(np.round((G - lo) / size * 65535), 'u2'), 'center': [0, float(ear_y) + .02, float((lo + G.reshape(-1, 3).max(0))[2] / 2)]}
@@ -262,7 +262,11 @@ for t in rng.choice(len(FT), 100000, p=share):
     for _ in range(3): pts.append(uv_at(pts[-1][0] + d * (.0009 + .0007 * rng.random())))
     line = [xy for _, xy in pts]
     if max(np.hypot(a[0] - b[0], a[1] - b[1]) for a, b in zip(line, line[1:])) < 40: pen.line(line, fill=int(110 + 110 * rng.random()), width=int(rng.integers(1, 4)))
-Image.fromarray(np.asarray(ink.resize((2048, 2048), Image.LANCZOS))).save(sys.argv[3])
+# Kulit di bawah akar rambut ikut digelapkan supaya garis rambutnya lembut (saluran hijau).
+under = Image.new('L', (2048, 2048)); pen = ImageDraw.Draw(under)
+for u in roots:
+    x, y = u[0] * 2048, (1 - u[1]) * 2048; pen.ellipse((x - 15, y - 15, x + 15, y + 15), fill=255)
+Image.merge('RGB', (ink.resize((2048, 2048), Image.LANCZOS), under.filter(ImageFilter.GaussianBlur(9)), Image.new('L', (2048, 2048)))).save(sys.argv[3])
 
 bones = [{'name': b, 'parent': KEEP.index(kept(parents[b])) if parents[b] else -1, 'at': (joint(heads[b]) / 10).round(5).tolist(), 'to': (joint(tails[b]) / 10).round(5).tolist()} for b in KEEP]
 head = json.dumps({'bones': bones, 'eyes': {k: v.tolist() for k, v in eye.items()}, 'parts': parts, 'hair': hair}, separators=(',', ':')).encode()

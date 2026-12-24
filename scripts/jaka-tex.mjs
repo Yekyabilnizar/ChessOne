@@ -8,7 +8,7 @@ const S = 2048, rgb = (file) => sharp(`${from}/${file}.jpg`).resize(S, S).remove
 const skin = await rgb('skin_young_asian_male').raw().toBuffer({ resolveWithObject: true })
 const [a, b] = await Promise.all(['skin_young_asian_male', 'skin_young_asian_male_bare'].map((f) => rgb(f).blur(5).raw().toBuffer()))
 // Goresan kumis dan janggut dari art/jaka.py, dengan bayangan tipis di sekelilingnya.
-const beard = await sharp(process.argv[3]).toColourspace('b-w').raw().toBuffer(), haze = await sharp(process.argv[3]).toColourspace('b-w').blur(5).raw().toBuffer()
+const beard = await sharp(process.argv[3]).extractChannel(0).raw().toBuffer(), haze = await sharp(process.argv[3]).extractChannel(0).blur(5).raw().toBuffer(), under = await sharp(process.argv[3]).extractChannel(1).raw().toBuffer()
 for (let i = 0; i < skin.data.length; i += 3) {
   const d = skin.data, red = Math.max(0, d[i] - d[i + 1] - 42)
   d[i] -= red * .22; d[i + 1] += red * .3; d[i + 2] += red * .22
@@ -16,7 +16,7 @@ for (let i = 0; i < skin.data.length; i += 3) {
   d[i] *= .9; d[i + 1] *= .84; d[i + 2] *= .84
   const h = Math.min(1, beard[i / 3] / 255 * .9 + haze[i / 3] / 255 * .55)
   ;[26, 19, 16].forEach((c, k) => { d[i + k] += (c - d[i + k]) * h })
-  const t = Math.min(1, Math.max(0, (Math.max(Math.abs(a[i] - b[i]), Math.abs(a[i + 1] - b[i + 1]), Math.abs(a[i + 2] - b[i + 2])) - 9) / 30)) * .88
+  const t = Math.max(under[i / 3] / 255 * .8, Math.min(1, Math.max(0, (Math.max(Math.abs(a[i] - b[i]), Math.abs(a[i + 1] - b[i + 1]), Math.abs(a[i + 2] - b[i + 2])) - 9) / 30)) * .88)
   ;[34, 26, 22].forEach((c, k) => { d[i + k] += (c - d[i + k]) * t })
 }
 await save(sharp(skin.data, { raw: skin.info }), 'skin', S, 84)
