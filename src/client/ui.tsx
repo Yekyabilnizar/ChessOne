@@ -27,6 +27,13 @@ const ICONS: Record<string, string> = {
   right: 'M8.5 4 6 6.5 11.5 12 6 17.5 8.5 20l8-8Z',
   copy: 'M8 2h12v14h-3v5H4V7h4Zm2.5 2.5V7H17v6.5h.5v-9Z',
   chat: 'M3 3h18v13h-9l-5 5v-5H3Zm4 5v2.5h10V8Z',
+  puzzle: 'M9 3a2.5 2.5 0 0 1 5 0v2h5a1 1 0 0 1 1 1v4h-1.500a2.5 2.5 0 0 0 0 5H20v5a1 1 0 0 1-1 1h-5v-1.500a2.5 2.500 0 0 0-5 0V21H4a1 1 0 0 1-1-1v-5h1.500a2.500 2.500 0 0 0 0-5H3V6a1 1 0 0 1 1-1h5Z',
+  hanger: 'M12 3a3.500 3.500 0 0 1 1.500 6.660V11l8 5.800A2 2 0 0 1 20.300 20.500H3.700A2 2 0 0 1 2.500 16.800l8-5.800V7.900H12A1.500 1.500 0 1 0 10.500 6.400h-2A3.500 3.500 0 0 1 12 3Zm0 9.900L5.700 17.500h12.600Z',
+  users: 'M8.500 4a4 4 0 1 1 0 8 4 4 0 0 1 0-8Zm7.500 1a3.500 3.500 0 1 1-1.300 6.700 6 6 0 0 0 .2-6.600A3.500 3.500 0 0 1 16 5ZM1.500 20c0-4.300 3-6.500 7-6.500s7 2.200 7 6.500Zm16 0c0-2.600-.8-4.700-2.200-6.200 3.900-.3 7.200 1.800 7.200 6.200Z',
+  plus: 'M10.300 4h3.400v6.300H20v3.400h-6.300V20h-3.400v-6.300H4v-3.400h6.300Z',
+  share: 'M17 2.500a3.500 3.500 0 1 1-2.600 5.800l-5 2.800a3.500 3.500 0 0 1 0 1.800l5 2.800a3.500 3.500 0 1 1-1.100 2l-5.100-2.900a3.500 3.500 0 1 1 0-5.600l5.100-2.900A3.500 3.500 0 0 1 17 2.500Z',
+  chart: 'M3 3h3v15h15v3H3Zm5 11 4-5 3.500 3L20 5.500l2 1.500-6 9-4-3-2.500 3Z',
+  start: 'm6 3.500 14 8.500-14 8.500Z',
   exit: 'M4 3h10v3H7v12h7v3H4Zm12 4 5 5-5 5v-3.5h-6v-3h6Z',
 }
 export const Icon = ({ n }: { n: string }) => <svg className="icon" viewBox="0 0 24 24" aria-hidden><path d={ICONS[n]} fill="currentColor" fillRule="evenodd" /></svg>
@@ -67,9 +74,9 @@ export function Confirm({ title, text, yes, onYes, onNo }: { title: string; text
 
 const MEDAL = ['p', 'p', 'n', 'b', 'r', 'q', 'k', 'k']
 /** Lencana tingkatan: bidak di atas warna skin tingkat itu. */
-export function Medal({ cp, color = 'w' }: { cp: number; color?: Color }) {
+export function Medal({ cp, color = 'w', frame }: { cp: number; color?: Color; frame?: string | null }) {
   const i = tierIndex(cp), t = TIERS[i]
-  return <span className={`medal t${i}`} title={t.name}><img src={hdPiece(MEDAL[i], color, t.skin.id)} alt={`Tingkat ${t.name}`} /></span>
+  return <span className={`medal t${i} ${frame ? `f-${frame}` : ''}`} title={t.name}><img src={hdPiece(MEDAL[i], color, t.skin.id)} alt={`Tingkat ${t.name}`} /></span>
 }
 export const Bar = ({ v, className = '' }: { v: number; className?: string }) => <span className={`bar ${className}`}><i style={{ width: `${Math.max(0, Math.min(1, v)) * 100}%` }} /></span>
 export const Segments = <T extends string | number>({ value, options, onChange, label }: { value: T; options: [T, string][]; onChange: (v: T) => void; label: string }) => (

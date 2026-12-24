@@ -11,7 +11,12 @@ Main di https://chessone.getcomput.com
 - **Classic**: lawan komputer (5 tingkat) dan dua pemain satu perangkat, semuanya tanpa internet. Secara online bisa mencari lawan atau main bareng teman lewat kode. Classic menaikkan level saja.
 - **Ranked**: 10 menit per pemain, lawan dipilih dari yang Chess Point-nya terdekat. Menaikkan level dan Chess Point (CP). Bila 15 detik belum ada lawan, pemain bisa memilih bot dengan perubahan CP setengahnya.
 - **Akun**: tamu atau Google. Akun tamu bisa dinaikkan menjadi akun Google tanpa kehilangan kemajuan.
-- **Profil**: statistik, grafik CP, 16 pencapaian, dan riwayat pertandingan.
+- **Turnamen custom**: siapa pun bisa mengadakan turnamen gugur, liga, atau Swiss untuk 3 sampai 32 pemain, dengan waktu, batas ronde, jadwal, dan undangan sendiri. Undian, papan, dan klasemen berjalan otomatis.
+- **Teman dan klub**: tambah teman lewat kode, lihat siapa yang online, tantang langsung, dan bandingkan poin pekanan antaranggota klub.
+- **Teka-teki**: satu soal skakmat setiap hari dengan hitungan hari beruntun, dan ratusan soal latihan.
+- **Putar ulang**: setiap pertandingan bisa diputar ulang, dianalisis, dibagikan lewat tautan, dan disalin sebagai PGN.
+- **Lemari**: papan, set bidak, jas Jaka, bingkai profil, dan gelar yang bisa dipadukan.
+- **Profil**: statistik, grafik CP, 20 pencapaian, dan riwayat pertandingan.
 - **Offline**: hasil main offline disimpan di perangkat dan dikirim saat tersambung lagi.
 
 ## Level, Chess Point, dan papan
@@ -63,6 +68,7 @@ Server menyimpan antrean dan pertandingan yang berjalan di memori, jadi jalankan
 ## Susunan kode
 
 - `src/shared`: mesin catur, aturan XP dan CP, format pesan. Dipakai bersama oleh aplikasi dan server.
+- `src/shared/tourney.ts`: aturan turnamen. `src/shared/puzzles.json`: bank teka-teki, dibuat dan dibuktikan oleh `scripts/puzzles.ts`.
 - `src/client`: tampilan (React). Gaya bidak bisa dipilih: 3D atau 2D.
 - `src/server`: akun, pertandingan online (WebSocket), dan database.
 - `android`: proyek Android (Capacitor).

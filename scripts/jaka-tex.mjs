@@ -20,10 +20,10 @@ const { data, info } = await sharp(`${from}/outfit_toigo_suit_with_dinner_jacket
 const JACKET = [[0, 0, 174, 396], [328, 0, 674, 398], [405, 690, 682, 1012]], map = Buffer.alloc(data.length)
 for (let y = 0; y < 1024; y++) for (let x = 0; x < 1024; x++) {
   const i = (y * 1024 + x) * 3, v = (data[i] + data[i + 1] + data[i + 2]) / 3, weave = ((x + y) % 4 < 2 ? 1.5 : -1.5)
-  let rough = .85
-  if (v >= 120 && JACKET.some(([l, t, r, u]) => x >= l && x < r && y >= t && y < u)) { data[i] = 27 + weave; data[i + 1] = 28 + weave; data[i + 2] = 31 + weave; rough = .78 }
+  let rough = .85, dye = 0
+  if (v >= 120 && JACKET.some(([l, t, r, u]) => x >= l && x < r && y >= t && y < u)) { data[i] = 27 + weave; data[i + 1] = 28 + weave; data[i + 2] = 31 + weave; rough = .78; dye = 255 }
   else if (v < 80) { data[i] = 15; data[i + 1] = 15; data[i + 2] = 17; rough = .36 }
-  map[i + 1] = rough * 255
+  map[i + 1] = rough * 255; map[i + 2] = dye
 }
 await save(sharp(data, { raw: info }), 'suit', 1024, 88)
 await save(sharp(map, { raw: info }), 'suit-map', 512, 80)

@@ -6,7 +6,8 @@ import { WebSocket } from 'ws'
 import { createApp } from '../src/server/app'
 import { openStore, type Store } from '../src/server/db'
 import type { ClientMsg, GameView, ServerMsg } from '../src/shared/protocol'
-import type { Profile } from '../src/shared/progress'
+import { dayNumber, type Profile } from '../src/shared/progress'
+import { dailyPuzzle } from '../src/shared/puzzles'
 
 let store: Store, app: ReturnType<typeof createApp>, fake: Server, base = '', sub = 'g-1'
 
@@ -148,5 +149,97 @@ describe('pertandingan online', () => {
     expect((await a2.game(() => true)).id).toBe(s.id)
     a2.ws.close()
     expect((await b.game((g) => !!g.over)).over).toMatchObject({ reason: 'abandon' })
+  })
+})
+
+describe('komunitas', () => {
+  const make = async (name: string) => { const g = await guest(name), p = new Player(g.token); await p.until('ready'); return Object.assign(p, { id: g.profile.id }) }
+
+  it('menghubungkan teman lewat kode lalu mempertandingkan tantangan', async () => {
+    const [a, b] = [await make('Ani'), await make('Beni')]
+    expect((await api('POST', '/api/friends', { code: 'SALAH1' }, a.token)).status).toBe(404)
+    a.send({ t: 'challenge', to: b.id, minutes: 10 })
+    expect((await a.until('error')).text).toContain('teman')
+    const code = (await api('GET', '/api/friends', undefined, b.token)).body.code
+    expect((await api('POST', '/api/friends', { code: code.toLowerCase() }, a.token)).body.outgoing).toHaveLength(1)
+    expect((await b.until('social', (m) => !!m.text)).text).toContain('Ani')
+    const f = (await api('POST', '/api/friends', { id: a.id }, b.token)).body
+    expect(f.friends[0]).toMatchObject({ name: 'Ani', status: 'online' })
+    expect((await api('GET', `/api/player?id=${b.id}`, undefined, a.token)).body.relation).toBe('friend')
+    a.send({ t: 'challenge', to: b.id, minutes: 10 })
+    const c = await b.until('challenged')
+    b.send({ t: 'answer', from: c.from, ok: true })
+    const g = await a.game((x) => x.moves.length === 0)
+    expect([g.white.name, g.black.name].sort()).toEqual(['Ani', 'Beni'])
+    const [w] = await foolsMate(a, b) as [typeof a, typeof a]
+    await w.until('result')
+    const shared = await api('GET', `/api/game?id=${g.id}&u=${w.id}`)
+    expect(shared.body).toMatchObject({ winner: 'b', reason: 'checkmate' }); expect(shared.body.moves).toHaveLength(4)
+    const week = (await api('GET', '/api/leaderboard?kind=week', undefined, w.token)).body
+    expect(week.top.some((r: any) => r.points === 3)).toBe(true)
+    a.ws.close(); b.ws.close()
+  })
+
+  it('mengatur klub: buat, gabung, keluarkan, dan ganti ketua', async () => {
+    const [a, b, c] = [await guest('Ketua'), await guest('Anggota'), await guest('Ketiga')]
+    const k = (await api('POST', '/api/clubs', { name: 'Klub Uji', blurb: 'Main sore', crest: 'x' }, a.token)).body
+    expect(k).toMatchObject({ name: 'Klub Uji', members: 1, owner: a.profile.id })
+    expect((await api('POST', '/api/clubs', { name: 'klub uji' }, b.token)).status).toBe(409)
+    for (const p of [b, c]) expect((await api('POST', '/api/clubs/join', { id: k.id }, p.token)).status).toBe(200)
+    expect((await api('POST', '/api/clubs/kick', { id: a.profile.id }, b.token)).status).toBe(403)
+    expect((await api('POST', '/api/clubs/kick', { id: c.profile.id }, a.token)).body.members).toBe(2)
+    await api('POST', '/api/clubs/leave', {}, a.token)
+    expect((await api('GET', `/api/club?id=${k.id}`, undefined, b.token)).body.owner).toBe(b.profile.id)
+    await api('POST', '/api/clubs/leave', {}, b.token)
+    expect((await api('GET', `/api/club?id=${k.id}`, undefined, b.token)).status).toBe(404)
+  })
+
+  it('menerima teka-teki harian sekali sehari dan menolak barang yang belum terbuka', async () => {
+    const { token } = await guest('Teka'), day = dayNumber(new Date()), q = dailyPuzzle(day)
+    expect((await api('POST', '/api/puzzle', { day, moves: ['a1a2'] }, token)).status).toBe(400)
+    const p = (await api('POST', '/api/puzzle', { day, moves: q.line }, token)).body
+    expect(p).toMatchObject({ xp: 40, puzzle: { streak: 1 } })
+    expect((await api('POST', '/api/puzzle', { day, moves: q.line }, token)).body.xp).toBe(40)
+    expect((await api('PATCH', '/api/me', { title: 'teka1' }, token)).body.title).toBe('teka1')
+    expect((await api('PATCH', '/api/me', { suit: 'gading' }, token)).status).toBe(403)
+  })
+
+  it('menjalankan turnamen dari pendaftaran sampai juara', async () => {
+    const all = [await make('Satu'), await make('Dua'), await make('Tiga'), await make('Empat')], [host, ...rest] = all
+    const rules = { name: 'Piala Uji', format: 'gugur', minutes: 10, window: 15, size: 4, rounds: 3, access: 'kode' }
+    expect((await api('POST', '/api/cups', { ...rules, minutes: 7 }, host.token)).status).toBe(400)
+    const cup = (await api('POST', '/api/cups', rules, host.token)).body
+    expect((await api('POST', '/api/cups/join', { id: cup.id }, rest[0].token)).status).toBe(400)
+    for (const p of rest) expect((await api('POST', '/api/cups/join', { id: cup.code }, p.token)).status).toBe(200)
+    expect((await api('POST', '/api/cups/start', { id: cup.id }, rest[0].token)).status).toBe(400)
+    let v = (await api('POST', '/api/cups/start', { id: cup.id }, host.token)).body
+    expect(v.rounds[0].matches).toHaveLength(2)
+    for (let round = 0; round < 2; round++) {
+      for (const m of v.rounds[round].matches) {
+        const [w, b] = [m.w, m.b].map((id: string) => all.find((p) => p.id === id)!)
+        for (const p of [w, b]) p.log = []
+        for (const p of [w, b]) expect((await api('POST', '/api/cups/ready', { id: cup.id, on: true }, p.token)).status).toBe(200)
+        expect((await w.game((g) => !g.over)).cup).toMatchObject({ id: cup.id })
+        await foolsMate(w, b)
+        await w.game((g) => !!g.over && !g.rematch.possible)
+        await b.until('cup', () => true)
+      }
+      for (let i = 0; i < 40; i++) { v = (await api('GET', `/api/cup?id=${cup.id}`, undefined, host.token)).body; if (v.rounds.length > round + 1 || v.status === 'selesai') break; await new Promise((r) => setTimeout(r, 50)) }
+    }
+    expect(v.status).toBe('selesai')
+    const champ = all.find((p) => p.id === v.champion)!
+    expect((await api('GET', '/api/me', undefined, champ.token)).body).toMatchObject({ cups: 1, achievements: { juara: expect.any(String) } })
+    for (const p of all) p.ws.close()
+  })
+
+  it('memulai turnamen terjadwal dan memutuskan ronde yang lewat batas', async () => {
+    const [a, b, c] = [await guest('Jadwal'), await guest('Hadir'), await guest('Absen')]
+    const cup = (await api('POST', '/api/cups', { name: 'Terjadwal', format: 'liga', minutes: 3, window: 15, size: 8, access: 'umum', startAt: new Date(Date.now() + 5000).toISOString() }, a.token)).body
+    for (const p of [b, c]) await api('POST', '/api/cups/join', { id: cup.id }, p.token)
+    expect((await api('GET', '/api/cups', undefined, c.token)).body.some((r: any) => r.id === cup.id && r.joined === 3 && r.mine)).toBe(true)
+    await app.cups.tick(Date.now() + 6000)
+    expect((await api('GET', `/api/cup?id=${cup.id}`, undefined, a.token)).body.status).toBe('jalan')
+    for (let i = 1; i < 5; i++) await app.cups.tick(Date.now() + i * 3600e3)
+    expect((await api('GET', `/api/cup?id=${cup.id}`, undefined, a.token)).body.status).toBe('selesai')
   })
 })

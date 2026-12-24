@@ -35,6 +35,7 @@ export function ResultCard({ over, onClose, onHome, again }: { over: Over; onClo
         ))}
         {gain.achievements.length > 0 && <ul className="won">{ACHIEVEMENTS.filter((a) => gain.achievements.includes(a.id)).map((a) => <li key={a.id}><span className="badge on"><Emblem n={a.icon} /></span><div><b>{a.name}</b><small>{a.blurb}</small></div></li>)}</ul>}
       </>}
+      {over.replay && <button type="button" className="btn ghost wide" onClick={() => { onHome(); location.hash = `putar=${over.replay}` }}><Icon n="chart" />Putar ulang dan analisis</button>}
       <div className="row"><button type="button" className="btn plain" onClick={onHome}><Icon n="home" />Beranda</button><button type="button" className="btn gold" disabled={again.disabled} onClick={again.run}>{again.label}</button></div>
     </Modal>
   )

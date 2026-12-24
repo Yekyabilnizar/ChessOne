@@ -1,5 +1,5 @@
 import { useSyncExternalStore } from 'react'
-import { applyGame, newProfile, type Gain, type GameRecord, type Profile } from '../shared/progress'
+import { applyGame, applyPuzzle, newProfile, type Gain, type GameRecord, type Gear, type Profile } from '../shared/progress'
 import { native, serverUrl, uuid } from './env'
 
 interface Saved {
@@ -8,7 +8,11 @@ interface Saved {
   base: Profile | null
   /** Pertandingan offline yang belum terkirim ke server. */
   pending: GameRecord[]
-  patch: { name?: string; board?: string }
+  patch: { name?: string } & { [K in Gear]?: string }
+  /** Teka-teki harian yang sudah dijawab tetapi belum terkirim. */
+  puzzles: { day: number; moves: string[] }[]
+  /** Pertandingan terakhir di perangkat ini, supaya bisa diputar ulang tanpa internet. */
+  recent: GameRecord[]
   sound: boolean
   /** Gaya bidak di perangkat ini. */
   pieces: 'hd' | '2d'
@@ -22,12 +26,12 @@ export interface State extends Saved {
 
 const KEY = 'chessone.v1'
 const load = (): Saved => {
-  const fresh: Saved = { token: null, base: null, pending: [], patch: {}, sound: true, pieces: 'hd' }
+  const fresh: Saved = { token: null, base: null, pending: [], patch: {}, puzzles: [], recent: [], sound: true, pieces: 'hd' }
   try { return { ...fresh, ...JSON.parse(localStorage.getItem(KEY) ?? '{}') } } catch { return fresh }
 }
 const derive = (s: Saved): Profile | null => {
   if (!s.base) return null
-  const p = s.pending.reduce((acc, g) => applyGame(acc, g).profile, s.base)
+  const p = s.pending.reduce((acc, g) => applyGame(acc, g).profile, s.puzzles.reduce((acc, q) => applyPuzzle(acc, q.day), s.base))
   return { ...p, ...s.patch }
 }
 
@@ -39,9 +43,9 @@ export const useStore = () => useSyncExternalStore((f) => { subs.add(f); return 
 
 function set(next: Partial<State>) {
   state = { ...state, ...next }
-  if ('base' in next || 'pending' in next || 'patch' in next) state.profile = derive(state)
-  const { token, base, pending, patch, sound, pieces } = state
-  try { localStorage.setItem(KEY, JSON.stringify({ token, base, pending, patch, sound, pieces })) } catch { /* penyimpanan penuh atau diblokir */ }
+  if ('base' in next || 'pending' in next || 'patch' in next || 'puzzles' in next) state.profile = derive(state)
+  const { token, base, pending, patch, puzzles, recent, sound, pieces } = state
+  try { localStorage.setItem(KEY, JSON.stringify({ token, base, pending, patch, puzzles, recent, sound, pieces })) } catch { /* penyimpanan penuh atau diblokir */ }
   subs.forEach((f) => f())
 }
 
@@ -55,7 +59,7 @@ export const setPieces = (pieces: Saved['pieces']) => set({ pieces })
 export const toggleSound = () => set({ sound: !state.sound })
 
 /* ---------- API ---------- */
-class ApiError extends Error { constructor(readonly status: number, message: string) { super(message) } }
+export class ApiError extends Error { constructor(readonly status: number, message: string) { super(message) } }
 export async function api<T>(method: string, path: string, body?: unknown, timeout = 20000): Promise<T> {
   const r = await fetch(serverUrl + path, {
     method, signal: AbortSignal.timeout(timeout),
@@ -95,6 +99,12 @@ export function sync(): Promise<void> {
         const base = await api<Profile>('POST', '/api/games', { games: batch })
         set({ base, pending: state.pending.filter((g) => !sent.has(g.id)) })
       }
+      while (state.puzzles.length) {
+        const q = state.puzzles[0]
+        let base: Profile | undefined
+        try { base = await api<Profile>('POST', '/api/puzzle', q) } catch (e) { if (!(e instanceof ApiError) || e.status !== 400) throw e }
+        set({ ...(base && { base }), puzzles: state.puzzles.filter((x) => x !== q) })
+      }
       if (Object.keys(state.patch).length) {
         const patch = state.patch
         try { set({ base: await api<Profile>('PATCH', '/api/me', patch) }) } catch (e) { if (!(e instanceof ApiError) || e.status >= 500 || e.status === 401) throw e }
@@ -109,7 +119,7 @@ export function sync(): Promise<void> {
 
 /* ---------- Akun ---------- */
 export async function loginGuest(name: string) {
-  set({ base: newProfile(uuid(), name), token: null, pending: [], patch: {} })
+  set({ base: newProfile(uuid(), name), token: null, pending: [], patch: {}, puzzles: [], recent: [] })
   await sync()
 }
 const b64 = (a: Uint8Array) => btoa(String.fromCharCode(...a)).replace(/\+/g, '-').replace(/\//g, '_').replace(/=+$/, '')
@@ -132,14 +142,25 @@ export async function finishGoogle(code: string) {
     toast(`Selamat datang, ${r.profile.name}!`)
   } catch (e) { toast(e instanceof ApiError ? e.message : 'Tidak bisa menghubungi server.') }
 }
-function signOutLocal() { set({ token: null, base: null, pending: [], patch: {} }) }
+function signOutLocal() { set({ token: null, base: null, pending: [], patch: {}, puzzles: [], recent: [] }) }
 export function logout() { if (state.token) void api('POST', '/api/auth/logout').catch(() => {}); signOutLocal() }
 
 export function update(patch: Saved['patch']) { set({ patch: { ...state.patch, ...patch } }); void sync() }
 
 /* ---------- Hasil pertandingan ---------- */
 const PENDING_LIMIT = 150
+/** Set bidak yang sedang dipakai. */
+export const setOf = (p: Profile) => p.pieces || p.board
+export function solveDaily(day: number, moves: string[]) {
+  if ((state.profile?.puzzle?.last ?? 0) >= day) return
+  if (serverUrl) set({ puzzles: [...state.puzzles, { day, moves }] })
+  else set({ base: applyPuzzle(state.base!, day) })
+  void sync()
+}
+export const remember = (g: GameRecord) => set({ recent: [g, ...state.recent.filter((x) => x.id !== g.id)].slice(0, 15) })
+
 export function recordOffline(g: GameRecord): Gain {
+  remember(g)
   const { gain } = applyGame(state.profile!, g)
   if (!gain.void) {
     let { base, pending } = state

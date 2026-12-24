@@ -1,4 +1,5 @@
-import type { Color, EndReason, Gain, Mode, Profile } from './progress'
+import type { CupRules, CupState, Standing } from './tourney'
+import type { Card, Color, EndReason, Gain, HistoryEntry, Mode, Profile } from './progress'
 
 export interface Seat { name: string; level: number; cp: number; bot: boolean }
 export interface GameView {
@@ -15,6 +16,8 @@ export interface GameView {
   opponentAway: boolean
   over: { winner: Color | null; reason: EndReason } | null
   rematch: { possible: boolean; offeredBy: Color | null }
+  /** Turnamen tempat pertandingan ini dimainkan. */
+  cup: { id: string; name: string } | null
 }
 export const EMOTES = ['Selamat bertanding', 'Langkah bagus', 'Menarik', 'Hampir saja', 'Terima kasih', 'Main lagi?'] as const
 export const CLASSIC_MINUTES = [3, 10, 30] as const
@@ -30,6 +33,9 @@ export type ClientMsg =
   | { t: 'move'; id: string; uci: string }
   | { t: 'resign' } | { t: 'draw' } | { t: 'nodraw' } | { t: 'rematch' } | { t: 'leave' }
   | { t: 'emote'; n: number }
+  /** Menantang teman atau anggota klub yang sedang online. */
+  | { t: 'challenge'; to: string; minutes: number }
+  | { t: 'answer'; from: string; ok: boolean }
 
 export type ServerMsg =
   | { t: 'ready'; online: number }
@@ -39,4 +45,38 @@ export type ServerMsg =
   | { t: 'game'; game: GameView }
   | { t: 'result'; id: string; profile: Profile; gain: Gain }
   | { t: 'emote'; n: number }
+  | { t: 'challenging'; name: string; minutes: number }
+  | { t: 'challenged'; from: string; seat: Seat; minutes: number }
+  | { t: 'withdrawn'; from: string }
+  /** Ada perubahan pertemanan; aplikasi memuat ulang daftarnya. */
+  | { t: 'social'; text?: string }
+  /** Turnamen yang kamu ikuti berubah. */
+  | { t: 'cup'; id: string; text?: string }
   | { t: 'error'; text: string }
+
+/* ---------- Komunitas ---------- */
+export type Status = 'online' | 'playing' | 'offline'
+export type Relation = 'self' | 'friend' | 'sent' | 'incoming' | 'none'
+export interface Friend extends Card { status: Status }
+export interface Friends { code: string; friends: Friend[]; incoming: Card[]; outgoing: Card[] }
+export interface ClubRow { id: string; name: string; blurb: string; crest: string; members: number; cp: number; week: number }
+export interface Club extends ClubRow { owner: string; roster: (Friend & { week: number })[] }
+export interface Clubs { mine: string | null; top: ClubRow[] }
+export interface PlayerView {
+  card: Card; stats: Profile['stats']; achievements: string[]; bestStreak: number; cpPeak: number; createdAt: string
+  history: HistoryEntry[]; status: Status; relation: Relation; club: { id: string; name: string; crest: string } | null
+}
+export interface Ranks { top: (Card & { me: boolean; points: number })[]; rank: number | null }
+export interface SharedGame { id: string; mode: Mode; white: string; black: string; winner: Color | null; reason: EndReason; moves: string[]; at: string; you: Color }
+export const CLUB_LIMIT = 50
+/** Lambang klub: bidak dari salah satu set. */
+export const CRESTS = ['jati-wn', 'banda-bk', 'parang-wr', 'candi-wq', 'bromo-bn', 'bima-wb', 'majapahit-wk', 'pandan-wp'] as const
+
+/* ---------- Turnamen ---------- */
+export interface CupRow { id: string; name: string; format: CupRules['format']; minutes: number; size: number; access: CupRules['access']; status: CupState['status']; joined: number; startAt: string | null; host: string; mine: boolean; champion: string | null }
+export interface CupView extends CupState {
+  id: string; owner: string; club: { id: string; name: string } | null
+  /** Hanya dikirim ke panitia dan peserta. */
+  code: string | null
+  cards: Record<string, Friend>; table: Standing[]; at: string
+}

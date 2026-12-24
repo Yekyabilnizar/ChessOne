@@ -1,42 +1,53 @@
-import { useEffect, useState } from 'react'
-import { ACHIEVEMENTS, cleanName, games, levelOf, levelProgress, skinUnlocked, TIERS, tierIndex, type HistoryEntry, type Tally } from '../shared/progress'
+import { useState } from 'react'
+import { ACHIEVEMENTS, cleanName, dayNumber, games, levelProgress, puzzleStreak, TIERS, tierIndex, titleName, type HistoryEntry, type Tally } from '../shared/progress'
+import { dailyPuzzle } from '../shared/puzzles'
+import { MiniBoard, Still } from './Board'
+import { Person } from './Community'
+import { CupList } from './Cups'
 import { serverUrl } from './env'
-import { MiniBoard } from './Board'
 import { savedGame } from './Game'
 import { REASONS } from './Result'
 import { Scene } from './Scene'
-import { api, loginGoogle, logout, probe, setPieces, update, useStore } from './store'
-import { Bar, Confirm, Emblem, GoogleG, Icon, Medal, Modal, Segments } from './ui'
+import { useCups, useFriends } from './social'
+import { loginGoogle, logout, probe, setOf, update, useStore } from './store'
+import { Bar, Confirm, Emblem, GoogleG, Icon, Medal, Modal } from './ui'
 
 /* ---------- Beranda ---------- */
 export function Home({ onClassic, onRanked, onResume }: { onClassic: () => void; onRanked: () => void; onResume: () => void }) {
-  const p = useStore().profile!
+  const { profile, net } = useStore(), friends = useFriends(), cups = useCups()
+  const p = profile!
   const lv = levelProgress(p.xp), tier = tierIndex(p.cp), next = TIERS.find((t) => t.cp > p.cpPeak)
-  const [saved] = useState(savedGame)
+  const [saved] = useState(savedGame), [today] = useState(dayNumber)
+  const daily = dailyPuzzle(today), solved = (p.puzzle?.last ?? 0) >= today, streak = puzzleStreak(p, today)
+  const here = friends?.friends.filter((f) => f.status !== 'offline') ?? []
   return (
     <div className="home">
-      <section className="hero">
+      <section className="tile hero">
         <Scene />
         <div className="hello">
-          <h1>Selamat datang, {p.name}</h1>
+          <h1>Halo, {p.name}</h1>
           <dl className="figures">
             <div><dt>Level</dt><dd>{lv.level}</dd><Bar v={lv.ratio} /></div>
             <div><dt>Chess Point</dt><dd>{p.cp}</dd></div>
             <div><dt>Tingkat</dt><dd>{TIERS[tier].name}</dd></div>
           </dl>
-          {saved && <button type="button" className="btn plain" onClick={onResume}>Lanjutkan pertandingan</button>}
+          {saved && <button type="button" className="btn white" onClick={onResume}><Icon n="start" />Lanjutkan pertandingan</button>}
         </div>
       </section>
-      <section className="modes">
-        <button type="button" className="mode classic" onClick={onClassic}>
-          <span><b>Classic</b><small>Offline atau online. Menaikkan level.</small><em>Main</em></span><Emblem n="knight" skin="jati" />
-        </button>
-        <button type="button" className="mode ranked" onClick={onRanked}>
-          <span><b>Ranked</b><small>Lawan pemain lain. Menaikkan level dan Chess Point.</small><em>Tanding</em></span><Emblem n="king" skin="majapahit" />
-        </button>
+      <button type="button" className="tile mode classic" onClick={onClassic}><span><b>Classic</b><small>Offline atau online, tanpa risiko poin.</small></span><Emblem n="knight" skin="jati" /></button>
+      <button type="button" className="tile mode ranked" onClick={onRanked}><span><b>Ranked</b><small>Kejar Chess Point dan papan baru.</small></span><Emblem n="king" skin="majapahit" /></button>
+      <a className="tile daily" href="#tekateki"><Still fen={daily.fen} skin={p.board} pieces={setOf(p)} flip={daily.you === 'b'} />
+        <div><h2>Teka-teki hari ini</h2><p>{daily.you === 'w' ? 'Putih' : 'Hitam'} jalan, mat dalam {daily.mate}.</p><strong>{solved ? <><Icon n="check" />Terjawab</> : 'Coba pecahkan'}</strong>{streak > 0 && <small>{streak} hari beruntun</small>}</div></a>
+      <section className="tile side-tile">
+        <header><h2>Turnamen</h2><a href="#turnamen">Semua</a></header>
+        {net !== 'online' ? <p>Tersedia saat tersambung ke internet.</p> : cups?.some((c) => c.status !== 'selesai') ? <CupList list={cups.filter((c) => c.status !== 'selesai').slice(0, 3)} /> : <><p>Buat turnamen sendiri untuk teman, klub, atau siapa saja.</p><a className="btn plain" href="#turnamen"><Icon n="cup" />Buat turnamen</a></>}
       </section>
-      <section className="road">
-        <header><h2>Tingkat dan papan</h2><p>{next ? `${next.cp - p.cp} CP lagi untuk membuka papan ${next.skin.name}` : 'Semua papan sudah terbuka.'}</p></header>
+      <section className="tile side-tile">
+        <header><h2>Teman online</h2><a href="#teman">Semua</a></header>
+        {net !== 'online' ? <p>Tersedia saat tersambung ke internet.</p> : here.length ? <ul className="people">{here.slice(0, 3).map((f) => <Person key={f.id} c={f} status={f.status} />)}</ul> : <><p>{friends?.friends.length ? 'Belum ada temanmu yang online.' : 'Tambahkan teman lalu tantang mereka langsung.'}</p><a className="btn plain" href="#teman"><Icon n="plus" />Tambah teman</a></>}
+      </section>
+      <section className="tile road">
+        <header><div><h2>Perjalanan papan</h2><p>{next ? `${next.cp - p.cp} CP lagi untuk membuka papan ${next.skin.name}` : 'Semua papan sudah terbuka.'}</p></div><a className="btn plain" href="#lemari"><Icon n="hanger" />Buka Lemari</a></header>
         <ol>
           {TIERS.map((t) => {
             const open = p.cpPeak >= t.cp
@@ -48,54 +59,16 @@ export function Home({ onClassic, onRanked, onResume }: { onClassic: () => void;
   )
 }
 
-/* ---------- Koleksi ---------- */
-export function Collection() {
-  const { profile, pieces } = useStore()
-  const p = profile!
-  const [look, setLook] = useState(p.board)
-  const cur = TIERS.find((t) => t.skin.id === look)!, open = skinUnlocked(p, look)
+/** Riwayat yang bisa dibuka untuk diputar ulang. */
+export function HistoryList({ list, user, onOpen }: { list: HistoryEntry[]; user: string; onOpen?: () => void }) {
   return (
-    <div className="page">
-      <header className="bar-head"><h1>Koleksi papan</h1><Segments label="Gaya bidak" value={pieces} options={[['hd', 'Bidak 3D'], ['2d', 'Bidak 2D']]} onChange={setPieces} /></header>
-      <section className="show">
-        <MiniBoard skin={look} />
-        <div>
-          <h2>{cur.skin.name}</h2><p>{cur.skin.blurb}</p>
-          {open ? <button type="button" className="btn gold" disabled={p.board === look} onClick={() => update({ board: look })}>{p.board === look ? 'Sedang dipakai' : 'Pakai papan ini'}</button>
-            : <><p className="need"><Icon n="lock" />Terbuka di tingkat {cur.name}, {cur.cp} CP</p><Bar v={p.cp / cur.cp} className="big" /><small>Kamu punya {p.cp} CP. Menangkan ranked untuk menambahnya.</small></>}
-        </div>
-      </section>
-      <div className="shelf">
-        {TIERS.map((t) => {
-          const o = skinUnlocked(p, t.skin.id)
-          return (
-            <button key={t.skin.id} type="button" aria-pressed={look === t.skin.id} className={o ? '' : 'locked'} onClick={() => setLook(t.skin.id)}>
-              <MiniBoard skin={t.skin.id} /><b>{t.skin.name}</b><small>{p.board === t.skin.id ? 'Dipakai' : o ? 'Terbuka' : `${t.cp} CP`}</small>
-            </button>
-          )
-        })}
-      </div>
-    </div>
-  )
-}
-
-/* ---------- Peringkat ---------- */
-interface Ranks { top: { name: string; cp: number; xp: number; me: boolean }[]; rank: number | null }
-export function Leaderboard({ onRanked }: { onRanked: () => void }) {
-  const { net } = useStore()
-  const [data, setData] = useState<Ranks | null>(null)
-  const [fail, setFail] = useState(false)
-  useEffect(() => { if (net === 'online') api<Ranks>('GET', '/api/leaderboard').then(setData, () => setFail(true)) }, [net])
-  return (
-    <div className="page">
-      <h1>Peringkat</h1>
-      {net !== 'online' || fail ? <Offline what="Peringkat" /> : !data ? <p className="empty">Memuat peringkat…</p>
-        : data.top.length === 0 ? <div className="empty"><p>Belum ada yang punya Chess Point. Jadilah yang pertama!</p><button type="button" className="btn red" onClick={onRanked}>Main ranked</button></div>
-        : <>
-          {data.rank && <p className="lead">Kamu di peringkat {data.rank}.</p>}
-          <ol className="ranks-list">{data.top.map((r, i) => <li key={i} className={r.me ? 'me' : ''}><i>{i + 1}</i><Medal cp={r.cp} /><div><b>{r.name}</b><small>Level {levelOf(r.xp)}, {TIERS[tierIndex(r.cp)].name}</small></div><strong>{r.cp}<small> CP</small></strong></li>)}</ol>
-        </>}
-    </div>
+    <ul className="history">
+      {list.map((h) => (
+        <li key={h.id}><a href={`#putar=${h.id}.${user}`} onClick={onOpen}><span className={`tag ${h.result}`}>{h.result === 'win' ? 'Menang' : h.result === 'draw' ? 'Seri' : 'Kalah'}</span>
+          <div><b>{h.opponent}</b><small>{h.mode === 'ranked' ? 'Ranked' : 'Classic'}, {REASONS[h.reason]}, {Math.ceil(h.plies / 2)} langkah, {day.format(new Date(h.at))}</small></div>
+          <span className="delta">+{h.xp} XP{h.mode === 'ranked' && <b>{h.cp >= 0 ? '+' : '−'}{Math.abs(h.cp)} CP</b>}</span><Icon n="right" /></a></li>
+      ))}
+    </ul>
   )
 }
 export function Offline({ what }: { what: string }) {
@@ -144,8 +117,9 @@ export function ProfilePage() {
   return (
     <div className="page profile">
       <section className="id">
-        <Medal cp={p.cp} />
+        <a href="#lemari" aria-label="Ganti bingkai"><Medal cp={p.cp} frame={p.frame} /></a>
         <div className="id-main">
+          {p.title && <span className="title">{titleName(p.title)}</span>}
           <h1>{p.name}<button type="button" className="round" aria-label="Ganti nama" onClick={() => { setName(p.name); setEdit(true) }}><Icon n="edit" /></button></h1>
           <p>Level {lv.level}, tingkat {TIERS[tierIndex(p.cp)].name}</p>
           <Bar v={lv.ratio} className="big" /><small>{lv.need - lv.into} XP lagi ke level {lv.level + 1}</small>
@@ -157,7 +131,7 @@ export function ProfilePage() {
       </section>
       {p.guest && <p className="note">{google ? 'Kamu masuk sebagai tamu. Hubungkan akun Google supaya kemajuanmu aman saat ganti perangkat.' : 'Kamu masuk sebagai tamu. Kemajuanmu tersimpan di perangkat ini.'}{pending.length > 0 && net !== 'online' && serverUrl ? ` ${pending.length} hasil offline akan dikirim saat tersambung.` : ''}</p>}
       <dl className="stats">
-        {([['Chess Point', p.cp, 'cp'], ['CP tertinggi', p.cpPeak, ''], ['Pertandingan', games(p), ''], ['Menang beruntun terbaik', p.bestStreak, '']] as const).map(([k, v, c]) => <div key={k} className={c}><dt>{k}</dt><dd>{v}</dd></div>)}
+        {([['Chess Point', p.cp, 'cp'], ['Turnamen dijuarai', p.cups ?? 0, ''], ['Pertandingan', games(p), ''], ['Menang beruntun terbaik', p.bestStreak, '']] as const).map(([k, v, c]) => <div key={k} className={c}><dt>{k}</dt><dd>{v}</dd></div>)}
       </dl>
       <div className="cols">
         <section className="card"><h2>Chess Point</h2><CpChart history={p.history} /></section>
@@ -175,13 +149,7 @@ export function ProfilePage() {
       <section>
         <h2>Riwayat pertandingan</h2>
         {p.history.length === 0 ? <p className="empty">Belum ada pertandingan. Mulai dari classic lawan komputer.</p> : <>
-          <ul className="history">
-            {p.history.slice(0, all ? undefined : 8).map((h) => (
-              <li key={h.id}><span className={`tag ${h.result}`}>{h.result === 'win' ? 'Menang' : h.result === 'draw' ? 'Seri' : 'Kalah'}</span>
-                <div><b>{h.opponent}</b><small>{h.mode === 'ranked' ? 'Ranked' : 'Classic'}, {REASONS[h.reason]}, {Math.ceil(h.plies / 2)} langkah, {day.format(new Date(h.at))}</small></div>
-                <span className="delta">+{h.xp} XP{h.mode === 'ranked' && <b>{h.cp >= 0 ? '+' : '−'}{Math.abs(h.cp)} CP</b>}</span></li>
-            ))}
-          </ul>
+          <HistoryList list={p.history.slice(0, all ? undefined : 8)} user={p.id} />
           {p.history.length > 8 && <button type="button" className="btn ghost" onClick={() => setAll(!all)}>{all ? 'Tampilkan sedikit' : 'Tampilkan semua'}</button>}
         </>}
       </section>

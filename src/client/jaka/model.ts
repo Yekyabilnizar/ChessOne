@@ -23,6 +23,8 @@ export interface Model {
   morph: (name: string, value: number) => void
   /** Versi ringan untuk perangkat lambat: separuh helai rambut, tanpa bayangan rambut. */
   light: () => void
+  /** Warna jas; null berarti hitam bawaan. */
+  suit: (color: string | null) => void
 }
 
 async function bytes(url: string) {
@@ -69,6 +71,15 @@ function flesh(m: THREE.MeshPhysicalMaterial) {
   return m
 }
 
+/** Mewarnai kain jas saja; kerah satin, dasi, dan kemeja tetap. */
+function dyed(m: THREE.MeshPhysicalMaterial, dye: { value: THREE.Vector4 }) {
+  m.onBeforeCompile = (s) => {
+    s.uniforms.dye = dye
+    s.fragmentShader = 'uniform vec4 dye;\n' + s.fragmentShader.replace('#include <map_fragment>', '#include <map_fragment>\ndiffuseColor.rgb = mix( diffuseColor.rgb, dye.rgb, dye.a * texture2D( roughnessMap, vRoughnessMapUv ).b );')
+  }
+  return m
+}
+
 /** Lencana emas berbentuk bidak kuda di kerah jas. */
 function pin(origin: THREE.Vector3) {
   const s = new THREE.Shape()
@@ -88,10 +99,11 @@ export async function loadModel(): Promise<Model> {
   const head = JSON.parse(new TextDecoder().decode(new Uint8Array(buf, 4, len))) as Head
   const u16 = ([o, n]: Span) => new Uint16Array(buf, at + o, n), i16 = ([o, n]: Span) => new Int16Array(buf, at + o, n), u8 = ([o, n]: Span) => new Uint8Array(buf, at + o, n)
 
+  const dye = { value: new THREE.Vector4(0, 0, 0, 0) }
   const materials: Record<string, THREE.Material> = {
     skin: flesh(new THREE.MeshPhysicalMaterial({ map: skin, vertexColors: true, color: '#f2e1d8', roughness: .5, bumpMap: skin, bumpScale: 1.1, specularIntensity: .55 })),
-    // Peta setelan: hijau = kekasaran (kerah satin lebih licin).
-    suit: new THREE.MeshPhysicalMaterial({ map: suit, vertexColors: true, roughness: 1, roughnessMap: suitMap, side: THREE.DoubleSide, sheen: .5, sheenRoughness: .55, sheenColor: new THREE.Color('#59616c') }),
+    // Peta setelan: hijau = kekasaran (kerah satin lebih licin), biru = kain jas yang warnanya bisa diganti.
+    suit: dyed(new THREE.MeshPhysicalMaterial({ map: suit, vertexColors: true, roughness: 1, roughnessMap: suitMap, side: THREE.DoubleSide, sheen: .5, sheenRoughness: .55, sheenColor: new THREE.Color('#59616c') }), dye),
     brows: new THREE.MeshStandardMaterial({ map: brows, color: '#3a2c26', roughness: 1, envMapIntensity: .2, transparent: true, depthWrite: false, polygonOffset: true, polygonOffsetFactor: -2 }),
     lashes: new THREE.MeshStandardMaterial({ map: lashes, color: '#120c0a', roughness: 1, envMapIntensity: 0, opacity: .85, transparent: true, depthWrite: false, side: THREE.DoubleSide }),
     teeth: new THREE.MeshStandardMaterial({ map: teeth, vertexColors: true, color: '#fff', roughness: .3, emissive: '#fff', emissiveMap: teeth, emissiveIntensity: .12 }),
@@ -173,6 +185,7 @@ export async function loadModel(): Promise<Model> {
   root.updateMatrixWorld(true)
   bone.spine01.add(pin(rest.spine01.at))
   return {
+    suit: (color) => { const c = new THREE.Color(color ?? '#000'); dye.value.set(c.r, c.g, c.b, color ? 1 : 0) },
     light: () => { hair.geometry.setDrawRange(0, hair.geometry.index!.count / 2); hair.castShadow = false },
     root, bone, rest, eyes: pivots,
     morph: (name, value) => { for (const m of meshes) { const i = m.morphTargetDictionary?.[name]; if (i !== undefined) m.morphTargetInfluences![i] = value } },

@@ -3,8 +3,12 @@ import { createServer, type IncomingMessage, type ServerResponse } from 'node:ht
 import { extname, join, normalize, sep } from 'node:path'
 import { WebSocketServer } from 'ws'
 import { BOT_LEVELS } from '../shared/engine'
-import { cleanName, skinUnlocked, validOfflineGame, type GameRecord, type Profile } from '../shared/progress'
+import { applyPuzzle, cleanName, cleanText, dayNumber, GEAR, owns, validOfflineGame, type Card, type GameRecord, type Profile } from '../shared/progress'
+import { CRESTS, type Club, type Clubs, type Friends, type PlayerView, type Relation } from '../shared/protocol'
+import { dailyPuzzle, puzzleSolved } from '../shared/puzzles'
+import { ACCESS, CUP_MINUTES, CUP_SIZES, CUP_WINDOWS, FORMATS, type Access, type CupRules, type Format } from '../shared/tourney'
 import { createBot } from './bot'
+import { createCups, CupError } from './cups'
 import type { Store } from './db'
 import { createGoogle, type GoogleConfig } from './google'
 import { createHub, type HubOptions } from './hub'
@@ -24,7 +28,9 @@ export function createApp(o: AppOptions) {
   const publicUrl = o.publicUrl.replace(/\/$/, '')
   const google = o.google ? createGoogle(o.google, `${publicUrl}/auth/google/callback`) : null
   const bot = createBot()
-  const hub = createHub(store, bot, o.hub)
+  const cups = createCups(store, () => hub)
+  const hub = createHub(store, bot, { ...o.hub, onCup: cups.done })
+  const watch = setInterval(() => void cups.tick().catch((e) => console.error('Turnamen gagal diperiksa:', e)), 20000)
 
   const hits = new Map<string, { n: number; reset: number }>()
   const limit = (key: string, max: number, windowMs: number) => {
@@ -67,7 +73,30 @@ export function createApp(o: AppOptions) {
     return validOfflineGame(g) ? g : null
   }
 
-  const routes: Record<string, (req: IncomingMessage) => Promise<unknown>> = {
+  const withStatus = <T extends Card>(c: T) => ({ ...c, status: hub.status(c.id) })
+  const friendsOf = async (me: Profile): Promise<Friends> => {
+    const [code, f] = await Promise.all([store.code(me.id), store.friends(me.id)])
+    return { code, ...f, friends: f.friends.map(withStatus) }
+  }
+  const viewClub = async (id: string): Promise<Club> => {
+    const c = await store.club(id)
+    if (!c) throw new HttpError(404, 'Klub ini sudah tidak ada')
+    return { ...c, roster: c.roster.map(withStatus) }
+  }
+  const cupRules = (b: Record<string, unknown>): CupRules => {
+    const name = cleanText(b.name, 3, 32), blurb = cleanText(b.blurb ?? '', 0, 160), pick = <T>(list: readonly T[], v: unknown): T => { if (!list.includes(v as T)) throw new HttpError(400, 'Pengaturan turnamen tidak dikenal'); return v as T }
+    if (!name) throw new HttpError(400, 'Nama turnamen harus 3 sampai 32 karakter')
+    if (blurb === null) throw new HttpError(400, 'Keterangan paling banyak 160 karakter')
+    const at = b.startAt ? new Date(String(b.startAt)) : null
+    if (at && !(+at > Date.now() - 60e3 && +at < Date.now() + 60 * 86400e3)) throw new HttpError(400, 'Jadwal mulai harus dalam 60 hari ke depan')
+    return {
+      name, blurb, format: pick(Object.keys(FORMATS) as Format[], b.format), minutes: pick<number>(CUP_MINUTES, b.minutes), window: pick<number>(CUP_WINDOWS.map((w) => w[0]), b.window),
+      size: pick<number>(CUP_SIZES, b.size), rounds: Math.max(3, Math.min(7, Math.trunc(Number(b.rounds)) || 5)), access: pick<Access>(ACCESS, b.access), startAt: at && at.toISOString(),
+    }
+  }
+  const idOf = (v: unknown) => { if (typeof v !== 'string' || !/^[\w-]{8,64}$/.test(v)) throw new HttpError(400, 'Data tidak terbaca'); return v }
+
+  const routes: Record<string, (req: IncomingMessage, q: URLSearchParams) => Promise<unknown>> = {
     'GET /api/config': async () => ({ google: !!google, online: hub.online() }),
     'POST /api/auth/guest': async (req) => {
       limit(`guest:${ipOf(req)}`, 30, 3600e3)
@@ -91,8 +120,9 @@ export function createApp(o: AppOptions) {
       const b = await body(req)
       const name = b.name === undefined ? null : cleanName(b.name)
       if (b.name !== undefined && !name) throw new HttpError(400, 'Nama harus 3 sampai 16 karakter')
-      if (b.board !== undefined && !skinUnlocked(me, String(b.board))) throw new HttpError(403, 'Papan ini belum terbuka')
-      return store.edit(me.id, (p) => ({ ...p, ...(name && { name }), ...(b.board !== undefined && { board: String(b.board) }) }))
+      const gear = Object.fromEntries(GEAR.filter((k) => b[k] !== undefined).map((k) => [k, String(b[k])]))
+      for (const k of GEAR) if (gear[k] !== undefined && !owns(me, k, gear[k])) throw new HttpError(403, 'Barang ini belum terbuka')
+      return store.edit(me.id, (p) => ({ ...p, ...(name && { name }), ...gear }))
     },
     'POST /api/games': async (req) => {
       const me = await auth(req)
@@ -106,11 +136,110 @@ export function createApp(o: AppOptions) {
       }
       return profile
     },
-    'GET /api/leaderboard': async (req) => {
+    'GET /api/leaderboard': async (req, q) => {
       const t = tokenOf(req), me = t ? await store.byToken(t) : null
-      return store.leaderboard(me?.id ?? null)
+      return q.get('kind') === 'week' ? store.weekly(me?.id ?? null) : store.leaderboard(me?.id ?? null)
+    },
+    'POST /api/puzzle': async (req) => {
+      const me = await auth(req)
+      limit(`puzzle:${me.id}`, 60, 60e3)
+      const b = await body(req), day = Number(b.day), moves = b.moves
+      // Hari mengikuti kalender pemain, jadi boleh selisih satu; jawaban offline paling lama sepekan.
+      const today = dayNumber(new Date())
+      if (!Number.isInteger(day) || day > today + 1 || day < today - 7) throw new HttpError(400, 'Teka-teki ini sudah lewat')
+      if (!Array.isArray(moves) || !moves.every((m) => typeof m === 'string') || !puzzleSolved(dailyPuzzle(day), moves)) throw new HttpError(400, 'Jawabannya belum tepat')
+      return store.edit(me.id, (p) => applyPuzzle(p, day))
+    },
+    'GET /api/friends': async (req) => friendsOf(await auth(req)),
+    'POST /api/friends': async (req) => {
+      const me = await auth(req)
+      limit(`friend:${me.id}`, 30, 600e3)
+      const b = await body(req)
+      const id = b.code !== undefined ? await store.byCode(String(b.code).trim().toUpperCase()) : idOf(b.id)
+      if (!id || !(await store.get(id))) throw new HttpError(404, 'Pemain tidak ditemukan. Periksa lagi kodenya.')
+      if (id === me.id) throw new HttpError(400, 'Itu kodemu sendiri. Bagikan ke temanmu.')
+      const out = await store.addFriend(me.id, id)
+      if (out === 'full') throw new HttpError(400, 'Daftar temanmu sudah penuh')
+      hub.nudge(id, out === 'friend' ? `${me.name} sekarang temanmu` : `${me.name} ingin berteman`)
+      return friendsOf(me)
+    },
+    'POST /api/friends/remove': async (req) => {
+      const me = await auth(req), id = idOf((await body(req)).id)
+      await store.dropFriend(me.id, id)
+      hub.nudge(id)
+      return friendsOf(me)
+    },
+    'GET /api/player': async (req, q) => {
+      const t = tokenOf(req), me = t ? await store.byToken(t) : null, id = idOf(q.get('id'))
+      const p = await store.get(id)
+      if (!p) throw new HttpError(404, 'Pemain tidak ditemukan')
+      const [relation, club] = await Promise.all([me ? store.relation(me.id, id) : Promise.resolve<Relation>('none'), store.clubOf(id)])
+      const view: PlayerView = {
+        card: { id, name: p.name, xp: p.xp, cp: p.cp, frame: p.frame, title: p.title }, stats: p.stats, achievements: Object.keys(p.achievements), bestStreak: p.bestStreak,
+        cpPeak: p.cpPeak, createdAt: p.createdAt, history: p.history.slice(0, 10), status: hub.status(id), relation, club,
+      }
+      return view
+    },
+    'GET /api/game': async (_req, q) => {
+      const g = await store.game(idOf(q.get('id')), idOf(q.get('u')))
+      if (!g) throw new HttpError(404, 'Pertandingan ini tidak ditemukan')
+      return g
+    },
+    'GET /api/clubs': async (req, q) => {
+      const me = await auth(req)
+      const [mine, top] = await Promise.all([store.clubOf(me.id), store.clubs((q.get('q') ?? '').trim().slice(0, 24))])
+      return { mine: mine?.id ?? null, top } satisfies Clubs
+    },
+    'GET /api/club': async (req, q) => { await auth(req); return viewClub(idOf(q.get('id'))) },
+    'POST /api/clubs': async (req) => {
+      const me = await auth(req)
+      limit(`club:${me.id}`, 5, 3600e3)
+      const b = await body(req), name = cleanText(b.name, 3, 24), blurb = cleanText(b.blurb ?? '', 0, 120)
+      if (!name) throw new HttpError(400, 'Nama klub harus 3 sampai 24 karakter')
+      if (blurb === null) throw new HttpError(400, 'Keterangan klub paling banyak 120 karakter')
+      if (await store.clubOf(me.id)) throw new HttpError(400, 'Kamu sudah punya klub. Keluar dulu untuk membuat yang baru.')
+      const id = await store.createClub(me.id, { name, blurb, crest: CRESTS.includes(b.crest as any) ? String(b.crest) : CRESTS[0] })
+      if (!id) throw new HttpError(409, 'Nama klub itu sudah dipakai')
+      return viewClub(id)
+    },
+    'POST /api/clubs/join': async (req) => {
+      const me = await auth(req), id = idOf((await body(req)).id)
+      limit(`join:${me.id}`, 20, 600e3)
+      const out = await store.joinClub(me.id, id)
+      if (out !== 'ok') throw new HttpError(400, { full: 'Klub ini sudah penuh', gone: 'Klub ini sudah tidak ada', member: 'Kamu sudah punya klub. Keluar dulu untuk pindah.' }[out])
+      return viewClub(id)
+    },
+    'POST /api/clubs/leave': async (req) => { await store.leaveClub((await auth(req)).id); return {} },
+    'POST /api/clubs/kick': async (req) => {
+      const me = await auth(req)
+      if (!(await store.kick(me.id, idOf((await body(req)).id)))) throw new HttpError(403, 'Hanya ketua yang bisa mengeluarkan anggota')
+      return viewClub((await store.clubOf(me.id))!.id)
     },
   }
+
+  /** Semua perubahan turnamen: jalankan, lalu kirim keadaan terbarunya. */
+  const cupRoute = (path: string, run: (me: Profile, b: Record<string, unknown>) => Promise<unknown>) => {
+    routes[`POST /api/cups${path}`] = async (req) => {
+      const me = await auth(req)
+      limit(`cup:${me.id}`, 60, 60e3)
+      const b = await body(req)
+      return cups.view(String((await run(me, b)) ?? idOf(b.id)), me.id)
+    }
+  }
+  const clubId = async (me: Profile) => (await store.clubOf(me.id))?.id ?? null
+  routes['GET /api/cups'] = async (req) => store.cups((await auth(req)).id)
+  routes['GET /api/cup'] = async (req, q) => cups.view(String(q.get('id') ?? '').slice(0, 64), (await auth(req)).id)
+  cupRoute('', async (me, b) => {
+    const rules = cupRules(b), club = await clubId(me)
+    if (rules.access === 'klub' && !club) throw new HttpError(400, 'Kamu belum punya klub')
+    return cups.create(me.id, rules, rules.access === 'klub' ? club : null)
+  })
+  cupRoute('/join', async (me, b) => cups.join(String(b.id).slice(0, 64), me.id, await clubId(me)))
+  cupRoute('/drop', (me, b) => cups.drop(idOf(b.id), me.id, idOf(b.who ?? me.id)))
+  cupRoute('/start', (me, b) => cups.start(idOf(b.id), me.id))
+  cupRoute('/cancel', (me, b) => cups.cancel(idOf(b.id), me.id))
+  cupRoute('/ready', (me, b) => cups.ready(idOf(b.id), me.id, b.on === true))
+  cupRoute('/settle', (me, b) => cups.settle(idOf(b.id), me.id, idOf(b.player), String(b.win)))
 
   const redirect = (res: ServerResponse, to: string) => { res.writeHead(302, { location: to, 'cache-control': 'no-store' }); res.end() }
 
@@ -159,7 +288,7 @@ export function createApp(o: AppOptions) {
         if (req.method === 'OPTIONS') { res.writeHead(204); return res.end() }
         const route = routes[`${req.method} ${url.pathname}`]
         if (!route) throw new HttpError(404, 'Tidak ditemukan')
-        const out = JSON.stringify(await route(req))
+        const out = JSON.stringify(await route(req, url.searchParams))
         res.writeHead(200, { 'content-type': 'application/json' })
         return res.end(out)
       }
@@ -168,10 +297,10 @@ export function createApp(o: AppOptions) {
       try { path = decodeURIComponent(url.pathname) } catch { res.writeHead(400); return res.end() }
       serveFile(path === '/' ? '/index.html' : path, res, req.method === 'HEAD')
     } catch (e) {
-      const known = e instanceof HttpError
+      const known = e instanceof HttpError || e instanceof CupError, status = e instanceof HttpError ? e.status : known ? 400 : 500
       if (!known) console.error(e)
       if (res.headersSent) return res.destroy()
-      res.writeHead(known ? e.status : 500, { 'content-type': 'application/json' })
+      res.writeHead(status, { 'content-type': 'application/json' })
       res.end(JSON.stringify({ error: known ? e.message : 'Server sedang bermasalah. Coba lagi sebentar.' }))
     }
   })
@@ -187,7 +316,9 @@ export function createApp(o: AppOptions) {
 
   return {
     server,
+    cups,
     async close() {
+      clearInterval(watch)
       for (const c of wss.clients) c.terminate()
       await new Promise((r) => { server.close(r); server.closeAllConnections() })
       await bot.close()

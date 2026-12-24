@@ -10,7 +10,7 @@ import { Jaka, type Mood } from './Jaka'
 import { cancelLobby, leaveGame, send, useLobby } from './net'
 import { ResultCard } from './Result'
 import { play } from './sound'
-import { recordOffline, toast, toggleSound, useStore } from './store'
+import { recordOffline, setOf, toast, toggleSound, useStore } from './store'
 import { think } from './think'
 import { Confirm, Icon, Medal } from './ui'
 
@@ -24,7 +24,7 @@ export function replay(ucis: string[]) {
   return { chess, moves }
 }
 /** Memainkan bunyi yang sesuai setiap kali ada langkah baru. */
-function useMoveSound(moves: Move[]) {
+export function useMoveSound(moves: Move[]) {
   const seen = useRef(moves.length)
   useEffect(() => {
     const m = moves.at(-1)
@@ -55,7 +55,7 @@ const fmt = (ms: number) => {
 
 interface LayoutProps {
   title: string
-  chess: Chess; moves: Move[]; skin: string; bottom: SideInfo; top: SideInfo; movable: Color | null
+  chess: Chess; moves: Move[]; skin: string; pieces: string; bottom: SideInfo; top: SideInfo; movable: Color | null
   hint?: { from: string; to: string } | null
   onMove: (uci: string) => void
   mood: Mood; say: string; actions: ReactNode; over: boolean; onExit: () => void; children?: ReactNode; below?: ReactNode
@@ -83,9 +83,9 @@ function Layout(p: LayoutProps) {
         <button type="button" className="round" aria-label={sound ? 'Matikan suara' : 'Nyalakan suara'} onClick={toggleSound}><Icon n={sound ? 'sound' : 'mute'} /></button>
       </header>
       <div className="table">
-        <Side s={p.top} moves={p.moves} turn={turn === p.top.color} skin={p.skin} />
-        <Board chess={shown.chess} moves={shown.moves} skin={p.skin} flip={p.bottom.color === 'b'} movable={ply === null ? p.movable : null} hint={ply === null ? p.hint : null} onMove={p.onMove} />
-        <Side s={p.bottom} moves={p.moves} turn={turn === p.bottom.color} skin={p.skin} />
+        <Side s={p.top} moves={p.moves} turn={turn === p.top.color} skin={p.pieces} />
+        <Board chess={shown.chess} moves={shown.moves} skin={p.skin} pieces={p.pieces} flip={p.bottom.color === 'b'} movable={ply === null ? p.movable : null} hint={ply === null ? p.hint : null} onMove={p.onMove} />
+        <Side s={p.bottom} moves={p.moves} turn={turn === p.bottom.color} skin={p.pieces} />
       </div>
       <aside className="panel">
         <div className="coach"><Jaka mood={p.mood} say={p.say} look={look} /><p aria-live="polite">{p.say}</p></div>
@@ -103,7 +103,7 @@ function Layout(p: LayoutProps) {
     </main>
   )
 }
-const Act = ({ icon, children, onClick, disabled }: { icon: string; children: ReactNode; onClick: () => void; disabled?: boolean }) => <button type="button" onClick={onClick} disabled={disabled}><Icon n={icon} /><span>{children}</span></button>
+export const Act = ({ icon, children, onClick, disabled }: { icon: string; children: ReactNode; onClick: () => void; disabled?: boolean }) => <button type="button" onClick={onClick} disabled={disabled}><Icon n={icon} /><span>{children}</span></button>
 
 /* ---------- Main offline ---------- */
 export interface LocalSetup { kind: 'bot' | 'duo'; level: number; color: Color }
@@ -116,7 +116,7 @@ export const savedGame = (): SavedGame | null => {
 /** Penyimpanan bisa diblokir atau penuh; permainan harus tetap jalan. */
 const keep = (g: SavedGame | null) => { try { if (g) localStorage.setItem(SAVE, JSON.stringify(g)); else localStorage.removeItem(SAVE) } catch { /* abaikan */ } }
 const HINTS = 3
-export interface Over { result: Result | null; winner: Color | null; reason: EndReason; mode: Mode; gain: Gain | null }
+export interface Over { result: Result | null; winner: Color | null; reason: EndReason; mode: Mode; gain: Gain | null; replay: string | null }
 
 export function LocalGame({ setup, resume, onExit, onAgain }: { setup: LocalSetup; resume: SavedGame | null; onExit: () => void; onAgain: () => void }) {
   const { profile } = useStore()
@@ -132,20 +132,21 @@ export function LocalGame({ setup, resume, onExit, onAgain }: { setup: LocalSetu
   const { chess, moves } = useMemo(() => replay(ucis), [ucis])
   const bot = setup.kind === 'bot', lvl = BOT_LEVELS[setup.level - 1], you = setup.color
   const live = useRef(ucis); live.current = ucis
+  const me = profile!
 
   const finish = useCallback((winner: Color | null, reason: EndReason, list: string[]) => {
     keep(null)
     const result: Result | null = !bot ? null : winner === null ? 'draw' : winner === you ? 'win' : 'loss'
-    const gain = result && recordOffline({
-      id: uuid(), mode: 'classic', versus: 'bot', botLevel: setup.level, color: you, result, reason,
+    const id = uuid(), gain = result && recordOffline({
+      id, mode: 'classic', versus: 'bot', botLevel: setup.level, color: you, result, reason,
       opponent: { name: `Jaka ${lvl.name}`, cp: 0 }, moves: list, at: new Date().toISOString(),
     })
-    setOver({ result, winner, reason, mode: 'classic', gain })
+    setOver({ result, winner, reason, mode: 'classic', gain, replay: result && !gain?.void ? `${id}.${me.id}` : null })
     setMood(result === 'win' ? 'sedih' : result === 'loss' ? 'senang' : 'santai')
     setSay(result === 'win' ? 'Permainan yang bagus. Kamu pantas menang.' : result === 'loss' ? 'Kali ini aku unggul. Tinjau langkahmu, lalu coba lagi.' : result === 'draw' ? 'Seri. Pertandingan yang seimbang.' : 'Pertandingan selesai.')
     play(result === 'loss' ? 'lose' : 'win')
     setTimeout(() => setCard(true), 900)
-  }, [bot, you, setup.level, lvl.name])
+  }, [bot, you, setup.level, lvl.name, me.id])
 
   const push = useCallback((uci: string) => {
     const next = [...live.current, uci]
@@ -189,12 +190,11 @@ export function LocalGame({ setup, resume, onExit, onAgain }: { setup: LocalSetu
     if (m && live.current === at) { setHint(m); setSay('Coba petak yang menyala.') }
   }
   const strict = bot && setup.level === 5
-  const me = profile!
-  const mine: SideInfo = { color: you, name: bot ? me.name : you === 'w' ? 'Putih' : 'Hitam', sub: bot ? `Level ${levelOf(me.xp)}` : 'Pemain 1', avatar: bot ? <Medal cp={me.cp} /> : <img src={pieceUri('k', you, me.board)} alt="" /> }
-  const foe: SideInfo = { color: other(you), name: bot ? `Jaka ${lvl.name}` : 'Hitam', sub: bot ? `Tingkat ${setup.level} dari 5` : 'Pemain 2', avatar: bot ? <Jaka frame="wajah" mood={mood} /> : <img src={pieceUri('k', other(you), me.board)} alt="" />, busy: thinking }
+  const mine: SideInfo = { color: you, name: bot ? me.name : you === 'w' ? 'Putih' : 'Hitam', sub: bot ? `Level ${levelOf(me.xp)}` : 'Pemain 1', avatar: bot ? <Medal cp={me.cp} frame={me.frame} /> : <img src={pieceUri('k', you, setOf(me))} alt="" /> }
+  const foe: SideInfo = { color: other(you), name: bot ? `Jaka ${lvl.name}` : 'Hitam', sub: bot ? `Tingkat ${setup.level} dari 5` : 'Pemain 2', avatar: bot ? <Jaka frame="wajah" mood={mood} /> : <img src={pieceUri('k', other(you), setOf(me))} alt="" />, busy: thinking }
   const myTurn = !over && (!bot || chess.turn() === you)
   return (
-    <Layout title={bot ? 'Classic lawan komputer' : 'Dua pemain'} chess={chess} moves={moves} skin={me.board} bottom={mine} top={foe} movable={myTurn ? chess.turn() : null} hint={hint}
+    <Layout title={bot ? 'Classic lawan komputer' : 'Dua pemain'} chess={chess} moves={moves} skin={me.board} pieces={setOf(me)} bottom={mine} top={foe} movable={myTurn ? chess.turn() : null} hint={hint}
       onMove={push} mood={mood} say={say} over={!!over} onExit={onExit}
       actions={over ? <Act icon="cup" onClick={() => setCard(true)}>Lihat hasil</Act> : <>
         {!strict && <Act icon="undo" onClick={undo} disabled={!myTurn || ucis.length < (bot ? 2 : 1)}>Ulangi</Act>}
@@ -240,7 +240,7 @@ export function OnlineGame({ onExit, onRequeue }: { onExit: () => void; onRequeu
   const exit = () => (g.over ? (leaveGame(), onExit()) : setAsk(true))
   const rematchLabel = g.rematch.offeredBy === you ? 'Menunggu lawan…' : g.rematch.offeredBy ? 'Terima tanding ulang' : 'Tanding ulang'
   return (
-    <Layout title={g.mode === 'ranked' ? 'Ranked' : 'Classic online'} chess={chess} moves={moves} skin={profile!.board} bottom={seat(me, you)} top={seat(foe, other(you))}
+    <Layout title={g.cup ? g.cup.name : g.mode === 'ranked' ? 'Ranked' : 'Classic online'} chess={chess} moves={moves} skin={profile!.board} pieces={setOf(profile!)} bottom={seat(me, you)} top={seat(foe, other(you))}
       movable={!g.over && link === 'on' && turn === you ? you : null} onMove={(u) => { setSent({ uci: u, ply: g.moves.length }); send({ t: 'move', id: g.id, uci: u }) }} mood={mood} say={say} over={!!g.over} onExit={exit}
       below={<>
         {bubble && <p className="emote"><b>{foe.name}</b> {bubble}</p>}
@@ -253,8 +253,8 @@ export function OnlineGame({ onExit, onRequeue }: { onExit: () => void; onRequeu
         <Act icon="flag" onClick={() => setAsk(true)}>Menyerah</Act>
       </>}>
       {ask && !g.over && <Confirm title="Menyerah?" text={g.mode === 'ranked' ? 'Kamu akan kalah dan kehilangan Chess Point.' : 'Pertandingan ini akan tercatat sebagai kekalahan.'} yes="Menyerah" onNo={() => setAsk(false)} onYes={() => { setAsk(false); send({ t: 'resign' }) }} />}
-      {g.over && card && <ResultCard over={{ result, winner: g.over.winner, reason: g.over.reason, mode: g.mode, gain }} onClose={() => setCard(false)} onHome={() => { leaveGame(); onExit() }}
-        again={g.rematch.possible ? { label: rematchLabel, disabled: g.rematch.offeredBy === you, run: () => send({ t: 'rematch' }) } : { label: g.mode === 'ranked' ? 'Cari lawan lagi' : 'Cari lawan baru', run: () => { leaveGame(); cancelLobby(); onRequeue() } }} />}
+      {g.over && card && <ResultCard over={{ result, winner: g.over.winner, reason: g.over.reason, mode: g.mode, gain, replay: gain && !gain.void ? `${g.id}.${profile!.id}` : null }} onClose={() => setCard(false)} onHome={() => { leaveGame(); onExit() }}
+        again={g.cup ? { label: 'Ke turnamen', run: () => { const c = g.cup!.id; leaveGame(); onExit(); location.hash = `turnamen=${c}` } } : g.rematch.possible ? { label: rematchLabel, disabled: g.rematch.offeredBy === you, run: () => send({ t: 'rematch' }) } : { label: g.mode === 'ranked' ? 'Cari lawan lagi' : 'Cari lawan baru', run: () => { leaveGame(); cancelLobby(); onRequeue() } }} />}
     </Layout>
   )
 }

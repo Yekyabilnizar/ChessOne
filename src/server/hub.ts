@@ -3,18 +3,19 @@ import { Chess } from 'chess.js'
 import type { WebSocket } from 'ws'
 import type { Bot } from './bot'
 import type { Store } from './db'
-import { CLASSIC_MINUTES, EMOTES, RANKED_MINUTES, type ClientMsg, type GameView, type Seat, type ServerMsg } from '../shared/protocol'
+import { CLASSIC_MINUTES, EMOTES, RANKED_MINUTES, type ClientMsg, type GameView, type Seat, type ServerMsg, type Status } from '../shared/protocol'
 import { levelOf, naturalEnd, uciToMove, type Color, type EndReason, type Mode, type Profile } from '../shared/progress'
 
-interface Client { ws: WebSocket; id: string; seat: Seat; game: Game | null; queue: string | null; queuedAt: number; room: string | null }
+interface Client { ws: WebSocket; id: string; seat: Seat; game: Game | null; queue: string | null; queuedAt: number; room: string | null; dare: { to: string; minutes: number } | null }
 interface Player { id: string | null; seat: Seat; away: NodeJS.Timeout | null; isAway: boolean }
 interface Game {
   id: string; mode: Mode; minutes: number; chess: Chess; moves: string[]; fens: string[]
   players: Record<Color, Player>
   clocks: Record<Color, number>; since: number; flag: NodeJS.Timeout | null
   drawOffer: Color | null; over: GameView['over']; rematchBy: Color | null; botLevel: number
+  cup: GameView['cup']
 }
-export interface HubOptions { botAfterMs?: number; awayMs?: number; botDelayMs?: number }
+export interface HubOptions { botAfterMs?: number; awayMs?: number; botDelayMs?: number; onCup?: (cup: string, game: string, winner: string | null) => Promise<void> }
 
 const other = (c: Color): Color => (c === 'w' ? 'b' : 'w')
 const seatOf = (p: Profile): Seat => ({ name: p.name, level: levelOf(p.xp), cp: p.cp, bot: false })
@@ -45,7 +46,7 @@ export function createHub(store: Store, bot: Bot, opts: HubOptions = {}) {
   const view = (g: Game, you: Color): GameView => ({
     id: g.id, mode: g.mode, minutes: g.minutes, you, white: g.players.w.seat, black: g.players.b.seat, moves: g.moves,
     clocks: clocksNow(g), drawOffer: g.drawOffer, opponentAway: g.players[other(you)].isAway, over: g.over,
-    rematch: { possible: !!g.over && g.mode === 'classic' && clientOf(g.players[other(you)])?.game === g, offeredBy: g.rematchBy },
+    rematch: { possible: !!g.over && !g.cup && g.mode === 'classic' && clientOf(g.players[other(you)])?.game === g, offeredBy: g.rematchBy }, cup: g.cup,
   })
   const push = (g: Game) => {
     for (const c of ['w', 'b'] as const) {
@@ -57,10 +58,11 @@ export function createHub(store: Store, bot: Bot, opts: HubOptions = {}) {
   function leaveLobby(c: Client) {
     if (c.queue) queues.set(c.queue, (queues.get(c.queue) ?? []).filter((x) => x !== c))
     if (c.room) rooms.delete(c.room)
-    c.queue = null; c.room = null
+    if (c.dare) send(clients.get(c.dare.to), { t: 'withdrawn', from: c.id })
+    c.queue = null; c.room = null; c.dare = null
   }
 
-  async function begin(mode: Mode, minutes: number, a: Client, b: Client | null, colors?: { a: Color }) {
+  async function begin(mode: Mode, minutes: number, a: Client, b: Client | null, colors?: { a: Color }, cup: GameView['cup'] = null) {
     for (const c of [a, b]) if (c) leaveLobby(c)
     // CP dan level diambil ulang supaya perhitungan memakai angka terbaru.
     const [pa, pb] = await Promise.all([a, b].map((c) => (c ? store.get(c.id) : null)))
@@ -69,7 +71,7 @@ export function createHub(store: Store, bot: Bot, opts: HubOptions = {}) {
     const busy = [a, b].map((c) => !!c?.game && !c.game.over)
     if (busy.some(Boolean)) {
       for (const [i, c] of [a, b].entries()) if (c && !busy[i]) send(c, { t: 'idle' })
-      return
+      return null
     }
     for (const c of [a, b]) if (c) leaveLobby(c)
     const botLevel = b ? 0 : botLevelFor(a.seat.cp)
@@ -80,7 +82,7 @@ export function createHub(store: Store, bot: Bot, opts: HubOptions = {}) {
     const g: Game = {
       id: randomUUID(), mode, minutes, chess: new Chess(), moves: [], fens: [],
       players: ca === 'w' ? { w: mk(a), b: mk(b) } : { w: mk(b), b: mk(a) },
-      clocks: { w: ms, b: ms }, since: Date.now(), flag: null, drawOffer: null, over: null, rematchBy: null, botLevel,
+      clocks: { w: ms, b: ms }, since: Date.now(), flag: null, drawOffer: null, over: null, rematchBy: null, botLevel, cup,
     }
     live.set(g.id, g)
     for (const c of ['w', 'b'] as const) {
@@ -93,6 +95,7 @@ export function createHub(store: Store, bot: Bot, opts: HubOptions = {}) {
     armFlag(g)
     push(g)
     botTurn(g)
+    return g.id
   }
 
   function armFlag(g: Game) {
@@ -164,6 +167,7 @@ export function createHub(store: Store, bot: Bot, opts: HubOptions = {}) {
         if (gain) send(clients.get(p.id), { t: 'result', id: g.id, profile, gain })
       } catch (e) { console.error('Gagal menyimpan hasil:', e) }
     }
+    if (g.cup) await opts.onCup?.(g.cup.id, g.id, winner && g.players[winner].id).catch((e) => console.error('Gagal mencatat hasil turnamen:', e))
   }
 
   function enqueue(c: Client, mode: Mode, minutes: number) {
@@ -210,6 +214,31 @@ export function createHub(store: Store, bot: Bot, opts: HubOptions = {}) {
         if (room.host === c) return send(c, { t: 'error', text: 'Ini room milikmu. Bagikan kodenya ke teman.' })
         return void begin('classic', room.minutes, room.host, c)
       }
+      case 'challenge': {
+        if (busy) return push(g)
+        if (typeof m.to !== 'string' || m.to === c.id || !CLASSIC_MINUTES.includes(m.minutes as any)) return
+        const { to, minutes } = m
+        void store.mayChallenge(c.id, to).then((ok) => {
+          const foe = clients.get(to)
+          const no = !ok ? 'Kamu hanya bisa menantang teman atau anggota klubmu.' : !foe ? 'Pemain ini sedang tidak online.' : foe.game && !foe.game.over ? 'Pemain ini sedang bertanding.' : null
+          if (no || !foe) return send(c, { t: 'error', text: no! })
+          if (clients.get(c.id) !== c || (c.game && !c.game.over)) return
+          leaveLobby(c)
+          c.dare = { to, minutes }
+          send(c, { t: 'challenging', name: foe.seat.name, minutes })
+          send(foe, { t: 'challenged', from: c.id, seat: c.seat, minutes })
+        }).catch((e) => console.error('Gagal menantang:', e))
+        return
+      }
+      case 'answer': {
+        const foe = clients.get(String(m.from))
+        if (foe?.dare?.to !== c.id) return send(c, { t: 'withdrawn', from: String(m.from) })
+        const { minutes } = foe.dare
+        foe.dare = null
+        if (m.ok && !busy) return void begin('classic', minutes, foe, c)
+        send(foe, { t: 'idle' })
+        return send(foe, { t: 'error', text: `${c.seat.name} belum bisa bermain sekarang.` })
+      }
       case 'move':
         if (!g || g.id !== m.id) return
         if (!busy || g.chess.turn() !== you || typeof m.uci !== 'string' || !/^[a-h][1-8][a-h][1-8][nbrq]?$/.test(m.uci) || !play(g, m.uci)) send(c, { t: 'game', game: view(g, you) })
@@ -222,7 +251,7 @@ export function createHub(store: Store, bot: Bot, opts: HubOptions = {}) {
         return push(g)
       case 'nodraw': if (busy && g.drawOffer) { g.drawOffer = null; push(g) } return
       case 'rematch': {
-        if (!g?.over || g.mode !== 'classic') return
+        if (!g?.over || g.cup || g.mode !== 'classic') return
         const foe = clientOf(g.players[other(you)])
         if (foe?.game !== g) return push(g)
         if (g.rematchBy === other(you)) return void begin('classic', g.minutes, c, foe, { a: other(you) })
@@ -258,7 +287,7 @@ export function createHub(store: Store, bot: Bot, opts: HubOptions = {}) {
         if (!p) return ws.close(4001, 'auth')
         if (ws.readyState !== 1) return
         const old = clients.get(p.id)
-        c = { ws, id: p.id, seat: seatOf(p), game: null, queue: null, queuedAt: 0, room: null }
+        c = { ws, id: p.id, seat: seatOf(p), game: null, queue: null, queuedAt: 0, room: null, dare: null }
         if (old) { leaveLobby(old); old.ws.close(4000, 'replaced') }
         clients.set(p.id, c)
         send(c, { t: 'ready', online: clients.size })
@@ -288,5 +317,18 @@ export function createHub(store: Store, bot: Bot, opts: HubOptions = {}) {
     ws.on('error', () => {})
   }
 
-  return { attach, online: () => clients.size }
+  return {
+    attach, online: () => clients.size,
+    status: (id: string): Status => { const c = clients.get(id); return !c ? 'offline' : c.game && !c.game.over ? 'playing' : 'online' },
+    /** Memberi tahu pemain bahwa daftar temannya berubah. */
+    /** Memulai pertandingan turnamen bila kedua pemain online dan tidak sedang bertanding; `off` berisi yang belum bisa. */
+    async pair(cup: { id: string; name: string }, white: string, black: string, minutes: number): Promise<{ id: string } | { off: string[] }> {
+      const [a, b] = [clients.get(white), clients.get(black)], free = (c?: Client): c is Client => !!c && !(c.game && !c.game.over)
+      const id = free(a) && free(b) ? await begin('classic', minutes, a, b, { a: 'w' }, cup) : null
+      return id ? { id } : { off: [white, black].filter((x) => !free(clients.get(x))) }
+    },
+    live: (game: string) => live.has(game),
+    tell: (id: string, m: ServerMsg) => send(clients.get(id), m),
+    nudge: (id: string, text?: string) => send(clients.get(id), { t: 'social', ...(text && { text }) }),
+  }
 }

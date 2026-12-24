@@ -42,9 +42,17 @@ export interface Profile {
   bestStreak: number
   achievements: Record<string, string>
   board: string
+  /** Isi Lemari lainnya; kosong berarti bawaan. Bidak bawaan mengikuti papan. */
+  pieces?: string; suit?: string; frame?: string; title?: string
+  /** Teka-teki harian: hari terakhir yang dijawab (nomor hari), beruntun, dan jumlahnya. */
+  puzzle?: { last: number; streak: number; best: number; solved: number }
+  /** Jumlah turnamen yang dijuarai. */
+  cups?: number
   createdAt: string
   history: HistoryEntry[]
 }
+/** Bagian profil yang boleh dilihat pemain lain. */
+export interface Card { id: string; name: string; xp: number; cp: number; frame?: string | null; title?: string | null }
 export interface Gain {
   void?: boolean
   xp: number; cp: number
@@ -100,6 +108,10 @@ export const ACHIEVEMENTS: Achievement[] = [
   { id: 'kudamat', name: 'Skakmat Kuda', blurb: 'Skakmat dengan kuda', icon: 'knight', test: ({ g, replay }) => g.result === 'win' && replay?.matePiece === 'n' },
   { id: 'empu', name: 'Penakluk Empu', blurb: 'Kalahkan komputer tingkat Empu', icon: 'crown', test: ({ g }) => g.result === 'win' && g.mode === 'classic' && g.versus === 'bot' && g.botLevel === 5 },
   { id: 'online', name: 'Debut Online', blurb: 'Bertanding melawan pemain online', icon: 'globe', test: ({ g }) => g.versus === 'player' },
+  { id: 'teka1', name: 'Pemecah Teka-teki', blurb: 'Jawab satu teka-teki harian', icon: 'bulb', goal: (p) => [p.puzzle?.solved ?? 0, 1], test: () => false },
+  { id: 'teka7', name: 'Rajin Berlatih', blurb: 'Jawab teka-teki harian 7 hari beruntun', icon: 'flame', goal: (p) => [p.puzzle?.best ?? 0, 7], test: () => false },
+  { id: 'teka30', name: 'Mata Elang', blurb: 'Jawab 30 teka-teki harian', icon: 'queen', goal: (p) => [p.puzzle?.solved ?? 0, 30], test: () => false },
+  { id: 'juara', name: 'Juara Turnamen', blurb: 'Juarai turnamen dengan paling sedikit 4 pemain', icon: 'cup', goal: (p) => [p.cups ?? 0, 1], test: () => false },
   { id: 'level5', name: 'Pemain Matang', blurb: 'Capai level 5', icon: 'star', goal: (p) => [levelOf(p.xp), 5], test: ({ p }) => levelOf(p.xp) >= 5 },
   { id: 'level10', name: 'Guru Catur', blurb: 'Capai level 10', icon: 'star', goal: (p) => [levelOf(p.xp), 10], test: ({ p }) => levelOf(p.xp) >= 10 },
   { id: 'kuda', name: 'Tingkat Kuda', blurb: 'Capai tingkat Kuda di ranked', icon: 'knight', goal: (p) => [p.cpPeak, TIERS[2].cp], test: ({ p }) => p.cpPeak >= TIERS[2].cp },
@@ -199,8 +211,62 @@ export function applyGame(prev: Profile, g: GameRecord): { profile: Profile; gai
   return { profile: p, gain: { xp, cp, levelBefore, levelAfter: levelOf(p.xp), tierBefore, tierAfter: tierIndex(p.cp), skins, achievements } }
 }
 
-export const cleanName = (raw: unknown): string | null => {
+/** Merapikan teks dari pemain; null bila bukan teks atau panjangnya di luar batas. */
+export const cleanText = (raw: unknown, min: number, max: number): string | null => {
   if (typeof raw !== 'string') return null
   const s = raw.normalize('NFC').replace(/[\p{C}<>]/gu, '').replace(/\s+/g, ' ').trim()
-  return [...s].length >= 3 && [...s].length <= 16 ? s : null
+  return [...s].length >= min && [...s].length <= max ? s : null
+}
+/** Kemenangan turnamen. */
+export function applyCup(prev: Profile, at: string): Profile {
+  return { ...prev, cups: (prev.cups ?? 0) + 1, achievements: { juara: at, ...prev.achievements } }
+}
+
+export const cleanName = (raw: unknown) => cleanText(raw, 3, 16)
+
+/* ---------- Lemari ---------- */
+export interface Suit { id: string; name: string; level: number; color: string }
+/** Jas Jaka, terbuka berdasarkan level. Warna dalam sRGB. */
+export const SUITS: Suit[] = [
+  { id: 'hitam', name: 'Hitam', level: 1, color: '#1b1c1f' },
+  { id: 'malam', name: 'Biru Malam', level: 2, color: '#16233f' },
+  { id: 'marun', name: 'Marun', level: 4, color: '#4a141d' },
+  { id: 'botol', name: 'Hijau Botol', level: 6, color: '#123a2b' },
+  { id: 'arang', name: 'Abu Arang', level: 8, color: '#4a4e55' },
+  { id: 'gading', name: 'Putih Gading', level: 12, color: '#d9d3c4' },
+]
+export interface Frame { id: string; name: string; badges: number }
+/** Bingkai profil, terbuka berdasarkan jumlah pencapaian. */
+export const FRAMES: Frame[] = [
+  { id: 'polos', name: 'Polos', badges: 0 }, { id: 'perunggu', name: 'Perunggu', badges: 2 }, { id: 'perak', name: 'Perak', badges: 5 },
+  { id: 'emas', name: 'Emas', badges: 8 }, { id: 'zamrud', name: 'Zamrud', badges: 12 }, { id: 'delima', name: 'Delima', badges: 16 },
+]
+export const badgeCount = (p: Pick<Profile, 'achievements'>) => Object.keys(p.achievements).length
+export const titleName = (id?: string | null) => ACHIEVEMENTS.find((a) => a.id === id)?.name ?? null
+
+export const GEAR = ['board', 'pieces', 'suit', 'frame', 'title'] as const
+export type Gear = (typeof GEAR)[number]
+/** Apakah barang ini sudah menjadi milik pemain. Teks kosong berarti kembali ke bawaan. */
+export function owns(p: Profile, slot: Gear, id: string): boolean {
+  if (slot === 'board') return skinUnlocked(p, id)
+  if (id === '') return true
+  if (slot === 'pieces') return skinUnlocked(p, id)
+  if (slot === 'suit') return SUITS.some((s) => s.id === id && levelOf(p.xp) >= s.level)
+  if (slot === 'frame') return FRAMES.some((f) => f.id === id && badgeCount(p) >= f.badges)
+  return !!p.achievements[id] && !!titleName(id)
+}
+
+/* ---------- Teka-teki harian ---------- */
+export const PUZZLE_XP = 40
+/** Nomor hari menurut kalender setempat. */
+export const dayNumber = (d = new Date()) => Math.floor((d.getTime() - d.getTimezoneOffset() * 60000) / 86400000)
+export const puzzleStreak = (p: Profile, today: number) => (p.puzzle && p.puzzle.last >= today - 1 ? p.puzzle.streak : 0)
+export function applyPuzzle(prev: Profile, day: number): Profile {
+  const q = prev.puzzle ?? { last: 0, streak: 0, best: 0, solved: 0 }
+  if (day <= q.last) return prev
+  const streak = q.last === day - 1 ? q.streak + 1 : 1
+  const p: Profile = { ...prev, xp: prev.xp + PUZZLE_XP, achievements: { ...prev.achievements }, puzzle: { last: day, streak, best: Math.max(q.best, streak), solved: q.solved + 1 } }
+  const at = new Date().toISOString()
+  for (const a of ACHIEVEMENTS) if (a.goal && /^(teka|level)/.test(a.id) && !p.achievements[a.id]) { const [n, need] = a.goal(p); if (n >= need) p.achievements[a.id] = at }
+  return p
 }

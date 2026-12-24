@@ -1,4 +1,4 @@
-import type { Chess, Move, Square } from 'chess.js'
+import { Chess, type Move, type Square } from 'chess.js'
 import { useEffect, useMemo, useRef, useState, type CSSProperties, type PointerEvent } from 'react'
 import type { Color } from '../shared/progress'
 import { boardUrl, hdPiece, pieceUri } from './art'
@@ -7,9 +7,10 @@ const NAMES: Record<string, string> = { p: 'pion', n: 'kuda', b: 'gajah', r: 'be
 interface Unit { id: string; type: string; color: Color; sq: string }
 
 /** Mengikuti tiap bidak dari petak awalnya, supaya perpindahannya bisa dianimasikan. */
-function track(moves: Move[]): Unit[] {
+function track(moves: Move[], start?: string): Unit[] {
   const at = new Map<string, Unit>()
-  'rnbqkbnr'.split('').forEach((type, i) => {
+  if (start) { for (const s of new Chess(start).board().flat()) if (s) at.set(s.square, { id: s.square, type: s.type, color: s.color, sq: s.square }) }
+  else 'rnbqkbnr'.split('').forEach((type, i) => {
     const f = 'abcdefgh'[i]
     for (const [sq, t, color] of [[f + 1, type, 'w'], [f + 2, 'p', 'w'], [f + 7, 'p', 'b'], [f + 8, type, 'b']] as [string, string, Color][]) at.set(sq, { id: sq, type: t, color, sq })
   })
@@ -31,6 +32,10 @@ interface Props {
   chess: Chess
   moves: Move[]
   skin: string
+  /** Set bidak; bawaan mengikuti papan. */
+  pieces?: string
+  /** Posisi awal bila bukan awal pertandingan, misalnya teka-teki. */
+  start?: string
   flip?: boolean
   /** Warna yang boleh digerakkan sekarang; null berarti papan hanya ditonton. */
   movable: Color | null
@@ -38,12 +43,12 @@ interface Props {
   onMove: (uci: string) => void
 }
 
-export function Board({ chess, moves, skin, flip = false, movable, hint, onMove }: Props) {
+export function Board({ chess, moves, skin, pieces = skin, start, flip = false, movable, hint, onMove }: Props) {
   const ref = useRef<HTMLDivElement>(null)
   const [sel, setSel] = useState<string | null>(null)
   const [promo, setPromo] = useState<{ from: string; to: string } | null>(null)
   const drag = useRef<{ el: HTMLElement; from: string; moved: boolean; wasSel: boolean; x: number; y: number } | null>(null)
-  const units = useMemo(() => track(moves), [moves])
+  const units = useMemo(() => track(moves, start), [moves, start])
   const last = moves.at(-1)
   const active = movable && chess.turn() === movable ? movable : null
 
@@ -125,13 +130,13 @@ export function Board({ chess, moves, skin, flip = false, movable, hint, onMove 
           })}
         </div>
         {units.map((u) => (
-          <img key={u.id} data-sq={u.sq} className="piece" alt="" draggable={false} src={pieceUri(u.type, u.color, skin)} style={place(u.sq)} />
+          <img key={u.id} data-sq={u.sq} className="piece" alt="" draggable={false} src={pieceUri(u.type, u.color, pieces)} style={place(u.sq)} />
         ))}
         {promo && (
           <div className="promo" role="dialog" aria-label="Pilih promosi">
             {(['q', 'r', 'b', 'n'] as const).map((t) => (
               <button key={t} type="button" aria-label={NAMES[t]} onPointerDown={(e) => e.stopPropagation()} onClick={() => { setPromo(null); onMove(promo.from + promo.to + t) }}>
-                <img src={pieceUri(t, active ?? 'w', skin)} alt="" />
+                <img src={pieceUri(t, active ?? 'w', pieces)} alt="" />
               </button>
             ))}
             <button type="button" className="promo-x" onPointerDown={(e) => e.stopPropagation()} onClick={() => setPromo(null)}>Batal</button>
@@ -142,11 +147,21 @@ export function Board({ chess, moves, skin, flip = false, movable, hint, onMove 
   )
 }
 
-export function MiniBoard({ skin, className = '' }: { skin: string; className?: string }) {
+/** Potongan posisi apa pun, hanya untuk dilihat. */
+export function Still({ fen, skin, pieces = skin, flip }: { fen: string; skin: string; pieces?: string; flip?: boolean }) {
+  const men = useMemo(() => new Chess(fen).board().flat().filter((s) => !!s), [fen])
+  return (
+    <div className="still" style={{ backgroundImage: `url("${boardUrl(skin)}")` }} aria-hidden>
+      {men.map((m) => { const x = 'abcdefgh'.indexOf(m.square[0]), y = 8 - Number(m.square[1]); return <img key={m.square} alt="" src={hdPiece(m.type, m.color, pieces)} style={{ left: `${(flip ? 7 - x : x) * 12.5}%`, top: `${(flip ? 7 - y : y) * 12.5}%` }} /> })}
+    </div>
+  )
+}
+
+export function MiniBoard({ skin, pieces = skin, className = '' }: { skin: string; pieces?: string; className?: string }) {
   const put: [string, Color, number, number][] = [['n', 'b', 0, 0], ['k', 'b', 2, 0], ['p', 'b', 1, 1], ['p', 'w', 2, 2], ['q', 'w', 1, 3], ['n', 'w', 3, 3]]
   return (
     <div className={`mini ${className}`} style={{ backgroundImage: `url("${boardUrl(skin)}")` }} aria-hidden>
-      {put.map(([t, c, x, y]) => <img key={`${x}${y}`} alt="" loading="lazy" src={hdPiece(t, c, skin)} style={{ left: `${x * 25}%`, top: `${y * 25}%` }} />)}
+      {put.map(([t, c, x, y]) => <img key={`${x}${y}`} alt="" loading="lazy" src={hdPiece(t, c, pieces)} style={{ left: `${x * 25}%`, top: `${y * 25}%` }} />)}
     </div>
   )
 }

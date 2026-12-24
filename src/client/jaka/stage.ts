@@ -28,7 +28,7 @@ async function build(full = false) {
   const warm = new THREE.DirectionalLight('#ffd9a8', 2.2); warm.position.set(-1.8, 1, -1.2); warm.target.position.set(0, .6, 0)
   scene.add(key, key.target, rim, rim.target, warm, warm.target)
   model = await loadModel()
-  scene.add(model.root)
+  scene.add(model.root); model.suit(suit)
   // Browser tanpa akselerasi grafis menggambar dengan prosesor: langsung pakai versi ringan tanpa menunggu pengukuran.
   const ctx = gl.getContext(), info = ctx.getExtension('WEBGL_debug_renderer_info')
   if (!full && /swiftshader|llvmpipe|software|basic render/i.test(String(ctx.getParameter(info ? info.UNMASKED_RENDERER_WEBGL : ctx.RENDERER)))) { lighten(); level = 3 }
@@ -106,6 +106,10 @@ function loop(now: number) {
     draw(v); drew = true
   }
 }
+
+/** Jas yang sedang dipakai Jaka di semua tampilan. */
+let suit: string | null = null
+export function wear(color: string | null) { suit = color; model?.suit(color) }
 
 /** Memasang satu tampilan. Mengembalikan fungsi untuk melepasnya. */
 export async function mount(view: View) {
