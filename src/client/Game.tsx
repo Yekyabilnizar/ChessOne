@@ -5,6 +5,7 @@ import { levelOf, naturalEnd, uciToMove, type Color, type EndReason, type Gain, 
 import { EMOTES } from '../shared/protocol'
 import { pieceUri } from './art'
 import { Board } from './Board'
+import { uuid } from './env'
 import { Jaka, type Mood } from './Jaka'
 import { cancelLobby, leaveGame, send, useLobby } from './net'
 import { ResultCard } from './Result'
@@ -108,6 +109,8 @@ export const savedGame = (): SavedGame | null => {
   try { const g = JSON.parse(localStorage.getItem(SAVE) ?? 'null'); if (g?.moves?.length) { replay(g.moves); return g } } catch { /* rusak: abaikan */ }
   return null
 }
+/** Penyimpanan bisa diblokir atau penuh; permainan harus tetap jalan. */
+const keep = (g: SavedGame | null) => { try { if (g) localStorage.setItem(SAVE, JSON.stringify(g)); else localStorage.removeItem(SAVE) } catch { /* abaikan */ } }
 const HINTS = 3
 export interface Over { result: Result | null; winner: Color | null; reason: EndReason; mode: Mode; gain: Gain | null }
 
@@ -127,10 +130,10 @@ export function LocalGame({ setup, resume, onExit, onAgain }: { setup: LocalSetu
   const live = useRef(ucis); live.current = ucis
 
   const finish = useCallback((winner: Color | null, reason: EndReason, list: string[]) => {
-    localStorage.removeItem(SAVE)
+    keep(null)
     const result: Result | null = !bot ? null : winner === null ? 'draw' : winner === you ? 'win' : 'loss'
     const gain = result && recordOffline({
-      id: crypto.randomUUID(), mode: 'classic', versus: 'bot', botLevel: setup.level, color: you, result, reason,
+      id: uuid(), mode: 'classic', versus: 'bot', botLevel: setup.level, color: you, result, reason,
       opponent: { name: `Jaka ${lvl.name}`, cp: 0 }, moves: list, at: new Date().toISOString(),
     })
     setOver({ result, winner, reason, mode: 'classic', gain })
@@ -156,7 +159,7 @@ export function LocalGame({ setup, resume, onExit, onAgain }: { setup: LocalSetu
     else { setMood('santai'); setSay(pick(['Giliranmu.', 'Silakan.', 'Apa balasanmu?'])) }
   }, [bot, you, finish])
 
-  useEffect(() => { if (!over && ucis.length) localStorage.setItem(SAVE, JSON.stringify({ setup, moves: ucis, hints })) }, [ucis, hints, over, setup])
+  useEffect(() => { if (!over && ucis.length) keep({ setup, moves: ucis, hints }) }, [ucis, hints, over, setup])
 
   useEffect(() => {
     if (!bot || over || chess.turn() === you || chess.isGameOver()) return

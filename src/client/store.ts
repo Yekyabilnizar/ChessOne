@@ -1,6 +1,6 @@
 import { useSyncExternalStore } from 'react'
 import { applyGame, newProfile, type Gain, type GameRecord, type Profile } from '../shared/progress'
-import { native, serverUrl } from './env'
+import { native, serverUrl, uuid } from './env'
 
 interface Saved {
   token: string | null
@@ -106,7 +106,7 @@ export function sync(): Promise<void> {
 
 /* ---------- Akun ---------- */
 export async function loginGuest(name: string) {
-  set({ base: newProfile(crypto.randomUUID(), name), token: null, pending: [], patch: {} })
+  set({ base: newProfile(uuid(), name), token: null, pending: [], patch: {} })
   await sync()
 }
 const b64 = (a: Uint8Array) => btoa(String.fromCharCode(...a)).replace(/\+/g, '-').replace(/\//g, '_').replace(/=+$/, '')
