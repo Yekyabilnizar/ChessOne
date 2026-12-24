@@ -17,7 +17,7 @@ export function growHair(h: HairData, raw: Uint16Array, origin: THREE.Vector3) {
     for (let g = 0; g < h.count; g++) {
       const line = lines[g], up = ups[g]
       off.set(rnd() - .5, rnd() - .5, rnd() - .5).addScaledVector(up, -off.dot(up)).multiplyScalar(.0085)
-      tip.set(rnd() - .5, rnd() - .5, rnd() - .5).multiplyScalar(.009)
+      tip.set(rnd() - .5, rnd() - .5, rnd() - .5).multiplyScalar(.0025)
       const depth = rnd() ** 1.6, tone = .7 + rnd() * .6, tilt = (rnd() - .5) * .9, end = .7 + rnd() * .3, wide = .00026 + rnd() * .0002
       for (let s = 0; s < S; s++) {
         const u = s / (S - 1), k = u * end * (S - 1), i = Math.min(S - 2, Math.floor(k))

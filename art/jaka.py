@@ -187,12 +187,10 @@ GUIDES, STEPS = 3600, 8
 unit = lambda x: x / max(np.linalg.norm(x), 1e-9)
 step = lambda a, b, x: (lambda t: t * t * (3 - 2 * t))(min(1, max(0, (x - a) / (b - a))))
 def comb(p, n):
-    """Arah sisiran: pendek dan agak bergelombang, atas menyapu ke samping depan tanpa belahan, samping ke bawah."""
+    """Arah sisiran: lurus dan rapi, atas menyapu ke samping belakang, samping dan belakang ke bawah."""
     up = step(.35, .8, n[1])
-    wave = .75 * np.sin(p[0] * 150 + p[2] * 60) + .5 * np.sin(p[2] * 170 - p[0] * 70)
-    wave *= 1 - .75 * step(.08, .12, p[2])
-    side = np.array([-.35 + 1.15 * step(-.07, -.02, p[0]), 0, .55 * wave - .45 * step(.06, .13, p[2]) - .15])
-    low = np.array([0, -1, -.55])
+    side = np.array([.62 * step(.07, .015, p[0]), 0, -.8])
+    low = np.array([0, -1, -.55 - 1.1 * step(.05, .11, p[2])])
     d = up * side + (1 - up) * low
     return unit(d - n * d.dot(n))
 guides, roots = [], []
@@ -204,18 +202,18 @@ for t in pick:
     m = mask[min(2047, int((1 - uv[1]) * 2048)), min(2047, int(uv[0] * 2048))]
     p, n = w @ P[T[t]], unit(w @ N[T[t]])
     # Garis rambut dahi diturunkan sedikit dari yang ada di tekstur, telinga dibiarkan bersih.
-    line = ear_y + .057 - 4 * max(0, abs(p[0]) - .022) ** 1.5 + .001 * np.sin(p[0] * 210)
+    line = ear_y + .057 - 4 * max(0, abs(p[0]) - .022) ** 1.5
     if p[2] > .03: m = max(m, step(line - .004, line + .006, p[1]))
     if m < .3 + .5 * rng.random(): continue
     if p[1] < ear_y - .055 or (abs(p[0]) > .066 and p[1] < ear_y + .016 and p[2] > -.014): continue
     high = step(ear_y + .035, top_y - .022, p[1]); front = step(.09, .15, p[2]) * high
-    length = (.013 + .036 * high) * (.85 + .3 * rng.random())
+    length = (.013 + .036 * high) * (.94 + .12 * rng.random())
     lift = .003 + .011 * high + .006 * front
     q, pts = p.copy(), [p - n * .001]
     for s in range(1, STEPS):
         u = s / (STEPS - 1)
         d = comb(q, n)
-        if front > .1: d = unit(d + np.array([.25, 1.1, -.2]) * front * (1 - u))
+        if front > .1: d = unit(d + np.array([.1, 1.1, -.5]) * front * (1 - u))
         q = q + d * length / (STEPS - 1)
         loc, nn, _, _ = scalp.find_nearest(Vector(q))
         n = unit(.5 * n + .5 * np.array(nn)); q = np.array(loc) + n * lift * (1 - (1 - min(1, u / .5)) ** 2) * (1 - .25 * u)
@@ -226,20 +224,17 @@ G = np.array(guides); lo, size = G.reshape(-1, 3).min(0), float(np.ptp(G.reshape
 hair = {'count': len(G), 'steps': STEPS, 'lo': lo.tolist(), 'size': size, 'pos': put(np.round((G - lo) / size * 65535), 'u2'), 'center': [0, float(ear_y) + .02, float((lo + G.reshape(-1, 3).max(0))[2] / 2)]}
 print('rambut', len(G))
 
-# ---------- Kumis dan janggut: goresan halus pada tekstur kulit ----------
+# ---------- Kumis: goresan halus pada tekstur kulit ----------
 # Titik acuan diambil dari tulang bibir, jadi ikut berubah bila bentuk wajah diubah.
 lip_top, lip_low = (joint(heads[b]) / 10 for b in ('oris05', 'oris01'))
 mid = float(lip_top[1] + lip_low[1]) / 2
 def beard(p):
-    """Kerapatan rambut wajah: kumis tipis yang menebal ke ujung, dan janggut pendek di dagu."""
+    """Kerapatan rambut wajah: kumis tipis yang menebal ke ujung."""
     x, y = abs(p[0]), p[1] - mid
     if p[2] < .075: return 0
     top = .0185 - 6 * x * x - .1 * x
-    kumis = np.exp(-((y - top) / .0036) ** 2) * (.2 + .42 * step(.006, .022, x)) * (1 - step(.031, .036, x))
-    ujung = np.exp(-((x - .0325) / .0032) ** 2 - ((y - .001) / .0055) ** 2) * .32
-    dagu = np.exp(-(x / .023) ** 4 - ((y + .043) / .0125) ** 4) * .9
-    tengah = np.exp(-(x / .007) ** 2 - ((y + .02) / .006) ** 2) * .5
-    return max(kumis, ujung, dagu, tengah)
+    kumis = np.exp(-((y - top) / .0031) ** 2) * (.1 + .3 * step(.006, .022, x)) * (1 - step(.031, .036, x))
+    return kumis
 SIZE = 4096
 ink = Image.new('L', (SIZE, SIZE)); pen = ImageDraw.Draw(ink)
 FT = np.concatenate([quads[:, [0, 1, 2]], quads[:, [0, 2, 3]]]); FU = np.concatenate([quv[:, [0, 1, 2]], quv[:, [0, 2, 3]]])
@@ -253,20 +248,20 @@ def uv_at(q):
     a, b, c = P[FT[t]]; m = np.linalg.lstsq(np.stack([a, b, c], 1), np.array(loc), rcond=None)[0]
     u = m @ UV[FU[t]]
     return np.array(loc), (u[0] * SIZE, (1 - u[1]) * SIZE)
-for t in rng.choice(len(FT), 100000, p=share):
+for t in rng.choice(len(FT), 140000, p=share):
     r = rng.random(2); r = 1 - r if r.sum() > 1 else r
     q = np.array([1 - r.sum(), *r]) @ P[FT[t]]; k = beard(q)
     if rng.random() > k * .62: continue
     d = unit(np.array([q[0] * 28 + rng.normal(0, .35), -1 + rng.normal(0, .2), .2]))
     pts = [uv_at(q)]
-    for _ in range(3): pts.append(uv_at(pts[-1][0] + d * (.0009 + .0007 * rng.random())))
+    for _ in range(3): pts.append(uv_at(pts[-1][0] + d * (.0006 + .0006 * rng.random())))
     line = [xy for _, xy in pts]
     if max(np.hypot(a[0] - b[0], a[1] - b[1]) for a, b in zip(line, line[1:])) < 40: pen.line(line, fill=int(110 + 110 * rng.random()), width=int(rng.integers(1, 4)))
 # Kulit di bawah akar rambut ikut digelapkan supaya garis rambutnya lembut (saluran hijau).
 under = Image.new('L', (2048, 2048)); pen = ImageDraw.Draw(under)
 for u in roots:
-    x, y = u[0] * 2048, (1 - u[1]) * 2048; pen.ellipse((x - 15, y - 15, x + 15, y + 15), fill=255)
-Image.merge('RGB', (ink.resize((2048, 2048), Image.LANCZOS), under.filter(ImageFilter.GaussianBlur(9)), Image.new('L', (2048, 2048)))).save(sys.argv[3])
+    x, y = u[0] * 2048, (1 - u[1]) * 2048; pen.ellipse((x - 11, y - 11, x + 11, y + 11), fill=255)
+Image.merge('RGB', (ink.resize((2048, 2048), Image.LANCZOS), under.filter(ImageFilter.GaussianBlur(5)), Image.new('L', (2048, 2048)))).save(sys.argv[3])
 
 bones = [{'name': b, 'parent': KEEP.index(kept(parents[b])) if parents[b] else -1, 'at': (joint(heads[b]) / 10).round(5).tolist(), 'to': (joint(tails[b]) / 10).round(5).tolist()} for b in KEEP]
 head = json.dumps({'bones': bones, 'eyes': {k: v.tolist() for k, v in eye.items()}, 'parts': parts, 'hair': hair}, separators=(',', ':')).encode()
