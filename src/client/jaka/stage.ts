@@ -13,6 +13,8 @@ const views = new Set<View & { ctx: CanvasRenderingContext2D; seen: boolean; las
 let gl: THREE.WebGLRenderer, scene: THREE.Scene, camera: THREE.PerspectiveCamera, model: Model, desk: THREE.Group
 let ready: Promise<void> | null = null, raf = 0
 
+let key: THREE.DirectionalLight
+
 async function build() {
   gl = new THREE.WebGLRenderer({ antialias: true, alpha: true, powerPreference: 'low-power' })
   gl.toneMapping = THREE.NeutralToneMapping; gl.toneMappingExposure = 1.06
@@ -20,10 +22,10 @@ async function build() {
   scene = new THREE.Scene(); camera = new THREE.PerspectiveCamera(16, 1, .5, 12)
   const pm = new THREE.PMREMGenerator(gl)
   scene.environment = pm.fromScene(new RoomEnvironment(), .04).texture; scene.environmentIntensity = .42; pm.dispose()
-  const key = new THREE.DirectionalLight('#fff0df', 2.7); key.position.set(-1.3, 1.9, 2.1); key.target.position.set(0, .55, .05)
-  key.castShadow = true; Object.assign(key.shadow.camera, { left: -.5, right: .5, top: .5, bottom: -.5, near: 1, far: 5 }); key.shadow.mapSize.set(1024, 1024); key.shadow.normalBias = .004; key.shadow.radius = 5
-  const rim = new THREE.DirectionalLight('#a9c8ff', 2.4); rim.position.set(1.7, 1.5, -1.5); rim.target.position.set(0, .6, 0)
-  const warm = new THREE.DirectionalLight('#ffd9a8', 1.1); warm.position.set(-1.8, 1, -1.2); warm.target.position.set(0, .6, 0)
+  key = new THREE.DirectionalLight('#fff0df', 2.7); key.position.set(-1.3, 1.9, 2.1); key.target.position.set(0, .55, .05)
+  key.castShadow = true; Object.assign(key.shadow.camera, { left: -.5, right: .5, top: .5, bottom: -.5, near: 1, far: 5 }); key.shadow.mapSize.set(2048, 2048); key.shadow.normalBias = .004; key.shadow.radius = 5
+  const rim = new THREE.DirectionalLight('#b9d2ff', 3.6); rim.position.set(1.7, 1.5, -1.5); rim.target.position.set(0, .6, 0)
+  const warm = new THREE.DirectionalLight('#ffd9a8', 2.2); warm.position.set(-1.8, 1, -1.2); warm.target.position.set(0, .6, 0)
   scene.add(key, key.target, rim, rim.target, warm, warm.target)
   model = await loadModel()
   scene.add(model.root)
@@ -56,14 +58,32 @@ function draw(v: View & { ctx: CanvasRenderingContext2D }) {
   v.onDraw?.(); v.onDraw = undefined
 }
 
+/** Ketajaman menyesuaikan perangkat: mulai dari dua kali lipat, turun bertahap bila gambarnya tersendat. */
+const SHARP = [2, 1.5, 1, .75]
+let level = 0, gap = 16, count = 0, before = 0, rest = 0
+
+function pace(now: number) {
+  const d = now - before; before = now
+  // Jeda pertama (menyiapkan model) dan saat halaman tersembunyi tidak dihitung.
+  if (d > 4000 || ++count < 3) return
+  gap += (Math.min(d, 1000) - gap) * .3
+  const heavy = gap > 110, last = SHARP.length - 1
+  if (count < (heavy ? 4 : 12) || gap < 38) return
+  // Perangkat yang tetap berat diberi jeda, supaya tombol dan papan selalu cepat ditekan.
+  if (level === last) { rest = Math.max(rest, gap * 3); return }
+  level = heavy ? last : level + 1; count = 0; gap = 16
+  if (level > 1 && key.shadow.mapSize.x > 1024) { key.shadow.mapSize.set(1024, 1024); key.shadow.map?.dispose(); key.shadow.map = null }
+}
+
 function loop(now: number) {
   raf = requestAnimationFrame(loop)
   if (document.hidden) return
+  pace(now)
   for (const v of views) {
     if (!v.seen) continue
     // Tampilan kecil cukup 30 gambar per detik; ini menghemat baterai.
-    if (now - v.last < (v.canvas.width > 500 ? 15 : 31)) continue
-    const dpr = Math.min(devicePixelRatio || 1, 2), w = Math.round(v.canvas.clientWidth * dpr), h = Math.round(v.canvas.clientHeight * dpr)
+    if (now - v.last < Math.max(rest, v.canvas.clientWidth > 250 ? 15 : 31)) continue
+    const dpr = SHARP[level], w = Math.round(v.canvas.clientWidth * dpr), h = Math.round(v.canvas.clientHeight * dpr)
     if (!w || !h) continue
     if (v.canvas.width !== w || v.canvas.height !== h) { v.canvas.width = w; v.canvas.height = h }
     v.motion.step((now - v.last) / 1000); v.last = now

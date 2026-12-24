@@ -3,35 +3,34 @@ import sharp from 'sharp'
 
 const from = process.argv[2], to = 'src/client/jaka'
 const save = (img, name, size, quality = 86) => img.resize(size, size).webp({ quality, alphaQuality: 90, effort: 6 }).toFile(`${to}/${name}.webp`)
-// Kulit: kemerahan di hidung dan bibir dikurangi.
-const skin = await sharp(`${from}/skin_young_asian_male.jpg`).resize(1024, 1024).removeAlpha().raw().toBuffer({ resolveWithObject: true })
+// Kulit: kemerahan di hidung dan bibir dikurangi, kulit kepala digelapkan di bawah rambut.
+const S = 2048, rgb = (file) => sharp(`${from}/${file}.jpg`).resize(S, S).removeAlpha()
+const skin = await rgb('skin_young_asian_male').raw().toBuffer({ resolveWithObject: true })
+const [a, b] = await Promise.all(['skin_young_asian_male', 'skin_young_asian_male_bare'].map((f) => rgb(f).blur(5).raw().toBuffer()))
 for (let i = 0; i < skin.data.length; i += 3) {
-  const red = Math.max(0, skin.data[i] - skin.data[i + 1] - 42)
-  skin.data[i] -= red * .22; skin.data[i + 1] += red * .3; skin.data[i + 2] += red * .22
+  const d = skin.data, red = Math.max(0, d[i] - d[i + 1] - 42)
+  d[i] -= red * .22; d[i + 1] += red * .3; d[i + 2] += red * .22
+  const t = Math.min(1, Math.max(0, (Math.max(Math.abs(a[i] - b[i]), Math.abs(a[i + 1] - b[i + 1]), Math.abs(a[i + 2] - b[i + 2])) - 9) / 30)) * .88
+  ;[34, 26, 22].forEach((c, k) => { d[i + k] += (c - d[i + k]) * t })
 }
-await save(sharp(skin.data, { raw: skin.info }), 'skin', 1024, 90)
+await save(sharp(skin.data, { raw: skin.info }), 'skin', S, 84)
 
-// Setelan: kain jas bermotif diberi warna hijau ChessOne; kemeja tetap putih.
+// Setelan: jas wol hitam, kerah dan dasi satin hitam, kemeja putih.
 const { data, info } = await sharp(`${from}/outfit_toigo_suit_with_dinner_jacket.jpg`).resize(1024, 1024).removeAlpha().raw().toBuffer({ resolveWithObject: true })
-const JACKET = [[0, 0, 174, 396], [328, 0, 674, 398], [405, 690, 682, 1012]]
+const JACKET = [[0, 0, 174, 396], [328, 0, 674, 398], [405, 690, 682, 1012]], map = Buffer.alloc(data.length)
 for (let y = 0; y < 1024; y++) for (let x = 0; x < 1024; x++) {
-  const i = (y * 1024 + x) * 3, v = (data[i] + data[i + 1] + data[i + 2]) / 3
-  if (v < 120 || !JACKET.some(([a, b, c, d]) => x >= a && x < c && y >= b && y < d)) continue
-  const t = Math.min(1, Math.max(0, (v - 218) / 34)) // motif: 0 gelap, 1 terang
-  ;[[13, 25], [47, 72], [36, 55]].forEach(([lo, hi], k) => { data[i + k] = lo + (hi - lo) * t })
+  const i = (y * 1024 + x) * 3, v = (data[i] + data[i + 1] + data[i + 2]) / 3, weave = ((x + y) % 4 < 2 ? 1.5 : -1.5)
+  let rough = .85
+  if (v >= 120 && JACKET.some(([l, t, r, u]) => x >= l && x < r && y >= t && y < u)) { data[i] = 27 + weave; data[i + 1] = 28 + weave; data[i + 2] = 31 + weave; rough = .78 }
+  else if (v < 80) { data[i] = 15; data[i + 1] = 15; data[i + 2] = 17; rough = .36 }
+  map[i + 1] = rough * 255
 }
-await save(sharp(data, { raw: info }), 'suit', 1024, 90)
-// Rambut hitam kecokelatan.
-const lock = await sharp(`${from}/hair_short01.png`).resize(1024, 1024).ensureAlpha().raw().toBuffer({ resolveWithObject: true })
-for (let i = 0; i < lock.data.length; i += 4) {
-  const v = (lock.data[i] * .3 + lock.data[i + 1] * .59 + lock.data[i + 2] * .11) / 255, k = Math.min(1, v * 1.15) ** 1.5
-  lock.data[i] = 14 + 88 * k; lock.data[i + 1] = 12 + 74 * k; lock.data[i + 2] = 12 + 64 * k
-}
-await save(sharp(lock.data, { raw: lock.info }), 'hair', 768)
+await save(sharp(data, { raw: info }), 'suit', 1024, 88)
+await save(sharp(map, { raw: info }), 'suit-map', 512, 80)
 await save(sharp(`${from}/eyes_darkbrown.png`), 'eyes', 512)
-await save(sharp(`${from}/eyebrows_eyebrow012.png`), 'brows', 256)
+await save(sharp(`${from}/eyebrows_eyebrow012.png`), 'brows', 512)
 // Bulu mata bawah dibuat tipis.
-const lash = await sharp(`${from}/eyelashes_eyelashes01.png`).resize(256, 256).ensureAlpha().raw().toBuffer({ resolveWithObject: true })
-for (let i = 256 * 128 * 4 + 3; i < lash.data.length; i += 4) lash.data[i] *= .3
-await save(sharp(lash.data, { raw: lash.info }), 'lashes', 256)
+const lash = await sharp(`${from}/eyelashes_eyelashes01.png`).resize(512, 512).ensureAlpha().raw().toBuffer({ resolveWithObject: true })
+for (let i = 512 * 256 * 4 + 3; i < lash.data.length; i += 4) lash.data[i] *= .3
+await save(sharp(lash.data, { raw: lash.info }), 'lashes', 512)
 await save(sharp(`${from}/teeth_teeth_base.png`).flatten({ background: '#a33' }), 'teeth', 256)

@@ -34,6 +34,12 @@ describe('pencarian', () => {
   it('mengembalikan null bila tidak ada langkah', () => {
     expect(new Engine().search('7k/5Q2/6K1/8/8/8/8/8 b - - 0 1', { depth: 2, timeMs: 100 })).toBeNull()
   })
+  it('bot tingkat bawah kadang lengah, bot teratas tidak', () => {
+    const fen = '4k3/pp3ppp/8/3q4/4P3/8/PP3PPP/4K3 w - - 0 1', engine = new Engine()
+    const taken = (level: number) => Array.from({ length: 40 }, () => engine.search(fen, { ...BOT_LEVELS[level], depth: Math.min(3, BOT_LEVELS[level].depth) })!).filter((m) => m.to === 'd5').length
+    expect(taken(0)).toBeLessThan(36)
+    expect(taken(4)).toBe(40)
+  })
   it('selalu menghasilkan langkah legal dan level atas mengalahkan level bawah', () => {
     const engine = new Engine()
     let score = 0

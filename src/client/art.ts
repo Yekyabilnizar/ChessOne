@@ -19,6 +19,8 @@ const DETAIL: Record<Type, string> = {
   p: '', r: 'M36 38h28', b: 'M50 30v15M43.5 37h13', q: 'M35 51h30', k: 'M34 53c8-3 24-3 32 0',
   n: 'M56 21c10 8 13 20 11 34M41 32h2M26 47h.5',
 }
+/** Titik teratas tiap bentuk; dipakai untuk menaruh bidak tepat di tengah kotak. */
+const TOP: Record<Type, number> = { p: 18, r: 19, b: 11, n: 7, q: 12, k: 8 }
 const cache = new Map<string, string>()
 function flat(type: Type, color: Color) {
   const key = color + type
@@ -26,7 +28,7 @@ function flat(type: Type, color: Color) {
   if (!v) {
     const [fill, line, detail] = color === 'w' ? ['#fbfaf6', '#23262a', '#23262a'] : ['#2b2e33', '#0c0d0f', '#d9dade']
     const shape = [FOOT, ...PARTS[type]].map((d) => `<path d="${d}"/>`).join('')
-    v = `data:image/svg+xml,${encodeURIComponent(`<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 100 100"><g stroke-linejoin="round" stroke-linecap="round"><g fill="${line}" stroke="${line}" stroke-width="5">${shape}</g><g fill="${fill}">${shape}</g><path d="M29 82h42${DETAIL[type]}" stroke="${detail}" stroke-width="2.8" fill="none"/></g></svg>`)}`
+    v = `data:image/svg+xml,${encodeURIComponent(`<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 100 100"><g transform="translate(0 ${50 - (TOP[type] + 90) / 2})" stroke-linejoin="round" stroke-linecap="round"><g fill="${line}" stroke="${line}" stroke-width="5">${shape}</g><g fill="${fill}">${shape}</g><path d="M29 82h42${DETAIL[type]}" stroke="${detail}" stroke-width="2.8" fill="none"/></g></svg>`)}`
     cache.set(key, v)
   }
   return v

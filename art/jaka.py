@@ -1,10 +1,15 @@
 """Membangun model 3D Jaka (tubuh, setelan, rambut, kerangka, ekspresi) dari data manusia CC0 MakeHuman.
 
-Data: paket npm `ara3d-data` (CC0 1.0). Pakai: python jaka.py folder-ara3d-data/assets keluaran.bin
+Data: paket npm `ara3d-data` (CC0 1.0). Perlu numpy, pillow, dan mathutils (ikut bpy).
+Pakai: python jaka.py folder-ara3d-data/assets keluaran.bin
 Keluaran dibaca oleh src/client/jaka/model.ts. Satuan meter, y ke atas, Jaka menghadap +z.
 """
 import gzip, json, struct, sys
 import numpy as np
+import bpy  # noqa: F401  mathutils baru tersedia setelah bpy dimuat
+from mathutils import Vector
+from mathutils.bvhtree import BVHTree
+from PIL import Image, ImageFilter
 
 DATA, OUT = sys.argv[1], sys.argv[2]
 TYPES = {'Uint32Array': 'u4', 'Float32Array': 'f4', 'Uint8Array': 'u1', 'Uint16Array': 'u2', 'Int16Array': 'i2'}
@@ -51,7 +56,7 @@ MORPHS = {
     'wide': {'eye-left-opened-up': 1, 'eye-right-opened-up': 1}, 'squint': {'eye-left-slit': 1, 'eye-right-slit': 1},
     'browDown': {'eyebrows-left-down': 1, 'eyebrows-right-down': 1}, 'browUp': {'eyebrows-left-up': 1, 'eyebrows-right-up': 1},
     'browSad': {'eyebrows-left-inner-up': 1, 'eyebrows-right-inner-up': 1}, 'browL': {'eyebrows-left-extern-up': 1},
-    'smile': {'mouth-corner-puller': .75, 'mouth-retraction': .2}, 'grin': {'mouth-retraction': .25, 'mouth-upward-retraction': .35, 'mouth-part-later': .3}, 'open': {'mouth-open': 1},
+    'smile': {'mouth-corner-puller': .5, 'mouth-retraction': .35}, 'grin': {'mouth-retraction': .3, 'mouth-upward-retraction': .45, 'mouth-part-later': .15}, 'open': {'mouth-open': 1},
     'frown': {'mouth-depression': 1}, 'press': {'mouth-compression': 1}, 'pucker': {'mouth-protusion': 1}, 'sneer': {'mouth-elevation': 1},
 }
 DELTAS = [sum(w * delta(X + k) for k, w in m.items()) for m in MORPHS.values()]
@@ -90,7 +95,7 @@ def tris(sizes, verts, uvs):
         o += n
     return out
 
-blob, parts = b'', []
+blob, parts, shade = b'', [], []
 def put(arr, dtype):
     global blob
     blob += b'\0' * (-len(blob) % 4)
@@ -111,6 +116,7 @@ def emit(name, corners, uv, pos, skin, morphs, cut=None):
     lo, size = P.min(0), float(np.ptp(P, 0).max())
     part = {'name': name, 'count': len(v), 'lo': lo.tolist(), 'size': size, 'pos': put(np.round((P - lo) / size * 65535), 'u2'), 'uv': put(np.round(np.clip(uv[t], 0, 1) * 65535), 'u2'),
             'joints': put(top, 'u1'), 'weights': put(q, 'u1'), 'weld': put(weld, 'u2'), 'index': put(index, 'u2'), 'morphs': {}}
+    if name in ('skin', 'suit', 'eyes', 'teeth'): shade.append((part, v, pos, np.array([c[0] for c in corners])))
     for key, d in zip(MORPHS, morphs):
         d = d[v] / 10; hit = np.nonzero(np.abs(d).max(1) > 5e-5)[0]
         if len(hit): part['morphs'][key] = [put(hit, 'u2'), put(np.round(d[hit] * 1e5), 'i2')]
@@ -120,9 +126,6 @@ def emit(name, corners, uv, pos, skin, morphs, cut=None):
 def proxy(file, name, cut=None):
     m, a = load(f'proxies/{file}')
     pos, skin, mo = fit(m, a, DELTAS)
-    if name == 'hair':  # garis rambut diturunkan sedikit
-        c = V[W[:, KEEP.index('head')] > .9].mean(0)
-        pos = (pos - c) * 1.045 + c + [0, -.07, .04]
     emit(name, tris(a['faceSizes'], a['faceVerts'], a['faceUVs']), a['uvs'].reshape(-1, 2), pos, skin, mo, (lambda vs: cut(pos[vs])) if cut else None)
     return m, a, pos
 
@@ -134,14 +137,90 @@ hidden = set(sa['deleteVerts'].tolist())
 n = len(base['faceVerts']) // 4
 emit('skin', tris([4] * n, base['faceVerts'], base['faceUVs']), base['uvs'].reshape(-1, 2), V, W, DELTAS, lambda vs: not all(v in hidden for v in vs) and above(V[vs]))
 proxy(SUIT, 'suit', above)
-proxy('hair_short01', 'hair')
 proxy('eyebrows_eyebrow012', 'brows'); proxy('eyelashes_eyelashes01', 'lashes'); proxy('teeth_teeth_base', 'teeth')
 em, ea, ep = proxy('eyes_high-poly', 'eyes')
 # Mata: setengah pertama titik kiri/kanan dipisah menurut sumbu x; pusatnya dipakai untuk melirik.
 eye = {s: (ep[(ep[:, 0] > 0) == (s == 'L')].max(0) + ep[(ep[:, 0] > 0) == (s == 'L')].min(0)) / 20 for s in 'LR'}
 
+# ---------- Bayangan halus (ambient occlusion) per titik ----------
+solid = [(pos / 10, t.reshape(-1, 3)) for part, v, pos, t in shade if part['name'] in ('skin', 'suit')]
+at = np.cumsum([0] + [len(p) for p, _ in solid])
+tree = BVHTree.FromPolygons(np.concatenate([p for p, _ in solid]).tolist(), np.concatenate([t + o for (_, t), o in zip(solid, at)]).tolist())
+def normal_of(P, T):
+    n = np.zeros_like(P); f = np.cross(P[T[:, 1]] - P[T[:, 0]], P[T[:, 2]] - P[T[:, 0]])
+    for k in range(3): np.add.at(n, T[:, k], f)
+    return n / np.maximum(np.linalg.norm(n, axis=1, keepdims=True), 1e-12)
+rng = np.random.default_rng(7)
+k = np.arange(56) + .5
+ray = np.stack([np.cos(np.pi * (1 + 5 ** .5) * k) * np.sqrt(k / 56), np.sin(np.pi * (1 + 5 ** .5) * k) * np.sqrt(k / 56), np.sqrt(1 - k / 56)], 1)
+for part, v, pos, t in shade:
+    P = pos / 10; N = normal_of(P, t.reshape(-1, 3)); ao = np.ones(len(P))
+    for i in np.unique(v):
+        n = N[i]; a = np.cross(n, [0, 1, 0] if abs(n[1]) < .9 else [1, 0, 0]); a /= np.linalg.norm(a); b = np.cross(n, a)
+        o = Vector(P[i] + n * .0012); hit = 0.
+        for d in ray @ np.stack([a, b, n]):
+            r = tree.ray_cast(o, Vector(d), .1)
+            if r[0] is not None: hit += 1 - r[3] / .1
+        ao[i] = 1 - hit / 56
+    part['ao'] = put(np.round(ao[v] * 255), 'u1')
+
+# ---------- Rambut: helai pemandu yang disisir ke samping ----------
+tex = lambda f: Image.open(f'{DATA}/textures/{f}.jpg').convert('RGB')
+A, B = (np.asarray(tex(f).filter(ImageFilter.GaussianBlur(5)), float) for f in ('skin_young_asian_male', 'skin_young_asian_male_bare'))
+mask = np.clip(np.abs(A - B).max(2) / 34, 0, 1)
+skin_part, sv, spos, scorn = shade[0]
+P = V / 10
+quads = base['faceVerts'].reshape(-1, 4); quv = base['faceUVs'].reshape(-1, 4); UV = base['uvs'].reshape(-1, 2)
+T = np.concatenate([quads[:, [0, 1, 2]], quads[:, [0, 2, 3]]]); TU = np.concatenate([quv[:, [0, 1, 2]], quv[:, [0, 2, 3]]])
+N = normal_of(P, T)
+hd = W[T, KEEP.index('head')].min(1) > .5
+T, TU = T[hd], TU[hd]
+scalp = BVHTree.FromPolygons(P.tolist(), T.tolist())
+area = np.linalg.norm(np.cross(P[T[:, 1]] - P[T[:, 0]], P[T[:, 2]] - P[T[:, 0]]), axis=1)
+top_y = P[T].reshape(-1, 3)[:, 1].max(); ear_y = eye['L'][1]
+GUIDES, STEPS = 3000, 8
+unit = lambda x: x / max(np.linalg.norm(x), 1e-9)
+step = lambda a, b, x: (lambda t: t * t * (3 - 2 * t))(min(1, max(0, (x - a) / (b - a))))
+def comb(p, n):
+    """Arah sisiran: belahan di kiri, atas ke kanan-belakang, samping dan belakang ke bawah."""
+    up = step(.35, .8, n[1])
+    side = np.array([-.85, 0, -.5]) if p[0] < .034 else np.array([.8, -.1, -.55])
+    low = np.array([0, -1, -.55])
+    d = up * side + (1 - up) * low
+    return unit(d - n * d.dot(n))
+guides = []
+pick = rng.choice(len(T), 40000, p=area / area.sum())
+for t in pick:
+    if len(guides) == GUIDES: break
+    r = rng.random(2); r = 1 - r if r.sum() > 1 else r
+    w = np.array([1 - r.sum(), *r]); uv = w @ UV[TU[t]]
+    m = mask[min(2047, int((1 - uv[1]) * 2048)), min(2047, int(uv[0] * 2048))]
+    p, n = w @ P[T[t]], unit(w @ N[T[t]])
+    # Garis rambut dahi diturunkan sedikit dari yang ada di tekstur, telinga dibiarkan bersih.
+    line = ear_y + .063 - 1.6 * p[0] ** 2
+    if p[2] > .03: m = max(m, step(line - .004, line + .006, p[1]))
+    if m < .3 + .5 * rng.random(): continue
+    if p[1] < ear_y - .055 or (abs(p[0]) > .066 and p[1] < ear_y + .004 and p[2] > -.012): continue
+    high = step(ear_y + .035, top_y - .022, p[1]); front = step(.09, .15, p[2]) * high
+    length = (.009 + .049 * high) * (.85 + .3 * rng.random())
+    lift = .0022 + .012 * high + .012 * front
+    q, pts = p.copy(), [p - n * .001]
+    for s in range(1, STEPS):
+        u = s / (STEPS - 1)
+        d = comb(q, n)
+        if front > .2: d = unit(d + np.array([0, .9, -.4]) * front * (1 - u))
+        q = q + d * length / (STEPS - 1)
+        loc, nn, _, _ = scalp.find_nearest(Vector(q))
+        n = unit(.5 * n + .5 * np.array(nn)); q = np.array(loc) + n * lift * (1 - (1 - min(1, u / .5)) ** 2) * (1 - .25 * u)
+        pts.append(q)
+    guides.append(pts)
+print('garis rambut', ear_y, top_y, max(g[0][2] for g in guides))
+G = np.array(guides); lo, size = G.reshape(-1, 3).min(0), float(np.ptp(G.reshape(-1, 3), 0).max())
+hair = {'count': len(G), 'steps': STEPS, 'lo': lo.tolist(), 'size': size, 'pos': put(np.round((G - lo) / size * 65535), 'u2'), 'center': [0, float(ear_y) + .02, float((lo + G.reshape(-1, 3).max(0))[2] / 2)]}
+print('rambut', len(G))
+
 bones = [{'name': b, 'parent': KEEP.index(kept(parents[b])) if parents[b] else -1, 'at': (joint(heads[b]) / 10).round(5).tolist(), 'to': (joint(tails[b]) / 10).round(5).tolist()} for b in KEEP]
-head = json.dumps({'bones': bones, 'eyes': {k: v.tolist() for k, v in eye.items()}, 'parts': parts}, separators=(',', ':')).encode()
+head = json.dumps({'bones': bones, 'eyes': {k: v.tolist() for k, v in eye.items()}, 'parts': parts, 'hair': hair}, separators=(',', ':')).encode()
 head += b' ' * (-len(head) % 4)
 open(OUT, 'wb').write(struct.pack('<I', len(head)) + head + blob)
 print(len(head), len(blob), {b['name']: b['at'] for b in bones if b['name'] in ('head', 'wrist.L', 'upperarm01.L', 'spine05')}, eye)

@@ -9,12 +9,28 @@ async function outline(png, size) {
   return sharp(rim).composite([{ input: png }]).png().toBuffer()
 }
 
+/** Menggeser gambar supaya badan bidak (tanpa bayangan) tepat di tengah kotak. */
+async function center(png) {
+  const { data, info } = await sharp(png).ensureAlpha().raw().toBuffer({ resolveWithObject: true }), { width: w, height: h } = info
+  let [x0, y0, x1, y1] = [w, h, 0, 0]
+  for (let y = 0; y < h; y++) for (let x = 0; x < w; x++) if (data[(y * w + x) * 4 + 3] > 236) { x0 = Math.min(x0, x); x1 = Math.max(x1, x); y0 = Math.min(y0, y); y1 = Math.max(y1, y) }
+  const dx = Math.round((w - 1 - x0 - x1) / 2), dy = Math.round((h - 1 - y0 - y1) / 2), out = Buffer.alloc(data.length)
+  for (let y = Math.max(0, dy); y < Math.min(h, h + dy); y++) for (let x = Math.max(0, dx); x < Math.min(w, w + dx); x++) {
+    const u = x - dx, v = y - dy, from = (v * w + u) * 4, to = (y * w + x) * 4
+    data.copy(out, to, from, from + 4)
+    // Bayangan memudar sebelum tepi gambar lama supaya tidak terpotong lurus.
+    if (data[from + 3] < 200) out[to + 3] = data[from + 3] * Math.min(1, (h - 1 - v) / (h * .11), u / (w * .18), (w - 1 - u) / (w * .18))
+  }
+  return sharp(out, { raw: { width: w, height: h, channels: 4 } }).png().toBuffer()
+}
+
 const dir = process.argv[2]
 mkdirSync('public/art', { recursive: true })
 for (const f of readdirSync(dir).filter((f) => f.endsWith('.png') && f !== 'ikon.png')) {
   const size = f.includes('board') ? 1280 : f.startsWith('hero') ? null : 256
-  let img = sharp(`${dir}/${f}`).resize(size)
-  if (/-[wb][a-z]\.png$/.test(f)) img = sharp(await outline(await img.png().toBuffer(), size))
+  const piece = /-[wb][a-z]\.png$/.test(f)
+  let img = sharp(piece ? await center(`${dir}/${f}`) : `${dir}/${f}`).resize(size)
+  if (piece) img = sharp(await outline(await img.png().toBuffer(), size))
   if (f.startsWith('hero')) await sharp(`${dir}/${f}`).extract({ left: 1140, top: 0, width: 1080, height: 1200 }).webp({ quality: 82, alphaQuality: 90, effort: 6 }).toFile(`public/art/${f.replace('.png', '-kecil.webp')}`)
   await img.webp({ quality: f.startsWith('hero') ? 84 : f.includes('board') ? 80 : 86, alphaQuality: 90, effort: 6 }).toFile(`public/art/${f.replace('.png', '.webp')}`)
 }

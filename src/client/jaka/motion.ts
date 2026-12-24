@@ -40,7 +40,7 @@ function pose(mood: Mood, t: number): Pose {
       face: { smile: .85, grin: .55, browUp: .3, browSad: .45, squint: .1 }, head: [-.03, .03, .09], torso: [-.02, .02, .02], shrug: 0,
       right: { at: [-.265, .575, .2], dir: [-.05 + .34 * s(t * 8.5), 1, .06], palm: [0, .05, 1], curl: .08, elbow: [-1, -1, 0] }, left: FOLD_L,
     }
-    default: return { face: { smile: .5, squint: .1, browUp: .12, browSad: .32 }, head: [.02 * s(t * .6), .04 * s(t * .33), .025 * s(t * .47)], torso: [.02, .02 * s(t * .21), 0], shrug: 0, right: FOLD_R, left: FOLD_L }
+    default: return { face: { smile: .5, press: .3, squint: .1, browUp: .12, browSad: .32 }, head: [.02 * s(t * .6), .04 * s(t * .33), .025 * s(t * .47)], torso: [.02, .02 * s(t * .21), 0], shrug: 0, right: FOLD_R, left: FOLD_L }
   }
 }
 
@@ -132,7 +132,7 @@ export class Motion {
     // Kepala ikut menoleh ke arah lirikan, lebih lambat daripada mata.
     const nod = talking * Math.sin(t * 4.2) * .035, a = hx - gy * .2 + nod + breath * .008, c = hy + gx * .3 + Math.sin(t * .71) * .012, d = hz + Math.sin(t * .53) * .01
     for (const [n, w] of [['neck01', .2], ['neck02', .15], ['neck03', .15], ['head', .5]] as const) set(n, a * w, c * w, d * w)
-    b.head.scale.setScalar(1.12)
+    b.head.scale.setScalar(1.1)
     for (const e of m.eyes) e.rotation.set(-this.eyeNow[1] * .5 + gy * .2 - hx * .55, this.eyeNow[0] * .55 - gx * .3 - hy * .6, 0)
     for (const [s, k] of [['L', 1], ['R', -1]] as const) set(`clavicle.${s}`, 0, 0, k * (shrug * .11 + breath * .008))
     m.root.updateMatrixWorld(true)

@@ -59,6 +59,10 @@ export interface SearchOptions {
   timeMs: number
   /** Besar kesalahan acak (centipawn); makin besar, makin mudah dikalahkan. */
   noise?: number
+  /** Peluang (0-1) memilih langkah yang kurang baik, seperti manusia yang lengah. */
+  slip?: number
+  /** Kerugian terbesar (centipawn) dari langkah lengah itu. */
+  slipMax?: number
   /** FEN posisi sebelumnya, supaya mesin tidak mengulang langkah tanpa sengaja. */
   history?: string[]
   random?: () => number
@@ -468,16 +472,22 @@ export class Engine {
       if (Math.abs(result.s) > MATE - 100) break
     }
     this.path = []
+    // Skakmat yang sudah terlihat tetap dimainkan; selain itu bot kadang lengah.
+    if (opts.slip && result.s < MATE - 100 && random() < opts.slip) {
+      const loose = ranked.filter((r) => r.s > result.s - (opts.slipMax ?? 300))
+      result = loose[Math.floor(random() * loose.length)] ?? result
+    }
     const m = result.m, promo = PROMO[(m >> 14) & 7]
     return { from: sqName(m & 127), to: sqName((m >> 7) & 127), ...(promo && { promotion: promo }), score: Math.round(result.s), depth: reached }
   }
 }
 
-export interface BotLevel { id: number; name: string; blurb: string; depth: number; timeMs: number; noise: number }
+export interface BotLevel { id: number; name: string; blurb: string; depth: number; timeMs: number; noise: number; slip: number; slipMax: number }
+/** Kekuatan bot. Tingkat bawah sengaja sering lengah supaya pemain baru punya kesempatan menang. */
 export const BOT_LEVELS: BotLevel[] = [
-  { id: 1, name: 'Pemula', blurb: 'Cocok untuk yang baru belajar', depth: 1, timeMs: 200, noise: 160 },
-  { id: 2, name: 'Menengah', blurb: 'Paham dasar taktik', depth: 2, timeMs: 300, noise: 80 },
-  { id: 3, name: 'Mahir', blurb: 'Jeli melihat taktik pendek', depth: 3, timeMs: 600, noise: 28 },
-  { id: 4, name: 'Ahli', blurb: 'Jarang salah langkah', depth: 5, timeMs: 1000, noise: 8 },
-  { id: 5, name: 'Empu', blurb: 'Mesin dengan kekuatan penuh', depth: 20, timeMs: 2200, noise: 0 },
+  { id: 1, name: 'Pemula', blurb: 'Sering lengah, cocok untuk belajar', depth: 1, timeMs: 200, noise: 120, slip: 0.4, slipMax: 1300 },
+  { id: 2, name: 'Menengah', blurb: 'Masih sering memberi kesempatan', depth: 1, timeMs: 200, noise: 90, slip: 0.3, slipMax: 450 },
+  { id: 3, name: 'Mahir', blurb: 'Paham dasar taktik, kadang keliru', depth: 2, timeMs: 400, noise: 60, slip: 0.16, slipMax: 320 },
+  { id: 4, name: 'Ahli', blurb: 'Jeli melihat taktik pendek', depth: 3, timeMs: 700, noise: 40, slip: 0.1, slipMax: 240 },
+  { id: 5, name: 'Empu', blurb: 'Lawan berat untuk pemain klub', depth: 5, timeMs: 1200, noise: 8, slip: 0, slipMax: 0 },
 ]

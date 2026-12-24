@@ -7,6 +7,7 @@ import { still } from '/src/client/jaka/stage.ts'
 window.shot = async (mood, t, frame, size) => {
   const c = document.createElement('canvas'); c.width = c.height = size
   const m = new Motion(); m.step(.001); m.setMood(mood); m.t = 3; m.blinkAt = m.nextEye = 99
+  m.eye = [0, 0, 0]
   if (mood === 'pikir' || mood === 'sedih') m.eye = [0, -.5, 0]
   for (let k = 0; k < t * 60; k++) m.step(1 / 60)
   await still(c, frame, m); return c

@@ -3,15 +3,17 @@ import * as THREE from 'three'
 import binUrl from './jaka.bin?url'
 import browsUrl from './brows.webp'
 import eyesUrl from './eyes.webp'
-import hairUrl from './hair.webp'
 import lashesUrl from './lashes.webp'
 import skinUrl from './skin.webp'
 import suitUrl from './suit.webp'
+import suitMapUrl from './suit-map.webp'
 import teethUrl from './teeth.webp'
+import { growHair, type HairData } from './hair'
+import { smooth } from './smooth'
 
 type Span = [at: number, size: number]
-interface Part { name: string; count: number; lo: number[]; size: number; pos: Span; uv: Span; joints: Span; weights: Span; weld: Span; index: Span; morphs: Record<string, [Span, Span]> }
-interface Head { bones: { name: string; parent: number; at: number[]; to: number[] }[]; eyes: Record<'L' | 'R', number[]>; parts: Part[] }
+interface Part { name: string; count: number; lo: number[]; size: number; pos: Span; uv: Span; joints: Span; weights: Span; weld: Span; index: Span; ao?: Span; morphs: Record<string, [Span, Span]> }
+interface Head { bones: { name: string; parent: number; at: number[]; to: number[] }[]; eyes: Record<'L' | 'R', number[]>; parts: Part[]; hair: HairData & { pos: Span } }
 
 export interface Model {
   root: THREE.Group
@@ -32,12 +34,12 @@ async function texture(url: string, color = true) {
   const t = await new THREE.TextureLoader().loadAsync(url)
   t.flipY = true
   if (color) t.colorSpace = THREE.SRGBColorSpace
-  t.anisotropy = 4
+  t.anisotropy = 8
   return t
 }
 
 /** Normal rata per titik yang disatukan, supaya jahitan tekstur tidak terlihat. */
-function normals(pos: Float32Array, index: Uint16Array, weld: Uint16Array) {
+function normals(pos: Float32Array, index: ArrayLike<number>, weld: Uint32Array) {
   const sum = new Float32Array((weld.reduce((a, b) => Math.max(a, b), 0) + 1) * 3), out = new Float32Array(pos.length)
   for (let i = 0; i < index.length; i += 3) {
     const [a, b, c] = [index[i] * 3, index[i + 1] * 3, index[i + 2] * 3]
@@ -52,6 +54,19 @@ function normals(pos: Float32Array, index: Uint16Array, weld: Uint16Array) {
   return out
 }
 
+/** Cahaya menembus kulit sedikit: tepi bayangan melebar dan memerah, seperti kulit asli. */
+function flesh(m: THREE.MeshPhysicalMaterial) {
+  m.onBeforeCompile = (s) => {
+    const soft = THREE.ShaderChunk.lights_physical_pars_fragment.replace('vec3 irradiance = dotNL * directLight.color;', `
+      vec3 wrap = vec3( .34, .13, .07 );
+      vec3 through = clamp( ( dot( geometryNormal, directLight.direction ) + wrap ) / ( ( 1. + wrap ) * ( 1. + wrap ) ), 0., 1. );
+      vec3 irradiance = dotNL * directLight.color;
+      vec3 inside = through * directLight.color;`).replace('reflectedLight.directDiffuse += irradiance *', 'reflectedLight.directDiffuse += inside *')
+    s.fragmentShader = s.fragmentShader.replace('#include <lights_physical_pars_fragment>', soft)
+  }
+  return m
+}
+
 /** Lencana emas berbentuk bidak kuda di kerah jas. */
 function pin(origin: THREE.Vector3) {
   const s = new THREE.Shape()
@@ -59,26 +74,26 @@ function pin(origin: THREE.Vector3) {
   s.bezierCurveTo(31, 65, 40, 59, 45, 50); s.bezierCurveTo(40, 53, 35, 56, 30, 56); s.bezierCurveTo(23, 56, 18, 51, 20, 45); s.bezierCurveTo(22, 40, 30, 33, 33, 27); s.bezierCurveTo(35, 23, 38, 20, 42, 18)
   s.lineTo(44, 7); s.lineTo(53, 15); s.bezierCurveTo(69, 19, 78, 33, 77, 52); s.bezierCurveTo(77, 62, 73, 69, 71, 76); s.lineTo(71, 90); s.closePath()
   const g = new THREE.ExtrudeGeometry(s, { depth: 8, bevelSize: 2, bevelThickness: 3, bevelSegments: 2, curveSegments: 8 }).translate(-50, -50, 0)
-  const m = new THREE.Mesh(g, new THREE.MeshStandardMaterial({ color: '#e6b54a', metalness: 1, roughness: .24, envMapIntensity: 2.6, emissive: '#7a5512', emissiveIntensity: .5 }))
+  const m = new THREE.Mesh(g, new THREE.MeshStandardMaterial({ color: '#e6b54a', metalness: 1, roughness: .24, envMapIntensity: 2.6, emissive: '#9a6c1a', emissiveIntensity: .7 }))
   m.scale.set(.00034, -.00034, .00034); m.material.side = THREE.DoubleSide
   m.position.set(.079, .418, .128).sub(origin); m.rotation.set(-.15, .3, -.08)
   return m
 }
 
 export async function loadModel(): Promise<Model> {
-  const [buf, skin, suit, hair, eyes, brows, lashes, teeth] = await Promise.all([bytes(binUrl), ...[skinUrl, suitUrl, hairUrl, eyesUrl, browsUrl, lashesUrl, teethUrl].map((u) => texture(u))]) as [ArrayBuffer, ...THREE.Texture[]]
+  const [buf, skin, suit, suitMap, eyes, brows, lashes, teeth] = await Promise.all([bytes(binUrl), ...[skinUrl, suitUrl, suitMapUrl, eyesUrl, browsUrl, lashesUrl, teethUrl].map((u) => texture(u, u !== suitMapUrl))]) as [ArrayBuffer, ...THREE.Texture[]]
   const len = new DataView(buf).getUint32(0, true), at = 4 + len
   const head = JSON.parse(new TextDecoder().decode(new Uint8Array(buf, 4, len))) as Head
   const u16 = ([o, n]: Span) => new Uint16Array(buf, at + o, n), i16 = ([o, n]: Span) => new Int16Array(buf, at + o, n), u8 = ([o, n]: Span) => new Uint8Array(buf, at + o, n)
 
   const materials: Record<string, THREE.Material> = {
-    skin: new THREE.MeshPhysicalMaterial({ map: skin, color: '#f0d9c7', roughness: .56, bumpMap: skin, bumpScale: .6, specularIntensity: .7, sheen: .35, sheenRoughness: .5, sheenColor: new THREE.Color('#ff8a66') }),
-    suit: new THREE.MeshStandardMaterial({ map: suit, roughness: .82, side: THREE.DoubleSide }),
-    hair: new THREE.MeshStandardMaterial({ map: hair, roughness: .62, envMapIntensity: .7, alphaTest: .5, side: THREE.DoubleSide }),
+    skin: flesh(new THREE.MeshPhysicalMaterial({ map: skin, vertexColors: true, color: '#f2e1d8', roughness: .5, bumpMap: skin, bumpScale: 1.1, specularIntensity: .55 })),
+    // Peta setelan: hijau = kekasaran (kerah satin lebih licin).
+    suit: new THREE.MeshPhysicalMaterial({ map: suit, vertexColors: true, roughness: 1, roughnessMap: suitMap, side: THREE.DoubleSide, sheen: .5, sheenRoughness: .55, sheenColor: new THREE.Color('#59616c') }),
     brows: new THREE.MeshStandardMaterial({ map: brows, color: '#3a2c26', roughness: 1, envMapIntensity: .2, transparent: true, depthWrite: false, polygonOffset: true, polygonOffsetFactor: -2 }),
     lashes: new THREE.MeshStandardMaterial({ map: lashes, color: '#120c0a', roughness: 1, envMapIntensity: 0, opacity: .85, transparent: true, depthWrite: false, side: THREE.DoubleSide }),
-    teeth: new THREE.MeshStandardMaterial({ map: teeth, color: '#fff', roughness: .3, emissive: '#fff', emissiveMap: teeth, emissiveIntensity: .12 }),
-    eyes: new THREE.MeshPhysicalMaterial({ map: eyes, alphaTest: .5, roughness: .3, clearcoat: 1, clearcoatRoughness: .03, envMapIntensity: .35 }),
+    teeth: new THREE.MeshStandardMaterial({ map: teeth, vertexColors: true, color: '#fff', roughness: .3, emissive: '#fff', emissiveMap: teeth, emissiveIntensity: .12 }),
+    eyes: new THREE.MeshPhysicalMaterial({ map: eyes, vertexColors: true, alphaTest: .5, roughness: .3, clearcoat: 1, clearcoatRoughness: .03, envMapIntensity: .35 }),
   }
 
   const root = new THREE.Group()
@@ -96,10 +111,27 @@ export async function loadModel(): Promise<Model> {
   const meshes: THREE.SkinnedMesh[] = [], pivots: THREE.Object3D[] = []
 
   for (const p of head.parts) {
-    const raw = u16(p.pos), pos = new Float32Array(raw.length), index = u16(p.index), weld = u16(p.weld)
-    for (let i = 0; i < raw.length; i++) pos[i] = raw[i] / 65535 * p.size + p.lo[i % 3]
-    const g = new THREE.BufferGeometry(), nor = normals(pos, index, weld)
-    g.setAttribute('position', new THREE.BufferAttribute(pos, 3)).setAttribute('normal', new THREE.BufferAttribute(nor, 3)).setAttribute('uv', new THREE.BufferAttribute(u16(p.uv), 2, true))
+    // Titik asli (tanpa jahitan tekstur) disusun ulang, lalu dihaluskan bersama ekspresi dan bayangannya.
+    const raw = u16(p.pos), w16 = u16(p.weld), keys = Object.keys(p.morphs), n0 = w16.reduce((a, b) => Math.max(a, b), 0) + 1
+    const field = (size: number, get: (corner: number, k: number) => number) => { const data = new Float32Array(n0 * size); w16.forEach((w, i) => { for (let k = 0; k < size; k++) data[w * size + k] = get(i, k) }); return { data, size } }
+    const ao = p.ao && u8(p.ao)
+    const fields = [field(3, (i, k) => raw[i * 3 + k] / 65535 * p.size + p.lo[k]), field(1, (i) => (ao ? ao[i] / 255 : 1)), ...keys.map((key) => {
+      const [hit, off] = p.morphs[key], ids = u16(hit), val = i16(off), f = { data: new Float32Array(n0 * 3), size: 3 }
+      ids.forEach((v, i) => { for (let c = 0; c < 3; c++) f.data[w16[v] * 3 + c] = val[i * 3 + c] / 1e5 })
+      return f
+    })]
+    let mesh = { index: Uint32Array.from(u16(p.index)), weld: Uint32Array.from(w16), uv: Float32Array.from(u16(p.uv), (x) => x / 65535), joints: u8(p.joints), weights: Float32Array.from(u8(p.weights), (x) => x / 255), fields }
+    if (p.name === 'skin' || p.name === 'suit') mesh = smooth(mesh)
+    const { index, weld } = mesh, spread = (f: { data: Float32Array }) => { const o = new Float32Array(weld.length * 3); weld.forEach((w, i) => { o[i * 3] = f.data[w * 3]; o[i * 3 + 1] = f.data[w * 3 + 1]; o[i * 3 + 2] = f.data[w * 3 + 2] }); return o }
+    const pos = spread(mesh.fields[0]), g = new THREE.BufferGeometry(), nor = normals(pos, index, weld)
+    g.setAttribute('position', new THREE.BufferAttribute(pos, 3)).setAttribute('normal', new THREE.BufferAttribute(nor, 3)).setAttribute('uv', new THREE.BufferAttribute(mesh.uv, 2))
+    if (ao) {
+      const tint = p.name === 'skin' ? [.75, 1.15, 1.3] : p.name !== 'suit' ? [.5, .6, .6] : [1, 1, 1], c = new Float32Array(weld.length * 3), dark = mesh.fields[1].data
+      // Kulit kepala gelap di bawah rambut, supaya belahannya tidak tampak botak.
+      const y = mesh.fields[0].data, top = head.hair.center[1] + .047, scalp = (w: number, k: number) => p.name === 'skin' ? 1 - THREE.MathUtils.smoothstep(y[w * 3 + 1], top, top + .012) * [.8, .84, .86][k] : 1
+      weld.forEach((w, i) => { for (let k = 0; k < 3; k++) c[i * 3 + k] = scalp(w, k) * Math.min(1, Math.max(p.name === 'teeth' ? .72 : p.name === 'eyes' ? .45 : .06, dark[w]) * 1.12) ** tint[k] })
+      g.setAttribute('color', new THREE.BufferAttribute(c, 3))
+    }
     if (p.name === 'eyes') {
       // Tiap bola mata menjadi benda sendiri supaya bisa melirik.
       for (const side of ['R', 'L'] as const) {
@@ -114,16 +146,14 @@ export async function loadModel(): Promise<Model> {
       continue
     }
     g.setIndex(new THREE.BufferAttribute(index, 1))
-    g.setAttribute('skinIndex', new THREE.BufferAttribute(u8(p.joints), 4)).setAttribute('skinWeight', new THREE.BufferAttribute(u8(p.weights), 4, true))
+    g.setAttribute('skinIndex', new THREE.BufferAttribute(mesh.joints, 4)).setAttribute('skinWeight', new THREE.BufferAttribute(mesh.weights, 4))
     const m = new THREE.SkinnedMesh(g, materials[p.name])
     m.name = p.name
-    const keys = Object.keys(p.morphs)
     if (keys.length) {
       g.morphTargetsRelative = true
       g.morphAttributes.position = []; g.morphAttributes.normal = []
-      for (const k of keys) {
-        const [hit, off] = p.morphs[k], ids = u16(hit), val = i16(off), d = new Float32Array(pos.length), moved = pos.slice()
-        ids.forEach((v, i) => { for (let c = 0; c < 3; c++) { d[v * 3 + c] = val[i * 3 + c] / 1e5; moved[v * 3 + c] += d[v * 3 + c] } })
+      for (const f of mesh.fields.slice(2)) {
+        const d = spread(f), moved = pos.map((x, i) => x + d[i])
         const n = normals(moved, index, weld)
         for (let i = 0; i < n.length; i++) n[i] -= nor[i]
         g.morphAttributes.position.push(new THREE.BufferAttribute(d, 3)); g.morphAttributes.normal.push(new THREE.BufferAttribute(n, 3))
@@ -135,14 +165,8 @@ export async function loadModel(): Promise<Model> {
     m.frustumCulled = false
     m.castShadow = m.receiveShadow = p.name !== 'lashes' && p.name !== 'brows'
     root.add(m); meshes.push(m)
-    if (p.name === 'hair') {
-      // Lapisan kedua yang tembus pandang melembutkan ujung helai rambut.
-      const soft = new THREE.SkinnedMesh(g, new THREE.MeshStandardMaterial({ map: hair, roughness: .7, transparent: true, depthWrite: false, alphaTest: .03, side: THREE.DoubleSide }))
-      soft.bind(skeleton, new THREE.Matrix4()); soft.frustumCulled = false; soft.renderOrder = 1
-      soft.morphTargetDictionary = m.morphTargetDictionary; soft.morphTargetInfluences = m.morphTargetInfluences
-      root.add(soft)
-    }
   }
+  bone.head.add(growHair(head.hair, u16(head.hair.pos), rest.head.at))
   root.updateMatrixWorld(true)
   bone.spine01.add(pin(rest.spine01.at))
   return {

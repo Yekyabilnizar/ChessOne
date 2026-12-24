@@ -18,7 +18,7 @@ interface Props {
 const calm = () => matchMedia('(prefers-reduced-motion: reduce)').matches
 
 /**
- * Jaka, maskot ChessOne: pecatur berjas hijau yang digambar langsung sebagai model 3D dan selalu bergerak.
+ * Jaka, maskot ChessOne: pecatur berjas hitam yang digambar langsung sebagai model 3D dan selalu bergerak.
  * Gambar diam dipakai selama model dimuat, saat perangkat tidak punya WebGL, atau saat pemain meminta gerakan dikurangi.
  */
 export function Jaka({ mood = 'santai', frame = 'dada', say, look, follow }: Props) {
