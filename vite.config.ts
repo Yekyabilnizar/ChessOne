@@ -24,7 +24,7 @@ export default defineConfig({
           { src: '/icon-maskable.png', sizes: '512x512', type: 'image/png', purpose: 'maskable' },
         ],
       },
-      workbox: { globPatterns: ['**/*.{js,css,html,png,webp,woff2}'], navigateFallbackDenylist: [/^\/api\//, /^\/auth\//, /^\/ws/, /^\/healthz/] },
+      workbox: { globPatterns: ['**/*.{js,css,html,png,webp,woff2,bin}'], navigateFallbackDenylist: [/^\/api\//, /^\/auth\//, /^\/ws/, /^\/healthz/] },
     }),
     ...(demo ? [viteSingleFile()] : []),
   ],

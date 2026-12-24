@@ -1,0 +1,147 @@
+"""Membangun model 3D Jaka (tubuh, setelan, rambut, kerangka, ekspresi) dari data manusia CC0 MakeHuman.
+
+Data: paket npm `ara3d-data` (CC0 1.0). Pakai: python jaka.py folder-ara3d-data/assets keluaran.bin
+Keluaran dibaca oleh src/client/jaka/model.ts. Satuan meter, y ke atas, Jaka menghadap +z.
+"""
+import gzip, json, struct, sys
+import numpy as np
+
+DATA, OUT = sys.argv[1], sys.argv[2]
+TYPES = {'Uint32Array': 'u4', 'Float32Array': 'f4', 'Uint8Array': 'u1', 'Uint16Array': 'u2', 'Int16Array': 'i2'}
+
+def load(name):
+    b = open(f'{DATA}/{name}.pack', 'rb').read()
+    b = gzip.decompress(b) if b[:2] == b'\x1f\x8b' else b
+    n = struct.unpack('<I', b[4:8])[0]
+    h = json.loads(b[8:8 + n])
+    return h['meta'], {a['name']: np.frombuffer(b, TYPES[a['type']], a['length'], 8 + n + a['offset']) for a in h['arrays']}
+
+base_meta, base = load('base')
+tmeta, tarr = load('targets')
+BASE = base['positions'].reshape(-1, 3).astype(float)
+
+def delta(name):
+    start, count, step = tmeta['targets'][name]
+    s = slice(start, start + count)
+    d = np.zeros_like(BASE)
+    xyz = [np.cumsum(tarr[k + 'lo'][s].astype(int) | tarr[k + 'hi'][s].astype(int) << 8).astype(np.uint16).astype(np.int16) for k in 'xyz']
+    d[np.cumsum(tarr['idx'][s].astype(int))] = np.stack(xyz, 1) * step
+    return d
+
+# ---------- Bentuk tubuh dan wajah ----------
+SHAPE = {
+    'macrodetails/asian-male-young': .62, 'macrodetails/caucasian-male-young': .2, 'macrodetails/asian-male-old': .18,
+    'macrodetails/universal-male-young-averagemuscle-averageweight': .42, 'macrodetails/universal-male-young-averagemuscle-minweight': .42, 'macrodetails/universal-male-old-averagemuscle-averageweight': .16,
+    'torso/torso-scale-horiz-decr': .25,
+    **{f'armslegs/{s}-upperarm-fat-decr': .8 for s in 'lr'}, **{f'armslegs/{s}-upperarm-muscle-decr': .6 for s in 'lr'},
+    'macrodetails/proportions/male-young-averagemuscle-averageweight-idealproportions': .7,
+    'head/head-oval': .35, 'head/head-fat-decr': .35, 'chin/chin-jaw-drop-decr': .2, 'chin/chin-bones-incr': .25, 'chin/chin-prominent-incr': .25,
+    'forehead/forehead-scale-vert-decr': .45, 'forehead/forehead-nubian-decr': .3, 'head/head-scale-horiz-decr': .3, 'mouth/mouth-angles-up': .35, 'mouth/mouth-scale-vert-decr': .3, 'mouth/mouth-scale-horiz-incr': .45, 'mouth/mouth-lowerlip-volume-decr': .3, 'mouth/mouth-upperlip-volume-decr': .2, 'nose/nose-width1-incr': .1, 'nose/nose-point-width-decr': .2,
+    'neck/neck-scale-horiz-decr': .1,
+    **{f'eyes/{s}-eye-{k}': v for s in 'lr' for k, v in {'scale-incr': .35, 'height2-incr': .3, 'bag-decr': .5, 'corner1-up': .1}.items()},
+    **{f'cheek/{s}-cheek-bones-incr': .25 for s in 'lr'},
+}
+V = BASE.copy()
+for k, w in SHAPE.items(): V += w * delta(k)
+
+# ---------- Ekspresi ----------
+X = 'expression/units/asian/'
+MORPHS = {
+    'blinkL': {'eye-left-closure': 1}, 'blinkR': {'eye-right-closure': 1},
+    'wide': {'eye-left-opened-up': 1, 'eye-right-opened-up': 1}, 'squint': {'eye-left-slit': 1, 'eye-right-slit': 1},
+    'browDown': {'eyebrows-left-down': 1, 'eyebrows-right-down': 1}, 'browUp': {'eyebrows-left-up': 1, 'eyebrows-right-up': 1},
+    'browSad': {'eyebrows-left-inner-up': 1, 'eyebrows-right-inner-up': 1}, 'browL': {'eyebrows-left-extern-up': 1},
+    'smile': {'mouth-corner-puller': .75, 'mouth-retraction': .2}, 'grin': {'mouth-retraction': .25, 'mouth-upward-retraction': .35, 'mouth-part-later': .3}, 'open': {'mouth-open': 1},
+    'frown': {'mouth-depression': 1}, 'press': {'mouth-compression': 1}, 'pucker': {'mouth-protusion': 1}, 'sneer': {'mouth-elevation': 1},
+}
+DELTAS = [sum(w * delta(X + k) for k, w in m.items()) for m in MORPHS.values()]
+
+# ---------- Kerangka: tulang wajah dan kaki digabung ke induknya ----------
+parents = {b['name']: b['parent'] for b in base_meta['bones']}
+heads = {b['name']: b['head'] for b in base_meta['bones']}
+tails = {b['name']: b['tail'] for b in base_meta['bones']}
+KEEP = ['root', 'spine05', 'spine04', 'spine03', 'spine02', 'spine01', 'neck01', 'neck02', 'neck03', 'head', 'jaw']
+for s in 'RL':
+    KEEP += [f'{b}.{s}' for b in ('clavicle', 'shoulder01', 'upperarm01', 'upperarm02', 'lowerarm01', 'lowerarm02', 'wrist')]
+    KEEP += [f'finger{f}-{j}.{s}' for f in range(1, 6) for j in range(1, 4)]
+def kept(b):
+    while b not in KEEP: b = parents[b]
+    return b
+def joint(name): return V[base_meta['joints'][name]].mean(0)
+names = [b['name'] for b in base_meta['bones']]
+to = np.array([KEEP.index(kept(n)) for n in names])
+W = np.zeros((len(V), len(KEEP)))
+row = np.repeat(np.arange(len(V)), np.diff(base['wOff']))
+np.add.at(W, (row, to[base['wBone']]), base['wVal'])
+
+# ---------- Jala ----------
+def fit(meta, a, deltas):
+    refs, w, off = a['refs'].reshape(-1, 3).astype(int), a['weights'].reshape(-1, 3).astype(float), a['offsets'].reshape(-1, 3)
+    scale = np.array([abs(V[i, k] - V[j, k]) / d for k, (i, j, d) in enumerate(meta['scale'])]) if meta.get('scale') else np.ones(3)
+    pos = (V[refs] * w[..., None]).sum(1) + off * scale
+    # Bobot negatif muncul bila titik berada di luar segitiga acuannya.
+    skin = np.clip((W[refs] * w[..., None]).sum(1), 0, None)
+    return pos, skin, [(d[refs] * w[..., None]).sum(1) for d in deltas]
+
+def tris(sizes, verts, uvs):
+    out, o = [], 0
+    for n in sizes.tolist() if hasattr(sizes, "tolist") else sizes:
+        for k in range(1, n - 1): out += [(verts[o], uvs[o]), (verts[o + k], uvs[o + k]), (verts[o + k + 1], uvs[o + k + 1])]
+        o += n
+    return out
+
+blob, parts = b'', []
+def put(arr, dtype):
+    global blob
+    blob += b'\0' * (-len(blob) % 4)
+    at = len(blob); arr = np.asarray(arr, dtype); blob += arr.tobytes()
+    return [at, arr.size]
+
+def emit(name, corners, uv, pos, skin, morphs, cut=None):
+    """Menyatukan titik (posisi, uv), membuang yang tak terpakai, lalu menulis bentuk ringkas."""
+    if cut is not None: corners = [c for i in range(0, len(corners), 3) for c in corners[i:i + 3] if cut([corners[i + k][0] for k in range(3)])]
+    ids, index = {}, []
+    for c in corners: index.append(ids.setdefault((int(c[0]), int(c[1])), len(ids)))
+    v = np.array([k[0] for k in ids]); t = np.array([k[1] for k in ids])
+    # Normal dihitung per titik asli supaya jahitan UV tidak terlihat.
+    order, weld = np.unique(v, return_inverse=True)
+    top = np.argsort(-skin[v], 1)[:, :4]; sw = np.take_along_axis(skin[v], top, 1); sw /= sw.sum(1, keepdims=True)
+    q = np.round(sw * 255).astype(int); q[:, 0] += 255 - q.sum(1)
+    P = pos[v] / 10
+    lo, size = P.min(0), float(np.ptp(P, 0).max())
+    part = {'name': name, 'count': len(v), 'lo': lo.tolist(), 'size': size, 'pos': put(np.round((P - lo) / size * 65535), 'u2'), 'uv': put(np.round(np.clip(uv[t], 0, 1) * 65535), 'u2'),
+            'joints': put(top, 'u1'), 'weights': put(q, 'u1'), 'weld': put(weld, 'u2'), 'index': put(index, 'u2'), 'morphs': {}}
+    for key, d in zip(MORPHS, morphs):
+        d = d[v] / 10; hit = np.nonzero(np.abs(d).max(1) > 5e-5)[0]
+        if len(hit): part['morphs'][key] = [put(hit, 'u2'), put(np.round(d[hit] * 1e5), 'i2')]
+    parts.append(part)
+    print(name, len(v), len(index) // 3, list(part['morphs']))
+
+def proxy(file, name, cut=None):
+    m, a = load(f'proxies/{file}')
+    pos, skin, mo = fit(m, a, DELTAS)
+    if name == 'hair':  # garis rambut diturunkan sedikit
+        c = V[W[:, KEEP.index('head')] > .9].mean(0)
+        pos = (pos - c) * 1.045 + c + [0, -.07, .04]
+    emit(name, tris(a['faceSizes'], a['faceVerts'], a['faceUVs']), a['uvs'].reshape(-1, 2), pos, skin, mo, (lambda vs: cut(pos[vs])) if cut else None)
+    return m, a, pos
+
+FLOOR = joint('spine05____head')[1] - 1.2
+above = lambda p: p[:, 1].min() > FLOOR
+SUIT = 'outfit_toigo_suit_with_dinner_jacket'
+sm, sa = load(f'proxies/{SUIT}')
+hidden = set(sa['deleteVerts'].tolist())
+n = len(base['faceVerts']) // 4
+emit('skin', tris([4] * n, base['faceVerts'], base['faceUVs']), base['uvs'].reshape(-1, 2), V, W, DELTAS, lambda vs: not all(v in hidden for v in vs) and above(V[vs]))
+proxy(SUIT, 'suit', above)
+proxy('hair_short01', 'hair')
+proxy('eyebrows_eyebrow012', 'brows'); proxy('eyelashes_eyelashes01', 'lashes'); proxy('teeth_teeth_base', 'teeth')
+em, ea, ep = proxy('eyes_high-poly', 'eyes')
+# Mata: setengah pertama titik kiri/kanan dipisah menurut sumbu x; pusatnya dipakai untuk melirik.
+eye = {s: (ep[(ep[:, 0] > 0) == (s == 'L')].max(0) + ep[(ep[:, 0] > 0) == (s == 'L')].min(0)) / 20 for s in 'LR'}
+
+bones = [{'name': b, 'parent': KEEP.index(kept(parents[b])) if parents[b] else -1, 'at': (joint(heads[b]) / 10).round(5).tolist(), 'to': (joint(tails[b]) / 10).round(5).tolist()} for b in KEEP]
+head = json.dumps({'bones': bones, 'eyes': {k: v.tolist() for k, v in eye.items()}, 'parts': parts}, separators=(',', ':')).encode()
+head += b' ' * (-len(head) % 4)
+open(OUT, 'wb').write(struct.pack('<I', len(head)) + head + blob)
+print(len(head), len(blob), {b['name']: b['at'] for b in bones if b['name'] in ('head', 'wrist.L', 'upperarm01.L', 'spine05')}, eye)

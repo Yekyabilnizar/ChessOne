@@ -11,21 +11,18 @@ async function outline(png, size) {
 
 const dir = process.argv[2]
 mkdirSync('public/art', { recursive: true })
-for (const f of readdirSync(dir).filter((f) => f.endsWith('.png'))) {
-  const size = f.includes('board') ? 1280 : f.startsWith('hero') ? null : f.startsWith('jaka') ? 640 : 256
+for (const f of readdirSync(dir).filter((f) => f.endsWith('.png') && f !== 'ikon.png')) {
+  const size = f.includes('board') ? 1280 : f.startsWith('hero') ? null : 256
   let img = sharp(`${dir}/${f}`).resize(size)
   if (/-[wb][a-z]\.png$/.test(f)) img = sharp(await outline(await img.png().toBuffer(), size))
-  if (f.startsWith('jaka')) { // bayangan memudar sebelum menyentuh tepi gambar
-    const fade = '<svg width="640" height="640"><defs><radialGradient id="f"><stop offset=".84" stop-color="#fff"/><stop offset="1" stop-color="#fff" stop-opacity="0"/></radialGradient></defs><rect width="640" height="640" fill="url(#f)"/></svg>'
-    img = sharp(await img.composite([{ input: Buffer.from(fade), blend: 'dest-in' }]).png().toBuffer())
-  }
+  if (f.startsWith('hero')) await sharp(`${dir}/${f}`).extract({ left: 1140, top: 0, width: 1080, height: 1200 }).webp({ quality: 82, alphaQuality: 90, effort: 6 }).toFile(`public/art/${f.replace('.png', '-kecil.webp')}`)
   await img.webp({ quality: f.startsWith('hero') ? 84 : f.includes('board') ? 80 : 86, alphaQuality: 90, effort: 6 }).toFile(`public/art/${f.replace('.png', '.webp')}`)
 }
 
 const icon = async (size, fill, radius, file) => {
   const s = Math.round(size * fill), mask = `<svg width="${size}" height="${size}"><rect width="${size}" height="${size}" rx="${size * radius}"/></svg>`
   const bg = `<svg width="${size}" height="${size}"><defs><radialGradient id="g" cy=".4" r=".75"><stop stop-color="#2f8f5e"/><stop offset="1" stop-color="#0d3423"/></radialGradient></defs><rect width="${size}" height="${size}" fill="url(#g)"/></svg>`
-  const horse = await sharp(`${dir}/jaka-santai.png`).trim().resize(s, s, { fit: 'contain', background: '#0000' }).toBuffer()
+  const horse = await sharp(`${dir}/ikon.png`).trim().resize(s, s, { fit: 'contain', background: '#0000' }).toBuffer()
   const flat = await sharp(Buffer.from(bg)).composite([{ input: horse }]).png().toBuffer()
   await sharp(flat).composite([{ input: Buffer.from(mask), blend: 'dest-in' }]).png().toFile(file)
 }

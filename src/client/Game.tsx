@@ -71,6 +71,10 @@ function Layout(p: LayoutProps) {
   const shown = useMemo(() => (ply === null ? { chess: p.chess, moves: p.moves } : replay(p.moves.slice(0, ply).map((m) => m.lan))), [ply, p.chess, p.moves])
   const go = (v: number) => setPly(v >= p.moves.length ? null : Math.max(0, v))
   const turn = p.over ? null : p.chess.turn()
+  // Jaka melirik petak langkah terakhir. Di layar lebar papan ada di kirinya, di HP ada di atasnya.
+  const to = p.moves.at(-1)?.to, flip = p.bottom.color === 'b' ? -1 : 1
+  const col = to ? flip * ('abcdefgh'.indexOf(to[0]) - 3.5) / 3.5 : 0, row = to ? flip * (Number(to[1]) - 4.5) / 3.5 : 0
+  const look: [number, number] | undefined = !to ? undefined : matchMedia('(min-width: 940px)').matches ? [-.75 + col * .25, -.15 + row * .4] : [.2 + col * .5, .55 + row * .2]
   return (
     <main className="game">
       <header className="game-top">
@@ -84,7 +88,7 @@ function Layout(p: LayoutProps) {
         <Side s={p.bottom} moves={p.moves} turn={turn === p.bottom.color} skin={p.skin} />
       </div>
       <aside className="panel">
-        <div className="coach"><Jaka mood={p.mood} /><p aria-live="polite">{p.say}</p></div>
+        <div className="coach"><Jaka mood={p.mood} say={p.say} look={look} /><p aria-live="polite">{p.say}</p></div>
         {p.below}
         <div className="moves">
           <ol ref={list}>
@@ -124,7 +128,7 @@ export function LocalGame({ setup, resume, onExit, onAgain }: { setup: LocalSetu
   const [card, setCard] = useState(false)
   const [ask, setAsk] = useState(false)
   const [say, setSay] = useState(setup.kind === 'duo' ? 'Putih jalan lebih dulu. Selamat bertanding.' : 'Selamat bertanding. Kuasai pusat papan sejak awal.')
-  const [mood, setMood] = useState<Mood>('santai')
+  const [mood, setMood] = useState<Mood>('halo')
   const { chess, moves } = useMemo(() => replay(ucis), [ucis])
   const bot = setup.kind === 'bot', lvl = BOT_LEVELS[setup.level - 1], you = setup.color
   const live = useRef(ucis); live.current = ucis
@@ -187,7 +191,7 @@ export function LocalGame({ setup, resume, onExit, onAgain }: { setup: LocalSetu
   const strict = bot && setup.level === 5
   const me = profile!
   const mine: SideInfo = { color: you, name: bot ? me.name : you === 'w' ? 'Putih' : 'Hitam', sub: bot ? `Level ${levelOf(me.xp)}` : 'Pemain 1', avatar: bot ? <Medal cp={me.cp} /> : <img src={pieceUri('k', you, me.board)} alt="" /> }
-  const foe: SideInfo = { color: other(you), name: bot ? `Jaka ${lvl.name}` : 'Hitam', sub: bot ? `Tingkat ${setup.level} dari 5` : 'Pemain 2', avatar: bot ? <Jaka mood={mood} /> : <img src={pieceUri('k', other(you), me.board)} alt="" />, busy: thinking }
+  const foe: SideInfo = { color: other(you), name: bot ? `Jaka ${lvl.name}` : 'Hitam', sub: bot ? `Tingkat ${setup.level} dari 5` : 'Pemain 2', avatar: bot ? <Jaka frame="wajah" mood={mood} /> : <img src={pieceUri('k', other(you), me.board)} alt="" />, busy: thinking }
   const myTurn = !over && (!bot || chess.turn() === you)
   return (
     <Layout title={bot ? 'Classic lawan komputer' : 'Dua pemain'} chess={chess} moves={moves} skin={me.board} bottom={mine} top={foe} movable={myTurn ? chess.turn() : null} hint={hint}
@@ -232,7 +236,7 @@ export function OnlineGame({ onExit, onRequeue }: { onExit: () => void; onRequeu
     : g.opponentAway ? 'Lawanmu terputus. Tunggu sebentar, kamu menang bila dia tidak kembali.'
     : chess.inCheck() && turn === you ? 'Rajamu diskak!' : turn === you ? 'Giliranmu. Lihat dulu ancamannya.' : 'Lawan sedang berpikir…'
   const mood: Mood = link !== 'on' ? 'kaget' : result ? (result === 'loss' ? 'sedih' : 'senang') : chess.inCheck() ? 'kaget' : turn === you ? 'santai' : 'pikir'
-  const seat = (s: typeof me, c: Color): SideInfo => ({ color: c, name: s.name, sub: s.bot ? `Bot tingkat ${s.level}` : `Level ${s.level}${g.mode === 'ranked' ? `, ${s.cp} CP` : ''}`, avatar: s.bot ? <Jaka mood={mood === 'sedih' ? 'senang' : 'santai'} /> : <Medal cp={s.cp} color={c} />, clock: clock(c) })
+  const seat = (s: typeof me, c: Color): SideInfo => ({ color: c, name: s.name, sub: s.bot ? `Bot tingkat ${s.level}` : `Level ${s.level}${g.mode === 'ranked' ? `, ${s.cp} CP` : ''}`, avatar: s.bot ? <Jaka frame="wajah" mood={mood === 'sedih' ? 'senang' : 'santai'} /> : <Medal cp={s.cp} color={c} />, clock: clock(c) })
   const exit = () => (g.over ? (leaveGame(), onExit()) : setAsk(true))
   const rematchLabel = g.rematch.offeredBy === you ? 'Menunggu lawan…' : g.rematch.offeredBy ? 'Terima tanding ulang' : 'Tanding ulang'
   return (

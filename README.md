@@ -2,7 +2,7 @@
 
 # ChessOne
 
-Game catur online dan offline dengan bidak Staunton 3D, papan HD, dan Jaka, maskot kuda pahatan kayu bercincin emas. Satu kode untuk website, aplikasi yang bisa dipasang dari browser, dan aplikasi Android.
+Game catur online dan offline dengan bidak Staunton 3D, papan HD, dan Jaka, maskot pecatur 3D yang hidup: berkedip, melirik papan, dan bereaksi pada tiap langkah. Satu kode untuk website, aplikasi yang bisa dipasang dari browser, dan aplikasi Android.
 
 ## Fitur
 
@@ -64,7 +64,8 @@ Server menyimpan antrean dan pertandingan yang berjalan di memori, jadi jalankan
 - `src/client`: tampilan (React). Gaya bidak bisa dipilih: 3D atau 2D.
 - `src/server`: akun, pertandingan online (WebSocket), dan database.
 - `android`: proyek Android (Capacitor).
-- `art`: model 3D bidak, bahan papan, dan foto latar, dibuat dengan Blender lewat Python.
+- `art`: model 3D bidak, bahan papan, meja di beranda, dan Jaka, dibuat lewat Python.
+- `src/client/jaka`: model Jaka, gerakannya (`motion.ts`), dan panggung three.js (`stage.ts`).
 
 ## Membuat ulang gambar
 
@@ -77,4 +78,13 @@ python -c "import sys; sys.path.insert(0, 'art'); import pieces; pieces.save_mod
 python art/skins.py render/model.blend render
 python art/scenes.py render/model.blend render
 npm run art render
+```
+
+Jaka dibangun dari data manusia MakeHuman berlisensi CC0 (bebas dipakai, juga untuk komersial), yang diambil dari paket npm `ara3d-data`:
+
+```bash
+npm pack ara3d-data && tar xzf ara3d-data-*.tgz
+python art/jaka.py package/assets src/client/jaka/jaka.bin
+node scripts/jaka-tex.mjs package/assets/textures
+node scripts/jaka-poster.mjs
 ```

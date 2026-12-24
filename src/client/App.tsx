@@ -85,7 +85,7 @@ function Waiting() {
   useEffect(() => { const t = setInterval(() => setNow(Date.now()), 500); return () => clearInterval(t) }, [])
   if (room) return (
     <Modal title="Undang teman" onClose={cancelLobby} className="small wait">
-      <Jaka /><p>Minta temanmu memilih Classic, Undang teman, lalu memasukkan kode ini.</p><output>{room.code}</output>
+      <Jaka mood="halo" /><p>Minta temanmu memilih Classic, Undang teman, lalu memasukkan kode ini.</p><output>{room.code}</output>
       <button type="button" className="btn gold wide" onClick={() => navigator.clipboard.writeText(room.code).then(() => toast('Kode disalin'), () => toast('Tidak bisa menyalin. Salin kodenya manual.'))}><Icon n="copy" />Salin kode</button>
     </Modal>
   )

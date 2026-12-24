@@ -21,7 +21,7 @@ export function ResultCard({ over, onClose, onHome, again }: { over: Over; onClo
   const skins = TIERS.filter((t) => gain?.skins.includes(t.skin.id))
   return (
     <Modal title={title} onClose={onClose} className={`result ${result ?? 'win'}`}>
-      <div className="result-top"><Jaka mood={result === 'loss' ? 'sedih' : 'senang'} /><p>Berakhir karena {REASONS[over.reason]}.</p></div>
+      <div className="result-top"><Jaka say={title} mood={result === 'loss' ? 'sedih' : 'senang'} /><p>Berakhir karena {REASONS[over.reason]}.</p></div>
       {gain?.void && <p className="note">Pertandingan terlalu singkat, jadi tidak dihitung.</p>}
       {gain && !gain.void && <>
         <div className="gains">

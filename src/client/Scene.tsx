@@ -1,9 +1,19 @@
 import { artUrl } from './art'
+import { Jaka } from './Jaka'
 
-/** Foto latar: Jaka di petak d5, dirender dari model 3D yang sama dengan bidak permainan. */
+/** Latar beranda: Jaka duduk di belakang papan. Meja dan bidak adalah hasil render; Jaka digambar langsung di antaranya. */
 export const Scene = () => (
-  <picture className="scene">
-    <source media="(max-width: 819px)" srcSet={artUrl('hero-mobile')} />
-    <img src={artUrl('hero')} alt="" draggable={false} />
+  <div className="scene">
+    <div className="set">
+      <Photo name="hero-meja" />
+      <Jaka frame="meja" mood="halo" follow />
+      <Photo name="hero-bidak" />
+    </div>
+  </div>
+)
+const Photo = ({ name }: { name: string }) => (
+  <picture>
+    <source media="(max-width: 819px)" srcSet={artUrl(`${name}-kecil`)} />
+    <img src={artUrl(name)} alt="" draggable={false} />
   </picture>
 )

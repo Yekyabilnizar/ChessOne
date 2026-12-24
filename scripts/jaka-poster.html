@@ -1,0 +1,18 @@
+<!doctype html><meta charset="utf-8"><title>Pose Jaka</title><body style="margin:0;background:#2a2e34">
+<!-- Alat bantu: melihat pose Jaka. Contoh: /scripts/jaka-poster.html?v=santai:3,pikir:3&f=dada&s=375 -->
+<script type="module">
+import { Motion } from '/src/client/jaka/motion.ts'
+import { still } from '/src/client/jaka/stage.ts'
+/** Menjalankan gerak selama `t` detik lalu menggambarnya; kedip dan lirikan dimatikan supaya hasilnya tetap. */
+window.shot = async (mood, t, frame, size) => {
+  const c = document.createElement('canvas'); c.width = c.height = size
+  const m = new Motion(); m.step(.001); m.setMood(mood); m.t = 3; m.blinkAt = m.nextEye = 99
+  if (mood === 'pikir' || mood === 'sedih') m.eye = [0, -.5, 0]
+  for (let k = 0; k < t * 60; k++) m.step(1 / 60)
+  await still(c, frame, m); return c
+}
+const q = new URLSearchParams(location.search), S = Number(q.get('s') ?? 375)
+document.body.style.cssText += 'display:flex;flex-wrap:wrap'
+for (const v of (q.get('v') ?? 'santai:3,pikir:3,senang:1.2,senang:4,sedih:3,kaget:2,halo:1.2,halo:1.5').split(',').filter(Boolean)) document.body.append(await shot(v.split(':')[0], Number(v.split(':')[1]), q.get('f') ?? 'dada', S))
+window.ready = true
+</script>
