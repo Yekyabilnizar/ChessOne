@@ -1,0 +1,157 @@
+import { useSyncExternalStore } from 'react'
+import { applyGame, newProfile, type Gain, type GameRecord, type Profile } from '../shared/progress'
+import { native, serverUrl } from './env'
+
+interface Saved {
+  token: string | null
+  /** Profil terakhir yang dikenal server, atau profil lokal bila belum pernah online. */
+  base: Profile | null
+  /** Pertandingan offline yang belum terkirim ke server. */
+  pending: GameRecord[]
+  patch: { name?: string; board?: string }
+  sound: boolean
+}
+export interface State extends Saved {
+  profile: Profile | null
+  net: 'connecting' | 'online' | 'offline'
+  google: boolean
+  toast: string | null
+}
+
+const KEY = 'chessone.v1'
+const load = (): Saved => {
+  const fresh: Saved = { token: null, base: null, pending: [], patch: {}, sound: true }
+  try { return { ...fresh, ...JSON.parse(localStorage.getItem(KEY) ?? '{}') } } catch { return fresh }
+}
+const derive = (s: Saved): Profile | null => {
+  if (!s.base) return null
+  const p = s.pending.reduce((acc, g) => applyGame(acc, g).profile, s.base)
+  return { ...p, ...s.patch }
+}
+
+const saved = load()
+let state: State = { ...saved, profile: derive(saved), net: serverUrl ? 'connecting' : 'offline', google: false, toast: null }
+const subs = new Set<() => void>()
+export const getState = () => state
+export const useStore = () => useSyncExternalStore((f) => { subs.add(f); return () => subs.delete(f) }, getState)
+
+function set(next: Partial<State>) {
+  state = { ...state, ...next }
+  if ('base' in next || 'pending' in next || 'patch' in next) state.profile = derive(state)
+  const { token, base, pending, patch, sound } = state
+  try { localStorage.setItem(KEY, JSON.stringify({ token, base, pending, patch, sound })) } catch { /* penyimpanan penuh atau diblokir */ }
+  subs.forEach((f) => f())
+}
+
+let toastTimer = 0
+export function toast(text: string) {
+  clearTimeout(toastTimer)
+  set({ toast: text })
+  toastTimer = window.setTimeout(() => set({ toast: null }), 3800)
+}
+export const toggleSound = () => set({ sound: !state.sound })
+
+/* ---------- API ---------- */
+class ApiError extends Error { constructor(readonly status: number, message: string) { super(message) } }
+export async function api<T>(method: string, path: string, body?: unknown, timeout = 20000): Promise<T> {
+  const r = await fetch(serverUrl + path, {
+    method, signal: AbortSignal.timeout(timeout),
+    headers: { ...(state.token && { authorization: `Bearer ${state.token}` }), ...(body !== undefined && { 'content-type': 'application/json' }) },
+    ...(body !== undefined && { body: JSON.stringify(body) }),
+  })
+  const data = await r.json().catch(() => null)
+  if (!r.ok || !data) throw new ApiError(r.status, data?.error ?? 'Server tidak merespons')
+  return data
+}
+
+let probing: Promise<void> | null = null
+/** Memeriksa server. Batas waktunya panjang karena hosting gratis bisa butuh semenit untuk bangun. */
+export function probe(): Promise<void> {
+  if (!serverUrl) return Promise.resolve()
+  return (probing ??= (async () => {
+    try {
+      const c = await api<{ google: boolean }>('GET', '/api/config', undefined, 70000)
+      set({ net: 'online', google: c.google })
+      await sync()
+    } catch { set({ net: 'offline' }) } finally { probing = null }
+  })())
+}
+
+let syncing: Promise<void> | null = null
+export function sync(): Promise<void> {
+  if (state.net !== 'online' || !state.base) return Promise.resolve()
+  return (syncing ??= (async () => {
+    try {
+      if (!state.token) {
+        // Tamu yang mulai saat offline baru didaftarkan ke server sekarang.
+        const r = await api<{ token: string; profile: Profile }>('POST', '/api/auth/guest', { name: state.patch.name ?? state.base!.name })
+        set({ token: r.token, base: r.profile })
+      }
+      while (state.pending.length) {
+        const batch = state.pending.slice(0, 20), sent = new Set(batch.map((g) => g.id))
+        const base = await api<Profile>('POST', '/api/games', { games: batch })
+        set({ base, pending: state.pending.filter((g) => !sent.has(g.id)) })
+      }
+      if (Object.keys(state.patch).length) {
+        const patch = state.patch
+        try { set({ base: await api<Profile>('PATCH', '/api/me', patch) }) } catch (e) { if (!(e instanceof ApiError) || e.status >= 500 || e.status === 401) throw e }
+        if (state.patch === patch) set({ patch: {} })
+      } else set({ base: await api<Profile>('GET', '/api/me') })
+    } catch (e) {
+      if (e instanceof ApiError && e.status === 401) { signOutLocal(); toast('Sesi berakhir. Silakan masuk lagi.') }
+      else if (!(e instanceof ApiError)) set({ net: 'offline' })
+    } finally { syncing = null }
+  })())
+}
+
+/* ---------- Akun ---------- */
+export async function loginGuest(name: string) {
+  set({ base: newProfile(crypto.randomUUID(), name), token: null, pending: [], patch: {} })
+  await sync()
+}
+const b64 = (a: Uint8Array) => btoa(String.fromCharCode(...a)).replace(/\+/g, '-').replace(/\//g, '_').replace(/=+$/, '')
+export async function loginGoogle() {
+  const verifier = b64(crypto.getRandomValues(new Uint8Array(32)))
+  const challenge = b64(new Uint8Array(await crypto.subtle.digest('SHA-256', new TextEncoder().encode(verifier))))
+  localStorage.setItem('chessone.verifier', verifier)
+  const url = `${serverUrl}/auth/google/start?challenge=${challenge}`
+  if (native) { const { Browser } = await import('@capacitor/browser'); await Browser.open({ url: `${url}&app=1` }) }
+  else location.href = url
+}
+export async function finishGoogle(code: string) {
+  const verifier = localStorage.getItem('chessone.verifier')
+  localStorage.removeItem('chessone.verifier')
+  if (!verifier || code === 'gagal') return toast('Login Google dibatalkan atau gagal. Coba lagi.')
+  try {
+    const r = await api<{ token: string; profile: Profile }>('POST', '/api/auth/exchange', { code, verifier }, 70000)
+    set({ token: r.token, base: r.profile, patch: {}, net: 'online' })
+    await sync()
+    toast(`Selamat datang, ${r.profile.name}!`)
+  } catch (e) { toast(e instanceof ApiError ? e.message : 'Tidak bisa menghubungi server.') }
+}
+function signOutLocal() { set({ token: null, base: null, pending: [], patch: {} }) }
+export function logout() { if (state.token) void api('POST', '/api/auth/logout').catch(() => {}); signOutLocal() }
+
+export function update(patch: Saved['patch']) { set({ patch: { ...state.patch, ...patch } }); void sync() }
+
+/* ---------- Hasil pertandingan ---------- */
+const PENDING_LIMIT = 150
+export function recordOffline(g: GameRecord): Gain {
+  const { gain } = applyGame(state.profile!, g)
+  if (!gain.void) {
+    let { base, pending } = state
+    pending = [...pending, g]
+    if (!serverUrl) while (pending.length > PENDING_LIMIT) base = applyGame(base!, pending.shift()!).profile
+    set({ base, pending })
+    void sync()
+  }
+  return gain
+}
+export const setServerProfile = (base: Profile) => set({ base })
+
+export function startStore() {
+  void probe()
+  addEventListener('online', () => void probe())
+  addEventListener('offline', () => { if (serverUrl) set({ net: 'offline' }) })
+  setInterval(() => { if (state.net === 'offline' && document.visibilityState === 'visible') void probe() }, 30000)
+}

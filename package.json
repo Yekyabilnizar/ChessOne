@@ -1,0 +1,55 @@
+{
+  "name": "chessone",
+  "version": "1.0.0",
+  "description": "Game catur online dan offline bareng Jaka",
+  "scripts": {
+    "dev": "npm run build:server && concurrently -k -n web,server \"vite\" \"node --watch dist/server/index.js\"",
+    "build": "vite build && npm run build:server",
+    "build:server": "node scripts/build-server.mjs",
+    "build:demo": "VITE_OFFLINE=1 vite build",
+    "start": "node dist/server/index.js",
+    "test": "vitest run",
+    "typecheck": "tsc",
+    "icons": "tsx scripts/icons.tsx",
+    "android:sync": "vite build && cap sync android"
+  },
+  "license": "UNLICENSED",
+  "dependencies": {
+    "@capacitor/android": "^9.2.1",
+    "@capacitor/app": "^9.0.3",
+    "@capacitor/browser": "^9.0.3",
+    "@capacitor/core": "^9.2.1",
+    "@electric-sql/pglite": "^0.6.4",
+    "@fontsource-variable/grandstander": "^5.3.1",
+    "@fontsource-variable/nunito": "^5.3.1",
+    "chess.js": "^1.4.0",
+    "pg": "^8.23.1",
+    "react": "^19.3.1",
+    "react-dom": "^19.3.1",
+    "ws": "^8.23.4"
+  },
+  "devDependencies": {
+    "@capacitor/cli": "^9.2.1",
+    "@types/node": "^26.6.12",
+    "@types/pg": "^8.23.1",
+    "@types/react": "^19.3.4",
+    "@types/react-dom": "^19.3.0",
+    "@types/ws": "^8.18.2",
+    "@vitejs/plugin-react": "^6.4.0",
+    "concurrently": "^10.1.0",
+    "esbuild": "^0.28.2",
+    "playwright-core": "^1.66.1",
+    "sharp": "^0.35.6",
+    "tsx": "^4.23.16",
+    "typescript": "^7.1.2",
+    "vite": "^8.4.5",
+    "vite-plugin-pwa": "^2.0.0",
+    "vite-plugin-singlefile": "^2.3.4",
+    "vitest": "^5.1.2"
+  },
+  "private": true,
+  "type": "module",
+  "engines": {
+    "node": ">=24"
+  }
+}

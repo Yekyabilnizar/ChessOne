@@ -1,0 +1,28 @@
+# Membangun aplikasi Android dan menaruh APK di halaman Releases.
+# Isi variabel repository SERVER_URL (Settings > Secrets and variables > Actions > Variables)
+# dengan alamat server supaya ranked, main online, dan login Google aktif di aplikasi.
+name: Aplikasi Android
+on:
+  push: { branches: [main] }
+  workflow_dispatch:
+permissions: { contents: write }
+concurrency: { group: android, cancel-in-progress: true }
+jobs:
+  apk:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-node@v7
+        with: { node-version: 24, cache: npm }
+      - uses: actions/setup-java@v6
+        with: { distribution: temurin, java-version: 21, cache: gradle }
+      - run: npm ci
+      - run: npm run android:sync
+        env: { VITE_SERVER_URL: '${{ vars.SERVER_URL }}' }
+      - run: ./gradlew assembleDebug --no-daemon
+        working-directory: android
+      - run: |
+          cp android/app/build/outputs/apk/debug/app-debug.apk ChessOne.apk
+          gh release view android-terbaru >/dev/null 2>&1 || gh release create android-terbaru --prerelease --title "ChessOne untuk Android" --notes "Versi uji coba terbaru. Unduh ChessOne.apk lalu buka di HP Android 8 atau lebih baru."
+          gh release upload android-terbaru ChessOne.apk --clobber
+        env: { GH_TOKEN: '${{ github.token }}' }

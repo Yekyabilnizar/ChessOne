@@ -1,0 +1,152 @@
+import { createHash } from 'node:crypto'
+import { createServer, type Server } from 'node:http'
+import type { AddressInfo } from 'node:net'
+import { afterAll, beforeAll, describe, expect, it } from 'vitest'
+import { WebSocket } from 'ws'
+import { createApp } from '../src/server/app'
+import { openStore, type Store } from '../src/server/db'
+import type { ClientMsg, GameView, ServerMsg } from '../src/shared/protocol'
+import type { Profile } from '../src/shared/progress'
+
+let store: Store, app: ReturnType<typeof createApp>, fake: Server, base = '', sub = 'g-1'
+
+/** Google tiruan: menukar kode apa pun dengan id_token untuk `sub`. */
+beforeAll(async () => {
+  fake = createServer((_q, r) => {
+    const claims = { iss: 'https://accounts.google.com', aud: 'cid', exp: Date.now() / 1000 + 600, sub, given_name: 'Sari' }
+    r.setHeader('content-type', 'application/json')
+    r.end(JSON.stringify({ id_token: `x.${Buffer.from(JSON.stringify(claims)).toString('base64url')}.x` }))
+  })
+  await new Promise<void>((r) => fake.listen(0, r))
+  store = await openStore(undefined, 'memory://')
+  app = createApp({
+    store, webDir: '/nonexistent', publicUrl: 'http://web.test', hub: { botAfterMs: 400, awayMs: 300 },
+    google: { clientId: 'cid', clientSecret: 's', tokenUrl: `http://localhost:${(fake.address() as AddressInfo).port}/` },
+  })
+  await new Promise<void>((r) => app.server.listen(0, r))
+  base = `http://localhost:${(app.server.address() as AddressInfo).port}`
+}, 30000)
+afterAll(async () => { await app.close(); await store.close(); fake.close() })
+
+const api = async (method: string, path: string, body?: unknown, token?: string) => {
+  const r = await fetch(base + path, { method, headers: { ...(token && { authorization: `Bearer ${token}` }) }, ...(body !== undefined && { body: JSON.stringify(body) }) })
+  return { status: r.status, body: (await r.json()) as any }
+}
+const guest = async (name: string) => (await api('POST', '/api/auth/guest', { name })).body as { token: string; profile: Profile }
+
+class Player {
+  log: ServerMsg[] = []; ws: WebSocket; wake: (() => void)[] = []
+  constructor(public token: string) {
+    this.ws = new WebSocket(base.replace('http', 'ws') + '/ws')
+    this.ws.on('open', () => this.send({ t: 'auth', token }))
+    this.ws.on('message', (d) => { this.log.push(JSON.parse(String(d))); this.wake.splice(0).forEach((f) => f()) })
+  }
+  send(m: ClientMsg) { this.ws.send(JSON.stringify(m)) }
+  async until<T extends ServerMsg['t']>(t: T, ok: (m: Extract<ServerMsg, { t: T }>) => boolean = () => true): Promise<Extract<ServerMsg, { t: T }>> {
+    for (const end = Date.now() + 8000; Date.now() < end;) {
+      const m = this.log.find((x) => x.t === t && ok(x as any))
+      if (m) return m as any
+      await new Promise<void>((r) => { this.wake.push(r); setTimeout(r, 200) })
+    }
+    throw new Error(`Tidak menerima ${t}`)
+  }
+  game = (ok: (g: GameView) => boolean) => this.until('game', (m) => ok(m.game)).then((m) => m.game)
+}
+const join = async (name: string) => { const p = new Player((await guest(name)).token); await p.until('ready'); return p }
+
+/** Memainkan skakmat tercepat (hitam menang) dan mengembalikan [putih, hitam]. */
+async function foolsMate(a: Player, b: Player) {
+  const start = await a.game((g) => !g.over && g.moves.length === 0)
+  const [w, bl] = start.you === 'w' ? [a, b] : [b, a]
+  for (const [i, uci] of ['f2f3', 'e7e5', 'g2g4', 'd8h4'].entries()) {
+    const p = i % 2 ? bl : w
+    await p.game((g) => g.id === start.id && g.moves.length === i)
+    p.send({ t: 'move', id: start.id, uci })
+  }
+  return [w, bl]
+}
+
+describe('akun', () => {
+  it('membuat tamu, mengganti nama, dan menolak papan terkunci', async () => {
+    const { token } = await guest('Budi')
+    expect((await api('PATCH', '/api/me', { name: 'Budi Jago' }, token)).body.name).toBe('Budi Jago')
+    expect((await api('PATCH', '/api/me', { board: 'majapahit' }, token)).status).toBe(403)
+    expect((await api('GET', '/api/me', undefined, 'palsu')).status).toBe(401)
+    expect((await api('POST', '/api/auth/guest', { name: 'x' })).status).toBe(400)
+  })
+  it('pertandingan offline dihitung sekali dan klaim palsu diabaikan', async () => {
+    const { token } = await guest('Citra')
+    const g = { id: 'offline-0001', mode: 'classic', versus: 'bot', botLevel: 2, color: 'b', result: 'win', reason: 'checkmate', moves: ['f2f3', 'e7e5', 'g2g4', 'd8h4'], at: new Date().toISOString() }
+    const once = (await api('POST', '/api/games', { games: [g] }, token)).body
+    expect(once.xp).toBe(50)
+    const again = (await api('POST', '/api/games', { games: [g, { ...g, id: 'offline-0002', color: 'w' }] }, token)).body
+    expect(again.xp).toBe(50)
+  })
+  it('login Google menaikkan akun tamu dan hanya bisa ditukar pemilik verifier', async () => {
+    const login = async (token?: string, verifier = 'rahasia-perangkat', use = verifier) => {
+      const challenge = createHash('sha256').update(verifier).digest('base64url')
+      const s = await fetch(`${base}/auth/google/start?challenge=${challenge}`, { redirect: 'manual' })
+      const state = new URL(s.headers.get('location')!).searchParams.get('state')
+      const c = await fetch(`${base}/auth/google/callback?state=${state}&code=abc`, { redirect: 'manual' })
+      const loc = c.headers.get('location')!
+      expect(loc).toMatch(/^http:\/\/web\.test\/#login=/)
+      return api('POST', '/api/auth/exchange', { code: loc.split('login=')[1], verifier: use }, token)
+    }
+    const g = await guest('Dewi')
+    expect((await login(g.token, 'benar', 'salah')).status).toBe(400)
+    const up = (await login(g.token)).body
+    expect(up.profile).toMatchObject({ id: g.profile.id, guest: false, name: 'Dewi' })
+    const other = await guest('Eko')
+    expect((await login(other.token)).body.profile.id).toBe(g.profile.id)
+    sub = 'g-2'
+    expect((await login()).body.profile).toMatchObject({ guest: false, name: 'Sari' })
+  })
+})
+
+describe('pertandingan online', () => {
+  it('ranked mempertemukan dua pemain dan mengubah Chess Point', async () => {
+    const [a, b] = await Promise.all([join('Fajar'), join('Gita')])
+    a.send({ t: 'queue', mode: 'ranked' }); await a.until('queued')
+    b.send({ t: 'queue', mode: 'ranked' })
+    const [loser, winner] = await foolsMate(a, b)
+    const w = await winner.until('result'), l = await loser.until('result')
+    expect(w.gain).toMatchObject({ cp: 26, xp: 100 })
+    expect(l.gain).toMatchObject({ cp: 0, xp: 30 })
+    const board = (await api('GET', '/api/leaderboard', undefined, winner.token)).body
+    expect(board.top[0]).toMatchObject({ cp: 26, me: true })
+    expect(board.rank).toBe(1)
+  })
+  it('room teman lewat kode, tanpa Chess Point, lalu tanding ulang', async () => {
+    const [a, b] = await Promise.all([join('Hana'), join('Indra')])
+    a.send({ t: 'room', minutes: 10 })
+    const { code } = await a.until('room')
+    b.send({ t: 'join', code: 'SALAH' }); await b.until('error')
+    b.send({ t: 'join', code: code.toLowerCase() })
+    const [w, bl] = await foolsMate(a, b)
+    expect((await bl.until('result')).gain).toMatchObject({ cp: 0, xp: 80 })
+    const first = (await w.game((g) => !!g.over)).id
+    w.send({ t: 'rematch' }); await bl.game((g) => !!g.rematch.offeredBy)
+    bl.send({ t: 'rematch' })
+    expect((await w.game((g) => g.id !== first)).you).toBe('b')
+  })
+  it('menolak langkah ilegal dan langkah di luar giliran', async () => {
+    const [a, b] = await Promise.all([join('Joko'), join('Kiki')])
+    a.send({ t: 'queue', mode: 'classic', minutes: 3 }); b.send({ t: 'queue', mode: 'classic', minutes: 3 })
+    const s = await a.game(() => true)
+    const [w, bl] = s.you === 'w' ? [a, b] : [b, a]
+    bl.send({ t: 'move', id: s.id, uci: 'e7e5' }); w.send({ t: 'move', id: s.id, uci: 'e2e5' })
+    w.send({ t: 'move', id: s.id, uci: 'e2e4' })
+    expect((await bl.game((g) => g.moves.length > 0)).moves).toEqual(['e2e4'])
+  })
+  it('bisa menyambung lagi, dan kalah bila pergi terlalu lama', async () => {
+    const [a, b] = await Promise.all([join('Lala'), join('Mamat')])
+    a.send({ t: 'queue', mode: 'classic', minutes: 30 }); b.send({ t: 'queue', mode: 'classic', minutes: 30 })
+    const s = await a.game(() => true)
+    a.ws.close()
+    await b.game((g) => g.opponentAway)
+    const a2 = new Player(a.token)
+    expect((await a2.game(() => true)).id).toBe(s.id)
+    a2.ws.close()
+    expect((await b.game((g) => !!g.over)).over).toMatchObject({ reason: 'abandon' })
+  })
+})

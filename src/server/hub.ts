@@ -1,0 +1,292 @@
+import { randomInt, randomUUID } from 'node:crypto'
+import { Chess } from 'chess.js'
+import type { WebSocket } from 'ws'
+import type { Bot } from './bot'
+import type { Store } from './db'
+import { CLASSIC_MINUTES, EMOTES, RANKED_MINUTES, type ClientMsg, type GameView, type Seat, type ServerMsg } from '../shared/protocol'
+import { levelOf, naturalEnd, uciToMove, type Color, type EndReason, type Mode, type Profile } from '../shared/progress'
+
+interface Client { ws: WebSocket; id: string; seat: Seat; game: Game | null; queue: string | null; queuedAt: number; room: string | null }
+interface Player { id: string | null; seat: Seat; away: NodeJS.Timeout | null; isAway: boolean }
+interface Game {
+  id: string; mode: Mode; minutes: number; chess: Chess; moves: string[]; fens: string[]
+  players: Record<Color, Player>
+  clocks: Record<Color, number>; since: number; flag: NodeJS.Timeout | null
+  drawOffer: Color | null; over: GameView['over']; rematchBy: Color | null; botLevel: number
+}
+export interface HubOptions { botAfterMs?: number; awayMs?: number; botDelayMs?: number }
+
+const other = (c: Color): Color => (c === 'w' ? 'b' : 'w')
+const seatOf = (p: Profile): Seat => ({ name: p.name, level: levelOf(p.xp), cp: p.cp, bot: false })
+const botLevelFor = (cp: number) => (cp < 100 ? 1 : cp < 300 ? 2 : cp < 700 ? 3 : cp < 1200 ? 4 : 5)
+
+/** Lawan yang waktunya masih ada tetapi bidaknya tidak mungkin mematkan tidak bisa menang karena waktu. */
+function canMate(chess: Chess, color: Color) {
+  const own = chess.board().flat().filter((s) => s && s.color === color).map((s) => s!.type)
+  return own.length > 2 || own.some((t) => t === 'p' || t === 'r' || t === 'q')
+}
+
+export function createHub(store: Store, bot: Bot, opts: HubOptions = {}) {
+  const botAfterMs = opts.botAfterMs ?? 15000, awayMs = opts.awayMs ?? 45000, botDelayMs = opts.botDelayMs ?? 700
+  const clients = new Map<string, Client>()
+  const live = new Map<string, Game>()
+  const queues = new Map<string, Client[]>()
+  const rooms = new Map<string, { host: Client; minutes: number }>()
+
+  const send = (c: Client | undefined, m: ServerMsg) => { if (c && c.ws.readyState === 1) c.ws.send(JSON.stringify(m)) }
+  const clientOf = (p: Player) => (p.id ? clients.get(p.id) : undefined)
+  const colorOf = (g: Game, id: string): Color => (g.players.w.id === id ? 'w' : 'b')
+
+  const clocksNow = (g: Game) => {
+    const c = { ...g.clocks }
+    if (!g.over) c[g.chess.turn()] = Math.max(0, c[g.chess.turn()] - (Date.now() - g.since))
+    return c
+  }
+  const view = (g: Game, you: Color): GameView => ({
+    id: g.id, mode: g.mode, minutes: g.minutes, you, white: g.players.w.seat, black: g.players.b.seat, moves: g.moves,
+    clocks: clocksNow(g), drawOffer: g.drawOffer, opponentAway: g.players[other(you)].isAway, over: g.over,
+    rematch: { possible: !!g.over && g.mode === 'classic' && clientOf(g.players[other(you)])?.game === g, offeredBy: g.rematchBy },
+  })
+  const push = (g: Game) => {
+    for (const c of ['w', 'b'] as const) {
+      const cl = clientOf(g.players[c])
+      if (cl?.game === g) send(cl, { t: 'game', game: view(g, c) })
+    }
+  }
+
+  function leaveLobby(c: Client) {
+    if (c.queue) queues.set(c.queue, (queues.get(c.queue) ?? []).filter((x) => x !== c))
+    if (c.room) rooms.delete(c.room)
+    c.queue = null; c.room = null
+  }
+
+  async function begin(mode: Mode, minutes: number, a: Client, b: Client | null, colors?: { a: Color }) {
+    for (const c of [a, b]) if (c) leaveLobby(c)
+    // CP dan level diambil ulang supaya perhitungan memakai angka terbaru.
+    const [pa, pb] = await Promise.all([a, b].map((c) => (c ? store.get(c.id) : null)))
+    if (pa) a.seat = seatOf(pa)
+    if (b && pb) b.seat = seatOf(pb)
+    const busy = [a, b].map((c) => !!c?.game && !c.game.over)
+    if (busy.some(Boolean)) {
+      for (const [i, c] of [a, b].entries()) if (c && !busy[i]) send(c, { t: 'idle' })
+      return
+    }
+    for (const c of [a, b]) if (c) leaveLobby(c)
+    const botLevel = b ? 0 : botLevelFor(a.seat.cp)
+    const botSeat: Seat = { name: 'Bot Jaka', level: botLevel, cp: a.seat.cp, bot: true }
+    const mk = (c: Client | null): Player => ({ id: c?.id ?? null, seat: c?.seat ?? botSeat, away: null, isAway: false })
+    const ca: Color = colors?.a ?? (randomInt(2) ? 'w' : 'b')
+    const ms = minutes * 60000
+    const g: Game = {
+      id: randomUUID(), mode, minutes, chess: new Chess(), moves: [], fens: [],
+      players: ca === 'w' ? { w: mk(a), b: mk(b) } : { w: mk(b), b: mk(a) },
+      clocks: { w: ms, b: ms }, since: Date.now(), flag: null, drawOffer: null, over: null, rematchBy: null, botLevel,
+    }
+    live.set(g.id, g)
+    for (const c of ['w', 'b'] as const) {
+      const p = g.players[c]
+      if (!p.id) continue
+      const cl = clients.get(p.id)
+      if (cl) cl.game = g
+      else markAway(g, c)
+    }
+    armFlag(g)
+    push(g)
+    botTurn(g)
+  }
+
+  function armFlag(g: Game) {
+    if (g.flag) clearTimeout(g.flag)
+    const turn = g.chess.turn()
+    g.flag = setTimeout(() => {
+      g.clocks[turn] = 0
+      finish(g, canMate(g.chess, other(turn)) ? other(turn) : null, 'timeout')
+    }, Math.max(0, g.clocks[turn]))
+  }
+
+  function markAway(g: Game, c: Color) {
+    const p = g.players[c]
+    p.isAway = true
+    p.away = setTimeout(() => finish(g, other(c), 'abandon'), awayMs)
+  }
+
+  function play(g: Game, uci: string): boolean {
+    const turn = g.chess.turn(), fen = g.chess.fen()
+    const left = g.clocks[turn] - (Date.now() - g.since)
+    if (left <= 0) return false // Timer bendera akan menutup permainan ini.
+    try { g.chess.move(uciToMove(uci)) } catch { return false }
+    g.fens.push(fen)
+    g.moves.push(uci)
+    g.clocks[turn] = left
+    g.since = Date.now()
+    if (g.drawOffer === other(turn)) g.drawOffer = null
+    const end = naturalEnd(g.chess)
+    if (end) finish(g, end.winner, end.reason)
+    else { armFlag(g); push(g); botTurn(g) }
+    return true
+  }
+
+  async function botTurn(g: Game) {
+    const turn = g.chess.turn()
+    if (g.over || g.players[turn].id) return
+    const ply = g.moves.length
+    try {
+      const [m] = await Promise.all([
+        bot.think(g.chess.fen(), g.fens, g.botLevel),
+        new Promise((r) => setTimeout(r, botDelayMs * (0.6 + Math.random()))),
+      ])
+      if (g.over || g.moves.length !== ply || !m) return
+      play(g, m.from + m.to + (m.promotion ?? ''))
+    } catch (e) {
+      console.error('Bot gagal berpikir:', e)
+      if (!g.over) finish(g, null, 'agreement')
+    }
+  }
+
+  async function finish(g: Game, winner: Color | null, reason: EndReason) {
+    if (g.over) return
+    g.clocks = clocksNow(g)
+    g.over = { winner, reason }
+    if (g.flag) clearTimeout(g.flag)
+    live.delete(g.id)
+    for (const c of ['w', 'b'] as const) { const t = g.players[c].away; if (t) clearTimeout(t) }
+    push(g)
+    const at = new Date().toISOString()
+    for (const c of ['w', 'b'] as const) {
+      const p = g.players[c], foe = g.players[other(c)]
+      if (!p.id) continue
+      try {
+        const { profile, gain } = await store.settle(p.id, {
+          id: g.id, mode: g.mode, versus: foe.id ? 'player' : 'bot', ...(foe.id ? {} : { botLevel: g.botLevel }), color: c,
+          result: winner === null ? 'draw' : winner === c ? 'win' : 'loss', reason,
+          opponent: { name: foe.seat.name, cp: foe.seat.cp }, moves: g.moves, at,
+        }, false)
+        if (gain) send(clients.get(p.id), { t: 'result', id: g.id, profile, gain })
+      } catch (e) { console.error('Gagal menyimpan hasil:', e) }
+    }
+  }
+
+  function enqueue(c: Client, mode: Mode, minutes: number) {
+    leaveLobby(c)
+    const key = mode === 'ranked' ? 'ranked' : `classic:${minutes}`
+    const q = queues.get(key) ?? []
+    // Ranked memilih lawan dengan CP terdekat dari yang sedang menunggu.
+    const foe = mode === 'ranked' ? [...q].sort((a, b) => Math.abs(a.seat.cp - c.seat.cp) - Math.abs(b.seat.cp - c.seat.cp))[0] : q[0]
+    if (foe) return void begin(mode, minutes, foe, c)
+    c.queue = key; c.queuedAt = Date.now()
+    queues.set(key, [...q, c])
+    send(c, { t: 'queued', mode, botAfterMs })
+  }
+
+  function handle(c: Client, m: Exclude<ClientMsg, { t: 'auth' }>) {
+    const g = c.game, busy = !!g && !g.over
+    const you = g ? colorOf(g, c.id) : 'w'
+    switch (m.t) {
+      case 'queue': {
+        if (busy) return push(g)
+        const minutes = m.mode === 'ranked' ? RANKED_MINUTES : Number(m.minutes)
+        if (m.mode !== 'ranked' && !CLASSIC_MINUTES.includes(minutes as any)) return
+        return enqueue(c, m.mode === 'ranked' ? 'ranked' : 'classic', minutes)
+      }
+      case 'cancel': leaveLobby(c); return send(c, { t: 'idle' })
+      case 'botfill':
+        if (c.queue === 'ranked' && Date.now() - c.queuedAt >= botAfterMs - 500) void begin('ranked', RANKED_MINUTES, c, null)
+        return
+      case 'room': {
+        if (busy) return push(g)
+        if (!CLASSIC_MINUTES.includes(m.minutes as any)) return
+        leaveLobby(c)
+        let code: string
+        do code = Array.from({ length: 5 }, () => 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789'[randomInt(32)]).join('')
+        while (rooms.has(code))
+        c.room = code
+        rooms.set(code, { host: c, minutes: m.minutes })
+        return send(c, { t: 'room', code, minutes: m.minutes })
+      }
+      case 'join': {
+        if (busy) return push(g)
+        const room = rooms.get(String(m.code).trim().toUpperCase())
+        if (!room) return send(c, { t: 'error', text: 'Kode room tidak ditemukan. Periksa lagi atau minta kode baru.' })
+        if (room.host === c) return send(c, { t: 'error', text: 'Ini room milikmu. Bagikan kodenya ke teman.' })
+        return void begin('classic', room.minutes, room.host, c)
+      }
+      case 'move':
+        if (!g || g.id !== m.id) return
+        if (!busy || g.chess.turn() !== you || typeof m.uci !== 'string' || !/^[a-h][1-8][a-h][1-8][nbrq]?$/.test(m.uci) || !play(g, m.uci)) send(c, { t: 'game', game: view(g, you) })
+        return
+      case 'resign': if (busy) void finish(g, other(you), 'resign'); return
+      case 'draw':
+        if (!busy || !g.players[other(you)].id || g.moves.length < 2) return
+        if (g.drawOffer === other(you)) return void finish(g, null, 'agreement')
+        g.drawOffer = you
+        return push(g)
+      case 'nodraw': if (busy && g.drawOffer) { g.drawOffer = null; push(g) } return
+      case 'rematch': {
+        if (!g?.over || g.mode !== 'classic') return
+        const foe = clientOf(g.players[other(you)])
+        if (foe?.game !== g) return push(g)
+        if (g.rematchBy === other(you)) return void begin('classic', g.minutes, c, foe, { a: other(you) })
+        g.rematchBy = you
+        return push(g)
+      }
+      case 'leave':
+        if (g?.over) { c.game = null; push(g) }
+        return
+      case 'emote':
+        if (g && Number.isInteger(m.n) && m.n >= 0 && m.n < EMOTES.length) {
+          const foe = clientOf(g.players[other(you)])
+          if (foe?.game === g) send(foe, { t: 'emote', n: m.n })
+        }
+    }
+  }
+
+  function attach(ws: WebSocket) {
+    let c: Client | null = null
+    let budget = 40
+    const refill = setInterval(() => { budget = Math.min(40, budget + 10) }, 1000)
+    const authTimer = setTimeout(() => { if (!c) ws.close(4001) }, 10000)
+    let authing = false
+    ws.on('message', async (raw) => {
+      if (--budget < 0) return ws.close(4008)
+      let m: ClientMsg
+      try { m = JSON.parse(String(raw)) } catch { return }
+      if (!m || typeof m !== 'object') return
+      if (m.t === 'auth') {
+        if (c || authing) return
+        authing = true
+        const p = await store.byToken(String(m.token)).catch(() => null)
+        if (!p) return ws.close(4001, 'auth')
+        if (ws.readyState !== 1) return
+        const old = clients.get(p.id)
+        c = { ws, id: p.id, seat: seatOf(p), game: null, queue: null, queuedAt: 0, room: null }
+        if (old) { leaveLobby(old); old.ws.close(4000, 'replaced') }
+        clients.set(p.id, c)
+        send(c, { t: 'ready', online: clients.size })
+        const g = [...live.values()].find((x) => x.players.w.id === p.id || x.players.b.id === p.id)
+        if (g) {
+          const pl = g.players[colorOf(g, p.id)]
+          if (pl.away) clearTimeout(pl.away)
+          pl.away = null; pl.isAway = false
+          c.game = g
+          push(g)
+        }
+        return
+      }
+      if (c) handle(c, m)
+    })
+    ws.on('close', () => {
+      clearInterval(refill); clearTimeout(authTimer)
+      if (!c) return
+      leaveLobby(c)
+      if (clients.get(c.id) !== c) return
+      clients.delete(c.id)
+      const g = c.game
+      if (!g) return
+      if (!g.over) markAway(g, colorOf(g, c.id))
+      push(g)
+    })
+    ws.on('error', () => {})
+  }
+
+  return { attach, online: () => clients.size }
+}

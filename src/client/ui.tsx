@@ -1,0 +1,79 @@
+import { useEffect, useRef, type ReactNode } from 'react'
+import { TIERS, tierIndex, type Color } from '../shared/progress'
+import { pieceUri } from './art'
+
+const ICONS: Record<string, string> = {
+  home: 'M3 11.5 12 4l9 7.5V20a1 1 0 0 1-1 1h-5v-6H9v6H4a1 1 0 0 1-1-1Z',
+  board: 'M4 3h16a1 1 0 0 1 1 1v16a1 1 0 0 1-1 1H4a1 1 0 0 1-1-1V4a1 1 0 0 1 1-1Zm2 3v6h6V6Zm6 6v6h6v-6Z',
+  cup: 'M7 3h10v2h4v3a5 5 0 0 1-4.6 5A5.5 5.5 0 0 1 13.5 15.3V18H17v3H7v-3h3.5v-2.7A5.5 5.5 0 0 1 7.6 13 5 5 0 0 1 3 8V5h4Zm0 4H5v1a3 3 0 0 0 2 2.8Zm10 0v3.8A3 3 0 0 0 19 8V7Z',
+  user: 'M12 3a4.5 4.5 0 1 1 0 9 4.5 4.5 0 0 1 0-9ZM4 21c0-5 3.5-7.5 8-7.5s8 2.5 8 7.5Z',
+  bolt: 'M13.5 2 4 13.5h6.5L9 22l10-12h-6.5Z',
+  star: 'm12 2.5 2.9 6.1 6.6.9-4.8 4.6 1.2 6.7L12 17.6l-5.9 3.2 1.2-6.7L2.5 9.5l6.6-.9Z',
+  flame: 'M12 2c1 4 6 6 6 12a6 6 0 0 1-12 0c0-2.5 1-4 2.5-5.5 0 2 .8 3 1.8 3.2C10 8 10 5 12 2Z',
+  crown: 'M3 7l5 4 4-7 4 7 5-4-2 11H5Zm2 12.5h14V22H5Z',
+  globe: 'M12 2.5a9.5 9.5 0 1 0 0 19 9.5 9.5 0 0 0 0-19Zm6.9 8.5h-3a14 14 0 0 0-1.5-5.3A7.5 7.5 0 0 1 18.9 11ZM12 4.8c.9 1.2 1.7 3.3 1.9 6.2h-3.8c.2-2.9 1-5 1.9-6.2ZM5.1 13h3a14 14 0 0 0 1.5 5.3A7.5 7.5 0 0 1 5.1 13Zm3-2h-3a7.5 7.5 0 0 1 4.5-5.3A14 14 0 0 0 8.1 11Zm3.9 8.2c-.9-1.2-1.7-3.3-1.9-6.2h3.8c-.2 2.9-1 5-1.9 6.2Zm2.4-.9a14 14 0 0 0 1.5-5.3h3a7.5 7.5 0 0 1-4.5 5.3Z',
+  sound: 'M4 9v6h4l5 4.5v-15L8 9Zm12-1.5v9a5 5 0 0 0 0-9Z',
+  mute: 'M4 9v6h4l5 4.5v-15L8 9Zm11.5.400L17 8l2 2 2-2 1.4 1.4L20.4 11.5l2 2L21 15l-2-2-2 2-1.5-1.5 2-2Z',
+  flag: 'M5 2.5h2V4h12l-3 5 3 5H7v7.5H5Z',
+  undo: 'M9 4v4h5.5a6 6 0 0 1 0 12H7v-3h7.5a3 3 0 0 0 0-6H9v4L2.5 9.5Z',
+  bulb: 'M12 2a7 7 0 0 1 4 12.7V17H8v-2.3A7 7 0 0 1 12 2ZM8.5 18.5h7V20l-1.5 2h-4l-1.5-2Z',
+  flip: 'M8 3 3 8h3.5v9h3V8H13Zm8 18 5-5h-3.5V7h-3v9H11Z',
+  shake: 'M2 7l5-2 5 2 5-2 5 2v9h-3l-5 4.5a1.5 1.5 0 0 1-2 0L5 16H2Zm7 3 3 2 3-1 3 3V8l-1.5-.6L12 9Z',
+  close: 'm6.5 4 5.5 5.5L17.5 4 20 6.5 14.5 12l5.5 5.5-2.5 2.5-5.5-5.5L6.5 20 4 17.5 9.5 12 4 6.5Z',
+  edit: 'm15 3 6 6L9 21H3v-6Zm0 3.5L6 15.5V18h2.5l9-9Z',
+  lock: 'M12 2a5 5 0 0 1 5 5v3h2v11H5V10h2V7a5 5 0 0 1 5-5Zm0 3a2 2 0 0 0-2 2v3h4V7a2 2 0 0 0-2-2Z',
+  check: 'm4 12.5 3-3 3.5 3.5L18 5.5l3 3L10.5 19Z',
+  left: 'M15.5 4 18 6.5 12.5 12l5.5 5.5-2.5 2.5-8-8Z',
+  right: 'M8.5 4 6 6.5 11.5 12 6 17.5 8.5 20l8-8Z',
+  copy: 'M8 2h12v14h-3v5H4V7h4Zm2.5 2.5V7H17v6.5h.5v-9Z',
+  chat: 'M3 3h18v13h-9l-5 5v-5H3Zm4 5v2.5h10V8Z',
+  exit: 'M4 3h10v3H7v12h7v3H4Zm12 4 5 5-5 5v-3.5h-6v-3h6Z',
+}
+export const Icon = ({ n }: { n: string }) => <svg className="icon" viewBox="0 0 24 24" aria-hidden><path d={ICONS[n]} fill="currentColor" fillRule="evenodd" /></svg>
+
+const PIECE_ICON: Record<string, string> = { pawn: 'p', knight: 'n', rook: 'r', queen: 'q', king: 'k' }
+export const Emblem = ({ n, skin }: { n: string; skin?: string }) => PIECE_ICON[n] ? <img src={pieceUri(PIECE_ICON[n], 'w', skin)} alt="" /> : <Icon n={n} />
+
+export const GoogleG = () => (
+  <svg className="icon" viewBox="0 0 48 48" aria-hidden>
+    <path fill="#EA4335" d="M24 9.5c3.54 0 6.71 1.22 9.21 3.6l6.85-6.85C35.9 2.38 30.47 0 24 0 14.62 0 6.51 5.38 2.56 13.22l7.98 6.19C12.43 13.72 17.74 9.5 24 9.5z" />
+    <path fill="#4285F4" d="M46.98 24.55c0-1.57-.15-3.09-.38-4.55H24v9.02h12.94c-.58 2.96-2.26 5.48-4.78 7.18l7.73 6c4.51-4.18 7.09-10.36 7.09-17.65z" />
+    <path fill="#FBBC05" d="M10.53 28.59c-.48-1.45-.76-2.99-.76-4.59s.27-3.14.760-4.59l-7.98-6.19C.92 16.46 0 20.12 0 24c0 3.88.920 7.54 2.56 10.78l7.97-6.19z" />
+    <path fill="#34A853" d="M24 48c6.48 0 11.93-2.13 15.89-5.81l-7.73-6c-2.15 1.45-4.92 2.3-8.16 2.3-6.26 0-11.57-4.22-13.47-9.91l-7.98 6.19C6.51 42.62 14.62 48 24 48z" />
+  </svg>
+)
+
+export function Modal({ title, onClose, children, className = '' }: { title: string; onClose?: () => void; children: ReactNode; className?: string }) {
+  const ref = useRef<HTMLDialogElement>(null)
+  useEffect(() => { const d = ref.current!; if (!d.open) d.showModal(); return () => d.close() }, [])
+  return (
+    <dialog ref={ref} className={`modal ${className}`} aria-label={title} onCancel={(e) => { e.preventDefault(); onClose?.() }} onClick={(e) => { if (e.target === ref.current) onClose?.() }}>
+      <div className="modal-in">
+        <header><h2>{title}</h2>{onClose && <button type="button" className="x" aria-label="Tutup" onClick={onClose}><Icon n="close" /></button>}</header>
+        {children}
+      </div>
+    </dialog>
+  )
+}
+
+export function Confirm({ title, text, yes, onYes, onNo }: { title: string; text: string; yes: string; onYes: () => void; onNo: () => void }) {
+  return (
+    <Modal title={title} onClose={onNo} className="small">
+      <p>{text}</p>
+      <div className="row"><button type="button" className="btn plain" onClick={onNo}>Batal</button><button type="button" className="btn red" onClick={onYes}>{yes}</button></div>
+    </Modal>
+  )
+}
+
+const MEDAL = ['p', 'p', 'n', 'b', 'r', 'q', 'k', 'k']
+/** Lencana tingkatan: bidak di atas warna skin tingkat itu. */
+export function Medal({ cp, color = 'w' }: { cp: number; color?: Color }) {
+  const i = tierIndex(cp), t = TIERS[i]
+  return <span className={`medal t${i}`} title={t.name}><img src={pieceUri(MEDAL[i], color, t.skin.id)} alt={`Tingkat ${t.name}`} /></span>
+}
+export const Bar = ({ v, className = '' }: { v: number; className?: string }) => <span className={`bar ${className}`}><i style={{ width: `${Math.max(0, Math.min(1, v)) * 100}%` }} /></span>
+export const Segments = <T extends string | number>({ value, options, onChange, label }: { value: T; options: [T, string][]; onChange: (v: T) => void; label: string }) => (
+  <div className="segments" role="group" aria-label={label}>
+    {options.map(([v, text]) => <button key={v} type="button" aria-pressed={v === value} onClick={() => onChange(v)}>{text}</button>)}
+  </div>
+)

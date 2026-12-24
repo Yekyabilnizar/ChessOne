@@ -1,0 +1,253 @@
+import { Chess, type Move } from 'chess.js'
+import { useCallback, useEffect, useMemo, useRef, useState, type ReactNode } from 'react'
+import { BOT_LEVELS } from '../shared/engine'
+import { levelOf, naturalEnd, uciToMove, type Color, type EndReason, type Gain, type Mode, type Result } from '../shared/progress'
+import { EMOTES } from '../shared/protocol'
+import { pieceUri } from './art'
+import { Board } from './Board'
+import { Jaka, type Mood } from './Jaka'
+import { cancelLobby, leaveGame, send, useLobby } from './net'
+import { ResultCard } from './Result'
+import { play } from './sound'
+import { recordOffline, toast, toggleSound, useStore } from './store'
+import { think } from './think'
+import { Confirm, Icon, Medal } from './ui'
+
+const other = (c: Color): Color => (c === 'w' ? 'b' : 'w')
+const WORTH: Record<string, number> = { p: 1, n: 3, b: 3, r: 5, q: 9 }
+const pick = (a: string[]) => a[Math.floor(Math.random() * a.length)]
+
+export function replay(ucis: string[]) {
+  const chess = new Chess()
+  const moves: Move[] = ucis.map((u) => chess.move(uciToMove(u)))
+  return { chess, moves }
+}
+/** Memainkan bunyi yang sesuai setiap kali ada langkah baru. */
+function useMoveSound(moves: Move[]) {
+  const seen = useRef(moves.length)
+  useEffect(() => {
+    const m = moves.at(-1)
+    if (moves.length > seen.current && m) play(/[+#]/.test(m.san) ? 'check' : m.captured ? 'capture' : 'move')
+    seen.current = moves.length
+  }, [moves])
+}
+
+interface SideInfo { color: Color; name: string; sub: string; avatar: ReactNode; clock?: number; busy?: boolean }
+function Side({ s, moves, turn, skin }: { s: SideInfo; moves: Move[]; turn: boolean; skin: string }) {
+  const taken = moves.filter((m) => m.color === s.color && m.captured).map((m) => m.captured!).sort((a, b) => WORTH[a] - WORTH[b])
+  const total = (c: Color) => moves.reduce((n, m) => n + (m.color === c ? (m.captured ? WORTH[m.captured] : 0) + (m.promotion ? WORTH[m.promotion] - 1 : 0) : 0), 0)
+  const lead = total(s.color) - total(other(s.color))
+  return (
+    <div className={`side ${turn ? 'turn' : ''}`}>
+      <span className="face">{s.avatar}</span>
+      <div className="who"><b>{s.name}</b><small>{s.sub}</small></div>
+      <div className="taken">{taken.map((t, i) => <img key={i} alt="" src={pieceUri(t, other(s.color), skin)} />)}{lead > 0 && <em>+{lead}</em>}</div>
+      {s.clock !== undefined && <time className={s.clock < 30000 ? 'low' : ''}>{fmt(s.clock)}</time>}
+      {s.busy && <span className="dots" aria-label="sedang berpikir"><i /><i /><i /></span>}
+    </div>
+  )
+}
+const fmt = (ms: number) => {
+  const s = Math.max(0, ms) / 1000
+  return s < 10 ? s.toFixed(1).replace('.', ',') : `${Math.floor(Math.ceil(s) / 60)}:${String(Math.ceil(s) % 60).padStart(2, '0')}`
+}
+
+interface LayoutProps {
+  title: string
+  chess: Chess; moves: Move[]; skin: string; bottom: SideInfo; top: SideInfo; movable: Color | null
+  hint?: { from: string; to: string } | null
+  onMove: (uci: string) => void
+  mood: Mood; say: string; actions: ReactNode; over: boolean; onExit: () => void; children?: ReactNode; below?: ReactNode
+}
+function Layout(p: LayoutProps) {
+  const { sound } = useStore()
+  const [ply, setPly] = useState<number | null>(null)
+  const list = useRef<HTMLOListElement>(null)
+  useMoveSound(p.moves)
+  useEffect(() => { setPly(null) }, [p.moves.length])
+  useEffect(() => { const l = list.current; if (l) { l.scrollTop = l.scrollHeight; l.scrollLeft = l.scrollWidth } }, [p.moves.length])
+  const n = ply ?? p.moves.length
+  const shown = useMemo(() => (ply === null ? { chess: p.chess, moves: p.moves } : replay(p.moves.slice(0, ply).map((m) => m.lan))), [ply, p.chess, p.moves])
+  const go = (v: number) => setPly(v >= p.moves.length ? null : Math.max(0, v))
+  const turn = p.over ? null : p.chess.turn()
+  return (
+    <main className="game">
+      <header className="game-top">
+        <button type="button" className="round" aria-label="Keluar" onClick={p.onExit}><Icon n="left" /></button>
+        <h1>{p.title}</h1>
+        <button type="button" className="round" aria-label={sound ? 'Matikan suara' : 'Nyalakan suara'} onClick={toggleSound}><Icon n={sound ? 'sound' : 'mute'} /></button>
+      </header>
+      <div className="table">
+        <Side s={p.top} moves={p.moves} turn={turn === p.top.color} skin={p.skin} />
+        <Board chess={shown.chess} moves={shown.moves} skin={p.skin} flip={p.bottom.color === 'b'} movable={ply === null ? p.movable : null} hint={ply === null ? p.hint : null} onMove={p.onMove} />
+        <Side s={p.bottom} moves={p.moves} turn={turn === p.bottom.color} skin={p.skin} />
+      </div>
+      <aside className="panel">
+        <div className="coach"><Jaka mood={p.mood} /><p aria-live="polite">{p.say}</p></div>
+        {p.below}
+        <div className="moves">
+          <ol ref={list}>
+            {p.moves.length === 0 && <li className="none">Langkah akan tercatat di sini</li>}
+            {p.moves.map((m, i) => <li key={i}>{i % 2 === 0 && <i>{i / 2 + 1}</i>}<button type="button" aria-current={n === i + 1} onClick={() => go(i + 1)}>{m.san}</button></li>)}
+          </ol>
+          <div className="nav"><button type="button" aria-label="Langkah sebelumnya" disabled={n === 0} onClick={() => go(n - 1)}><Icon n="left" /></button><button type="button" aria-label="Langkah berikutnya" disabled={ply === null} onClick={() => go(n + 1)}><Icon n="right" /></button></div>
+        </div>
+        <div className="actions">{p.actions}</div>
+      </aside>
+      {p.children}
+    </main>
+  )
+}
+const Act = ({ icon, children, onClick, disabled }: { icon: string; children: ReactNode; onClick: () => void; disabled?: boolean }) => <button type="button" onClick={onClick} disabled={disabled}><Icon n={icon} /><span>{children}</span></button>
+
+/* ---------- Main offline ---------- */
+export interface LocalSetup { kind: 'bot' | 'duo'; level: number; color: Color }
+interface SavedGame { setup: LocalSetup; moves: string[]; hints: number }
+const SAVE = 'chessone.game'
+export const savedGame = (): SavedGame | null => {
+  try { const g = JSON.parse(localStorage.getItem(SAVE) ?? 'null'); if (g?.moves?.length) { replay(g.moves); return g } } catch { /* rusak: abaikan */ }
+  return null
+}
+const HINTS = 3
+export interface Over { result: Result | null; winner: Color | null; reason: EndReason; mode: Mode; gain: Gain | null }
+
+export function LocalGame({ setup, resume, onExit, onAgain }: { setup: LocalSetup; resume: SavedGame | null; onExit: () => void; onAgain: () => void }) {
+  const { profile } = useStore()
+  const [ucis, setUcis] = useState<string[]>(resume?.moves ?? [])
+  const [hints, setHints] = useState(resume?.hints ?? HINTS)
+  const [hint, setHint] = useState<{ from: string; to: string } | null>(null)
+  const [thinking, setThinking] = useState(false)
+  const [over, setOver] = useState<Over | null>(null)
+  const [card, setCard] = useState(false)
+  const [ask, setAsk] = useState(false)
+  const [say, setSay] = useState(setup.kind === 'duo' ? 'Aku jadi juri. Putih jalan duluan!' : 'Ayo main! Aku tidak akan menahan diri… mungkin.')
+  const [mood, setMood] = useState<Mood>('santai')
+  const { chess, moves } = useMemo(() => replay(ucis), [ucis])
+  const bot = setup.kind === 'bot', lvl = BOT_LEVELS[setup.level - 1], you = setup.color
+  const live = useRef(ucis); live.current = ucis
+
+  const finish = useCallback((winner: Color | null, reason: EndReason, list: string[]) => {
+    localStorage.removeItem(SAVE)
+    const result: Result | null = !bot ? null : winner === null ? 'draw' : winner === you ? 'win' : 'loss'
+    const gain = result && recordOffline({
+      id: crypto.randomUUID(), mode: 'classic', versus: 'bot', botLevel: setup.level, color: you, result, reason,
+      opponent: { name: `Jaka ${lvl.name}`, cp: 0 }, moves: list, at: new Date().toISOString(),
+    })
+    setOver({ result, winner, reason, mode: 'classic', gain })
+    setMood(result === 'win' || result === null ? 'senang' : result === 'draw' ? 'santai' : 'senang')
+    setSay(result === 'win' ? 'Wah, aku kalah! Mainmu bagus.' : result === 'loss' ? 'Kali ini aku menang. Coba lagi?' : result === 'draw' ? 'Seri. Kita sama kuat!' : 'Pertandingan yang seru!')
+    play(result === 'loss' ? 'lose' : 'win')
+    setTimeout(() => setCard(true), 900)
+  }, [bot, you, setup.level, lvl.name])
+
+  const push = useCallback((uci: string) => {
+    const next = [...live.current, uci]
+    live.current = next
+    setHint(null)
+    setUcis(next)
+    const { chess: c, moves: ms } = replay(next)
+    const m = ms.at(-1)!, end = naturalEnd(c)
+    if (end) return finish(end.winner, end.reason, next)
+    if (!bot) return
+    const mine = m.color === you
+    if (c.inCheck()) { setMood(mine ? 'kaget' : 'senang'); setSay(mine ? pick(['Waduh, skak!', 'Rajaku!']) : pick(['Skak! Awas rajamu.', 'Skak!'])) }
+    else if (m.captured && WORTH[m.captured] >= 3) { setMood(mine ? 'sedih' : 'senang'); setSay(mine ? pick(['Aduh, itu penting buatku.', 'Aku lengah…']) : pick(['Terima kasih, aku ambil ya.', 'Yang ini buatku!'])) }
+    else if (mine) { setMood('pikir'); setSay(pick(['Hmm, sebentar…', 'Menarik. Aku pikir dulu.', 'Oh, begitu rencanamu?'])) }
+    else { setMood('santai'); setSay(pick(['Giliranmu.', 'Silakan.', 'Apa balasanmu?'])) }
+  }, [bot, you, finish])
+
+  useEffect(() => { if (!over && ucis.length) localStorage.setItem(SAVE, JSON.stringify({ setup, moves: ucis, hints })) }, [ucis, hints, over, setup])
+
+  useEffect(() => {
+    if (!bot || over || chess.turn() === you || chess.isGameOver()) return
+    let off = false
+    setThinking(true)
+    const fens = moves.map((m) => m.before)
+    void Promise.all([think(chess.fen(), fens, setup.level), new Promise((r) => setTimeout(r, 550))]).then(([m]) => {
+      if (off || !m) return
+      setThinking(false)
+      push(m.from + m.to + (m.promotion ?? ''))
+    })
+    return () => { off = true; setThinking(false) }
+  }, [ucis, over])
+
+  const undo = () => {
+    const back = bot ? (chess.turn() === you ? 2 : 1) : 1
+    setHint(null); setUcis(ucis.slice(0, Math.max(0, ucis.length - back))); setMood('santai'); setSay('Baiklah, kuulangi.')
+  }
+  const help = async () => {
+    setHints(hints - 1)
+    const at = ucis
+    const m = await think(chess.fen(), moves.map((x) => x.before), 4)
+    if (m && live.current === at) { setHint(m); setSay('Coba petak yang menyala.') }
+  }
+  const strict = bot && setup.level === 5
+  const me = profile!
+  const mine: SideInfo = { color: you, name: bot ? me.name : you === 'w' ? 'Putih' : 'Hitam', sub: bot ? `Level ${levelOf(me.xp)}` : 'Pemain 1', avatar: bot ? <Medal cp={me.cp} /> : <img src={pieceUri('k', you, me.board)} alt="" /> }
+  const foe: SideInfo = { color: other(you), name: bot ? `Jaka ${lvl.name}` : 'Hitam', sub: bot ? `Kekuatan sekitar ${lvl.elo}` : 'Pemain 2', avatar: bot ? <Jaka mood={mood} /> : <img src={pieceUri('k', other(you), me.board)} alt="" />, busy: thinking }
+  const myTurn = !over && (!bot || chess.turn() === you)
+  return (
+    <Layout title={bot ? 'Classic lawan Jaka' : 'Dua pemain'} chess={chess} moves={moves} skin={me.board} bottom={mine} top={foe} movable={myTurn ? chess.turn() : null} hint={hint}
+      onMove={push} mood={mood} say={say} over={!!over} onExit={onExit}
+      actions={over ? <Act icon="cup" onClick={() => setCard(true)}>Lihat hasil</Act> : <>
+        {!strict && <Act icon="undo" onClick={undo} disabled={!myTurn || ucis.length < (bot ? 2 : 1)}>Ulangi</Act>}
+        {bot && !strict && <Act icon="bulb" onClick={help} disabled={!myTurn || hints < 1}>Petunjuk {hints}</Act>}
+        <Act icon="flag" onClick={() => setAsk(true)} disabled={ucis.length < 1}>Menyerah</Act>
+      </>}>
+      {ask && <Confirm title="Menyerah?" text={bot ? 'Pertandingan ini akan tercatat sebagai kekalahan.' : `${chess.turn() === 'w' ? 'Putih' : 'Hitam'} menyerah dan lawannya menang.`} yes="Menyerah" onNo={() => setAsk(false)} onYes={() => { setAsk(false); finish(bot ? other(you) : other(chess.turn()), 'resign', ucis) }} />}
+      {over && card && <ResultCard over={over} onClose={() => setCard(false)} onHome={onExit} again={{ label: 'Main lagi', run: onAgain }} />}
+    </Layout>
+  )
+}
+
+/* ---------- Main online ---------- */
+export function OnlineGame({ onExit, onRequeue }: { onExit: () => void; onRequeue: () => void }) {
+  const { profile } = useStore()
+  const { game, gain, emote, link } = useLobby()
+  const g = game!
+  /** Langkah sendiri yang belum dikonfirmasi server; hanya berlaku pada posisi saat dikirim. */
+  const [sent, setSent] = useState<{ uci: string; ply: number } | null>(null)
+  const [ask, setAsk] = useState(false)
+  const [card, setCard] = useState(false)
+  const [talk, setTalk] = useState(false)
+  const [bubble, setBubble] = useState<string | null>(null)
+  const [, tick] = useState(0)
+  const list = useMemo(() => (sent && !g.over && sent.ply === g.moves.length ? [...g.moves, sent.uci] : g.moves), [g.moves, sent, g.over])
+  const { chess, moves } = useMemo(() => replay(list), [list])
+  const you = g.you, me = you === 'w' ? g.white : g.black, foe = you === 'w' ? g.black : g.white
+
+  useEffect(() => { setSent(null) }, [game])
+  useEffect(() => { if (g.over) return; const t = setInterval(() => tick((n) => n + 1), 200); return () => clearInterval(t) }, [g.over])
+  useEffect(() => { setCard(false); if (!g.over) return; play(g.over.winner === other(you) ? 'lose' : 'win'); const t = setTimeout(() => setCard(true), 900); return () => clearTimeout(t) }, [!!g.over, g.id])
+  useEffect(() => { if (!emote) return; setBubble(EMOTES[emote.n]); const t = setTimeout(() => setBubble(null), 3500); return () => clearTimeout(t) }, [emote])
+
+  const turn = chess.turn()
+  const clock = (c: Color) => g.clocks[c] - (!g.over && c === (g.moves.length % 2 ? 'b' : 'w') ? Date.now() - g.at : 0)
+  const result: Result | null = g.over && (g.over.winner === null ? 'draw' : g.over.winner === you ? 'win' : 'loss')
+  const say = link !== 'on' ? 'Koneksi terputus. Menyambungkan lagi…'
+    : result === 'win' ? 'Kamu menang! Aku bangga.' : result === 'loss' ? 'Tidak apa-apa, kita coba lagi.' : result === 'draw' ? 'Seri, sama kuat!'
+    : g.opponentAway ? 'Lawanmu terputus. Tunggu sebentar, kamu menang bila dia tidak kembali.'
+    : chess.inCheck() && turn === you ? 'Rajamu diskak!' : turn === you ? 'Giliranmu. Lihat dulu ancamannya.' : 'Lawan sedang berpikir…'
+  const mood: Mood = link !== 'on' ? 'kaget' : result ? (result === 'loss' ? 'sedih' : 'senang') : chess.inCheck() ? 'kaget' : turn === you ? 'santai' : 'pikir'
+  const seat = (s: typeof me, c: Color): SideInfo => ({ color: c, name: s.name, sub: s.bot ? `Bot tingkat ${s.level}` : `Level ${s.level}${g.mode === 'ranked' ? `, ${s.cp} CP` : ''}`, avatar: s.bot ? <Jaka mood={mood === 'sedih' ? 'senang' : 'santai'} /> : <Medal cp={s.cp} color={c} />, clock: clock(c) })
+  const exit = () => (g.over ? (leaveGame(), onExit()) : setAsk(true))
+  const rematchLabel = g.rematch.offeredBy === you ? 'Menunggu lawan…' : g.rematch.offeredBy ? 'Terima tanding ulang' : 'Tanding ulang'
+  return (
+    <Layout title={g.mode === 'ranked' ? 'Ranked' : 'Classic online'} chess={chess} moves={moves} skin={profile!.board} bottom={seat(me, you)} top={seat(foe, other(you))}
+      movable={!g.over && link === 'on' && turn === you ? you : null} onMove={(u) => { setSent({ uci: u, ply: g.moves.length }); send({ t: 'move', id: g.id, uci: u }) }} mood={mood} say={say} over={!!g.over} onExit={exit}
+      below={<>
+        {bubble && <p className="emote"><b>{foe.name}</b> {bubble}</p>}
+        {g.drawOffer === other(you) && !g.over && <div className="offer"><span>{foe.name} menawarkan seri</span><button type="button" onClick={() => send({ t: 'draw' })}>Terima</button><button type="button" onClick={() => send({ t: 'nodraw' })}>Tolak</button></div>}
+        {talk && <div className="talk">{EMOTES.map((e, i) => <button key={e} type="button" onClick={() => { send({ t: 'emote', n: i }); setTalk(false); toast(`Terkirim: ${e}`) }}>{e}</button>)}</div>}
+      </>}
+      actions={g.over ? <Act icon="cup" onClick={() => setCard(true)}>Lihat hasil</Act> : <>
+        {!foe.bot && <Act icon="chat" onClick={() => setTalk(!talk)}>Sapa</Act>}
+        {!foe.bot && <Act icon="shake" onClick={() => send({ t: 'draw' })} disabled={g.drawOffer === you || g.moves.length < 2}>{g.drawOffer === you ? 'Ditawarkan' : 'Seri'}</Act>}
+        <Act icon="flag" onClick={() => setAsk(true)}>Menyerah</Act>
+      </>}>
+      {ask && !g.over && <Confirm title="Menyerah?" text={g.mode === 'ranked' ? 'Kamu akan kalah dan kehilangan Chess Point.' : 'Pertandingan ini akan tercatat sebagai kekalahan.'} yes="Menyerah" onNo={() => setAsk(false)} onYes={() => { setAsk(false); send({ t: 'resign' }) }} />}
+      {g.over && card && <ResultCard over={{ result, winner: g.over.winner, reason: g.over.reason, mode: g.mode, gain }} onClose={() => setCard(false)} onHome={() => { leaveGame(); onExit() }}
+        again={g.rematch.possible ? { label: rematchLabel, disabled: g.rematch.offeredBy === you, run: () => send({ t: 'rematch' }) } : { label: g.mode === 'ranked' ? 'Cari lawan lagi' : 'Cari lawan baru', run: () => { leaveGame(); cancelLobby(); onRequeue() } }} />}
+    </Layout>
+  )
+}
