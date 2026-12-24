@@ -21,6 +21,8 @@ export interface Model {
   rest: Record<string, { at: THREE.Vector3; to: THREE.Vector3 }>
   eyes: THREE.Object3D[]
   morph: (name: string, value: number) => void
+  /** Versi ringan untuk perangkat lambat: separuh helai rambut, tanpa bayangan rambut. */
+  light: () => void
 }
 
 async function bytes(url: string) {
@@ -166,10 +168,12 @@ export async function loadModel(): Promise<Model> {
     m.castShadow = m.receiveShadow = p.name !== 'lashes' && p.name !== 'brows'
     root.add(m); meshes.push(m)
   }
-  bone.head.add(growHair(head.hair, u16(head.hair.pos), rest.head.at))
+  const hair = growHair(head.hair, u16(head.hair.pos), rest.head.at)
+  bone.head.add(hair)
   root.updateMatrixWorld(true)
   bone.spine01.add(pin(rest.spine01.at))
   return {
+    light: () => { hair.geometry.setDrawRange(0, hair.geometry.index!.count / 2); hair.castShadow = false },
     root, bone, rest, eyes: pivots,
     morph: (name, value) => { for (const m of meshes) { const i = m.morphTargetDictionary?.[name]; if (i !== undefined) m.morphTargetInfluences![i] = value } },
   }

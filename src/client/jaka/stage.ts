@@ -15,7 +15,7 @@ let ready: Promise<void> | null = null, raf = 0
 
 let key: THREE.DirectionalLight
 
-async function build() {
+async function build(full = false) {
   gl = new THREE.WebGLRenderer({ antialias: true, alpha: true, powerPreference: 'low-power' })
   gl.toneMapping = THREE.NeutralToneMapping; gl.toneMappingExposure = 1.06
   gl.shadowMap.enabled = true; gl.shadowMap.type = THREE.PCFShadowMap
@@ -29,6 +29,9 @@ async function build() {
   scene.add(key, key.target, rim, rim.target, warm, warm.target)
   model = await loadModel()
   scene.add(model.root)
+  // Browser tanpa akselerasi grafis menggambar dengan prosesor: langsung pakai versi ringan tanpa menunggu pengukuran.
+  const ctx = gl.getContext(), info = ctx.getExtension('WEBGL_debug_renderer_info')
+  if (!full && /swiftshader|llvmpipe|software|basic render/i.test(String(ctx.getParameter(info ? info.UNMASKED_RENDERER_WEBGL : ctx.RENDERER)))) { lighten(); level = 3 }
   // Meja tak terlihat: menutupi badan di balik meja dan menerima bayangan tangan.
   desk = new THREE.Group()
   const top = new THREE.PlaneGeometry(4, 1.2).rotateX(-Math.PI / 2).translate(0, .163, .74)
@@ -58,36 +61,49 @@ function draw(v: View & { ctx: CanvasRenderingContext2D }) {
   v.onDraw?.(); v.onDraw = undefined
 }
 
-/** Ketajaman menyesuaikan perangkat: mulai dari dua kali lipat, turun bertahap bila gambarnya tersendat. */
-const SHARP = [2, 1.5, 1, .75]
-let level = 0, gap = 16, count = 0, before = 0, rest = 0
+/**
+ * Penyesuaian untuk perangkat lambat. Gambar tidak pernah lebih kasar dari layarnya; yang dikurangi berturut-turut:
+ * 1 rambut dan bayangan lebih ringan, 2 ketajaman 2x menjadi 1,5x, 3 jumlah gambar per detik.
+ */
+let level = 0, hold = 0, drew = false, before = 0, since = 0, gaps: number[] = []
+const sharp = () => (level < 2 ? 2 : Math.max(1.5, Math.min(devicePixelRatio || 1, 2)))
+
+/** Mulai mengukur dari awal. Dua detik pertama dilewati karena halaman masih dimuat dan pasti tersendat. */
+function measure(wait = 2000) { since = performance.now() + wait; gaps = [] }
+
+function lighten() {
+  model.light()
+  key.shadow.mapSize.set(1024, 1024); key.shadow.map?.dispose(); key.shadow.map = null
+}
 
 function pace(now: number) {
   const d = now - before; before = now
-  // Jeda pertama (menyiapkan model) dan saat halaman tersembunyi tidak dihitung.
-  if (d > 4000 || ++count < 3) return
-  gap += (Math.min(d, 1000) - gap) * .3
-  const heavy = gap > 110, last = SHARP.length - 1
-  if (count < (heavy ? 4 : 12) || gap < 38) return
-  // Perangkat yang tetap berat diberi jeda, supaya tombol dan papan selalu cepat ditekan.
-  if (level === last) { rest = Math.max(rest, gap * 3); return }
-  level = heavy ? last : level + 1; count = 0; gap = 16
-  if (level > 1 && key.shadow.mapSize.x > 1024) { key.shadow.mapSize.set(1024, 1024); key.shadow.map?.dispose(); key.shadow.map = null }
+  // Setelah tiap gambar, beri jeda selama waktu menggambarnya, supaya tombol dan papan tetap cepat ditekan.
+  if (level > 2 && drew) hold = now + Math.min(d, 800) * 1.2
+  drew = false
+  if (now < since || d > 4000 || level > 2) return
+  gaps.push(d)
+  if (gaps.length < 30 && (gaps.length < 6 || now - since < 3000)) return
+  const usual = gaps.sort((a, b) => a - b)[gaps.length >> 1]
+  if (usual < 38) return measure(0)
+  level++; measure(500)
+  if (level === 1) lighten()
 }
 
 function loop(now: number) {
   raf = requestAnimationFrame(loop)
   if (document.hidden) return
   pace(now)
+  if (now < hold) return
   for (const v of views) {
     if (!v.seen) continue
     // Tampilan kecil cukup 30 gambar per detik; ini menghemat baterai.
-    if (now - v.last < Math.max(rest, v.canvas.clientWidth > 250 ? 15 : 31)) continue
-    const dpr = SHARP[level], w = Math.round(v.canvas.clientWidth * dpr), h = Math.round(v.canvas.clientHeight * dpr)
+    if (now - v.last < (v.canvas.clientWidth > 250 ? 15 : 31)) continue
+    const dpr = sharp(), w = Math.round(v.canvas.clientWidth * dpr), h = Math.round(v.canvas.clientHeight * dpr)
     if (!w || !h) continue
     if (v.canvas.width !== w || v.canvas.height !== h) { v.canvas.width = w; v.canvas.height = h }
     v.motion.step((now - v.last) / 1000); v.last = now
-    draw(v)
+    draw(v); drew = true
   }
 }
 
@@ -96,13 +112,13 @@ export async function mount(view: View) {
   await (ready ??= build())
   const v = { ...view, ctx: view.canvas.getContext('2d')!, seen: true, last: performance.now() }
   const io = new IntersectionObserver(([e]) => { v.seen = e.isIntersecting; v.last = performance.now() })
-  io.observe(view.canvas); views.add(v)
+  io.observe(view.canvas); views.add(v); measure()
   if (!raf) raf = requestAnimationFrame(loop)
   return () => { io.disconnect(); views.delete(v); if (!views.size) { cancelAnimationFrame(raf); raf = 0 } }
 }
 
 /** Menggambar satu pose diam, untuk gambar pengganti (scripts/jaka-poster.mjs) dan pemeriksaan. */
 export async function still(canvas: HTMLCanvasElement, frame: Frame, motion: Motion) {
-  await (ready ??= build())
+  await (ready ??= build(true))
   draw({ canvas, frame, motion, ctx: canvas.getContext('2d')! })
 }

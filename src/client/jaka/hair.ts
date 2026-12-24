@@ -11,9 +11,11 @@ export function growHair(h: HairData, raw: Uint16Array, origin: THREE.Vector3) {
   const at = (g: number, s: number) => new THREE.Vector3(...[0, 1, 2].map((k) => raw[(g * S + s) * 3 + k] / 65535 * h.size + h.lo[k]) as [number, number, number])
   const mid = new THREE.Vector3(...h.center as [number, number, number]), out = new THREE.Vector3(), side = new THREE.Vector3(), tan = new THREE.Vector3(), p = new THREE.Vector3(), off = new THREE.Vector3(), tip = new THREE.Vector3(), shade = new THREE.Vector3()
   let v = 0, f = 0
-  for (let g = 0; g < h.count; g++) {
-    const line = Array.from({ length: S }, (_, s) => at(g, s)), root = line[0], up = root.clone().sub(mid).normalize()
-    for (let c = 0; c < COPIES; c++) {
+  const lines = Array.from({ length: h.count }, (_, g) => Array.from({ length: S }, (_, s) => at(g, s))), ups = lines.map((l) => l[0].clone().sub(mid).normalize())
+  // Diisi salinan demi salinan, jadi menggambar separuh pertama saja tetap merata di seluruh kepala.
+  for (let c = 0; c < COPIES; c++) {
+    for (let g = 0; g < h.count; g++) {
+      const line = lines[g], up = ups[g]
       off.set(rnd() - .5, rnd() - .5, rnd() - .5).addScaledVector(up, -off.dot(up)).multiplyScalar(.0085)
       tip.set(rnd() - .5, rnd() - .5, rnd() - .5).multiplyScalar(.006)
       const depth = rnd() ** 1.6, tone = .7 + rnd() * .6, tilt = (rnd() - .5) * .9, end = .7 + rnd() * .3, wide = .00026 + rnd() * .0002
