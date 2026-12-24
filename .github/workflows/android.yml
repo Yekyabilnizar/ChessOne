@@ -18,7 +18,7 @@ jobs:
         with: { distribution: temurin, java-version: 21, cache: gradle }
       - run: npm ci
       - run: npm run android:sync
-        env: { VITE_SERVER_URL: '${{ vars.SERVER_URL }}' }
+        env: { VITE_SERVER_URL: "${{ vars.SERVER_URL || 'https://chessone.getcomput.com' }}" }
       - run: ./gradlew assembleDebug --no-daemon
         working-directory: android
       - run: |

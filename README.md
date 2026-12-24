@@ -4,6 +4,8 @@
 
 Game catur online dan offline dengan bidak Staunton 3D, papan HD, dan Jaka, maskot pecatur 3D yang hidup: berkedip, melirik papan, dan bereaksi pada tiap langkah. Satu kode untuk website, aplikasi yang bisa dipasang dari browser, dan aplikasi Android.
 
+Main di https://chessone.getcomput.com
+
 ## Fitur
 
 - **Classic**: lawan komputer (5 tingkat) dan dua pemain satu perangkat, semuanya tanpa internet. Secara online bisa mencari lawan atau main bareng teman lewat kode. Classic menaikkan level saja.
@@ -52,7 +54,7 @@ Untuk mengembangkan, jalankan `npm run dev`. Pengujian: `npm test`.
 1. **Database.** Buat database Postgres, misalnya di [Neon](https://neon.com), lalu salin alamat koneksinya. Postgres gratis dari Render dihapus setelah 30 hari, jadi jangan dipakai untuk data pemain.
 2. **Server.** Di [Render](https://dashboard.render.com/blueprints), pilih New Blueprint Instance dan repository ini. Isi `DATABASE_URL`. Kosongkan dulu kedua isian Google. Alamat website (`chessone.getcomput.com`) diatur di `render.yaml`; di pengelola DNS domainnya, buat CNAME `chessone` ke alamat `onrender.com` layanan ini. Paket gratis tidur setelah 15 menit sepi dan butuh sekitar satu menit untuk bangun. Pertandingan yang sedang berjalan hilang bila server dimulai ulang.
 3. **Login Google.** Di [Google Auth Platform](https://console.developers.google.com/auth/clients), buat client bertipe Web application. Isi Authorized redirect URI dengan `https://chessone.getcomput.com/auth/google/callback`. Salin Client ID dan Client secret ke `GOOGLE_CLIENT_ID` dan `GOOGLE_CLIENT_SECRET` di Render. Secret hanya ditampilkan sekali. Jangan pernah menyimpannya di repository.
-4. **Aplikasi Android.** Di GitHub, buka Settings, Secrets and variables, Actions, Variables, lalu tambahkan `SERVER_URL` berisi alamat server. Jalankan ulang workflow "Aplikasi Android". APK muncul di halaman Releases. Tanpa `SERVER_URL`, aplikasi tetap bisa dipakai untuk main offline.
+4. **Aplikasi Android.** APK dari workflow "Aplikasi Android" memakai server `https://chessone.getcomput.com` dan muncul di halaman Releases. Untuk server lain, isi variabel `SERVER_URL` di GitHub (Settings, Secrets and variables, Actions, Variables), lalu jalankan ulang workflow itu.
 
 APK dari workflow ditandatangani dengan kunci uji coba yang berganti tiap kali dibangun, jadi versi lama perlu dihapus sebelum memasang yang baru. Untuk Google Play, bangun versi release dengan kunci milik sendiri.
 
