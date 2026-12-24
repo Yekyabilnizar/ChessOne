@@ -123,7 +123,7 @@ export function LocalGame({ setup, resume, onExit, onAgain }: { setup: LocalSetu
   const [over, setOver] = useState<Over | null>(null)
   const [card, setCard] = useState(false)
   const [ask, setAsk] = useState(false)
-  const [say, setSay] = useState(setup.kind === 'duo' ? 'Aku jadi juri. Putih jalan duluan!' : 'Ayo main! Aku tidak akan menahan diri… mungkin.')
+  const [say, setSay] = useState(setup.kind === 'duo' ? 'Putih jalan lebih dulu. Selamat bertanding.' : 'Selamat bertanding. Kuasai pusat papan sejak awal.')
   const [mood, setMood] = useState<Mood>('santai')
   const { chess, moves } = useMemo(() => replay(ucis), [ucis])
   const bot = setup.kind === 'bot', lvl = BOT_LEVELS[setup.level - 1], you = setup.color
@@ -137,8 +137,8 @@ export function LocalGame({ setup, resume, onExit, onAgain }: { setup: LocalSetu
       opponent: { name: `Jaka ${lvl.name}`, cp: 0 }, moves: list, at: new Date().toISOString(),
     })
     setOver({ result, winner, reason, mode: 'classic', gain })
-    setMood(result === 'win' || result === null ? 'senang' : result === 'draw' ? 'santai' : 'senang')
-    setSay(result === 'win' ? 'Wah, aku kalah! Mainmu bagus.' : result === 'loss' ? 'Kali ini aku menang. Coba lagi?' : result === 'draw' ? 'Seri. Kita sama kuat!' : 'Pertandingan yang seru!')
+    setMood(result === 'win' ? 'sedih' : result === 'loss' ? 'senang' : 'santai')
+    setSay(result === 'win' ? 'Permainan yang bagus. Kamu pantas menang.' : result === 'loss' ? 'Kali ini aku unggul. Tinjau langkahmu, lalu coba lagi.' : result === 'draw' ? 'Seri. Pertandingan yang seimbang.' : 'Pertandingan selesai.')
     play(result === 'loss' ? 'lose' : 'win')
     setTimeout(() => setCard(true), 900)
   }, [bot, you, setup.level, lvl.name])
@@ -153,10 +153,10 @@ export function LocalGame({ setup, resume, onExit, onAgain }: { setup: LocalSetu
     if (end) return finish(end.winner, end.reason, next)
     if (!bot) return
     const mine = m.color === you
-    if (c.inCheck()) { setMood(mine ? 'kaget' : 'senang'); setSay(mine ? pick(['Waduh, skak!', 'Rajaku!']) : pick(['Skak! Awas rajamu.', 'Skak!'])) }
-    else if (m.captured && WORTH[m.captured] >= 3) { setMood(mine ? 'sedih' : 'senang'); setSay(mine ? pick(['Aduh, itu penting buatku.', 'Aku lengah…']) : pick(['Terima kasih, aku ambil ya.', 'Yang ini buatku!'])) }
-    else if (mine) { setMood('pikir'); setSay(pick(['Hmm, sebentar…', 'Menarik. Aku pikir dulu.', 'Oh, begitu rencanamu?'])) }
-    else { setMood('santai'); setSay(pick(['Giliranmu.', 'Silakan.', 'Apa balasanmu?'])) }
+    if (c.inCheck()) { setMood(mine ? 'kaget' : 'senang'); setSay(mine ? pick(['Skak yang bagus.', 'Rajaku terancam.']) : pick(['Skak. Amankan rajamu.', 'Skak.'])) }
+    else if (m.captured && WORTH[m.captured] >= 3) { setMood(mine ? 'sedih' : 'senang'); setSay(mine ? pick(['Pertukaran yang bagus untukmu.', 'Aku kehilangan perwira.']) : pick(['Perwiramu tidak terlindungi.', 'Aku unggul materi di sini.'])) }
+    else if (mine) { setMood('pikir'); setSay(pick(['Aku hitung dulu variasinya.', 'Langkah yang menarik.', 'Sedang menganalisis posisi.'])) }
+    else { setMood('santai'); setSay(pick(['Giliranmu.', 'Periksa dulu ancamannya.', 'Bagaimana rencanamu?'])) }
   }, [bot, you, finish])
 
   useEffect(() => { if (!over && ucis.length) keep({ setup, moves: ucis, hints }) }, [ucis, hints, over, setup])
@@ -176,7 +176,7 @@ export function LocalGame({ setup, resume, onExit, onAgain }: { setup: LocalSetu
 
   const undo = () => {
     const back = bot ? (chess.turn() === you ? 2 : 1) : 1
-    setHint(null); setUcis(ucis.slice(0, Math.max(0, ucis.length - back))); setMood('santai'); setSay('Baiklah, kuulangi.')
+    setHint(null); setUcis(ucis.slice(0, Math.max(0, ucis.length - back))); setMood('santai'); setSay('Langkah diulang.')
   }
   const help = async () => {
     setHints(hints - 1)
@@ -187,10 +187,10 @@ export function LocalGame({ setup, resume, onExit, onAgain }: { setup: LocalSetu
   const strict = bot && setup.level === 5
   const me = profile!
   const mine: SideInfo = { color: you, name: bot ? me.name : you === 'w' ? 'Putih' : 'Hitam', sub: bot ? `Level ${levelOf(me.xp)}` : 'Pemain 1', avatar: bot ? <Medal cp={me.cp} /> : <img src={pieceUri('k', you, me.board)} alt="" /> }
-  const foe: SideInfo = { color: other(you), name: bot ? `Jaka ${lvl.name}` : 'Hitam', sub: bot ? `Kekuatan sekitar ${lvl.elo}` : 'Pemain 2', avatar: bot ? <Jaka mood={mood} /> : <img src={pieceUri('k', other(you), me.board)} alt="" />, busy: thinking }
+  const foe: SideInfo = { color: other(you), name: bot ? `Jaka ${lvl.name}` : 'Hitam', sub: bot ? `Tingkat ${setup.level} dari 5` : 'Pemain 2', avatar: bot ? <Jaka mood={mood} /> : <img src={pieceUri('k', other(you), me.board)} alt="" />, busy: thinking }
   const myTurn = !over && (!bot || chess.turn() === you)
   return (
-    <Layout title={bot ? 'Classic lawan Jaka' : 'Dua pemain'} chess={chess} moves={moves} skin={me.board} bottom={mine} top={foe} movable={myTurn ? chess.turn() : null} hint={hint}
+    <Layout title={bot ? 'Classic lawan komputer' : 'Dua pemain'} chess={chess} moves={moves} skin={me.board} bottom={mine} top={foe} movable={myTurn ? chess.turn() : null} hint={hint}
       onMove={push} mood={mood} say={say} over={!!over} onExit={onExit}
       actions={over ? <Act icon="cup" onClick={() => setCard(true)}>Lihat hasil</Act> : <>
         {!strict && <Act icon="undo" onClick={undo} disabled={!myTurn || ucis.length < (bot ? 2 : 1)}>Ulangi</Act>}
@@ -228,7 +228,7 @@ export function OnlineGame({ onExit, onRequeue }: { onExit: () => void; onRequeu
   const clock = (c: Color) => g.clocks[c] - (!g.over && c === (g.moves.length % 2 ? 'b' : 'w') ? Date.now() - g.at : 0)
   const result: Result | null = g.over && (g.over.winner === null ? 'draw' : g.over.winner === you ? 'win' : 'loss')
   const say = link !== 'on' ? 'Koneksi terputus. Menyambungkan lagi…'
-    : result === 'win' ? 'Kamu menang! Aku bangga.' : result === 'loss' ? 'Tidak apa-apa, kita coba lagi.' : result === 'draw' ? 'Seri, sama kuat!'
+    : result === 'win' ? 'Kemenangan yang bagus.' : result === 'loss' ? 'Tinjau langkahmu, lalu coba lagi.' : result === 'draw' ? 'Seri. Pertandingan yang seimbang.'
     : g.opponentAway ? 'Lawanmu terputus. Tunggu sebentar, kamu menang bila dia tidak kembali.'
     : chess.inCheck() && turn === you ? 'Rajamu diskak!' : turn === you ? 'Giliranmu. Lihat dulu ancamannya.' : 'Lawan sedang berpikir…'
   const mood: Mood = link !== 'on' ? 'kaget' : result ? (result === 'loss' ? 'sedih' : 'senang') : chess.inCheck() ? 'kaget' : turn === you ? 'santai' : 'pikir'

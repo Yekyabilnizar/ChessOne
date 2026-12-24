@@ -4,3 +4,5 @@ data
 .env
 *.log
 .DS_Store
+render
+__pycache__

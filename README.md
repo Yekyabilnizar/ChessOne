@@ -1,12 +1,12 @@
-<img src="public/icon.svg" width="120" alt="Jaka, maskot ChessOne">
+<img src="public/icon-512.png" width="120" alt="Ikon ChessOne">
 
 # ChessOne
 
-Game catur online dan offline bareng Jaka, si kuda berblangkon. Satu kode untuk website, aplikasi yang bisa dipasang dari browser, dan aplikasi Android.
+Game catur online dan offline dengan bidak Staunton 3D, papan HD, dan Jaka, maskot kuda pahatan kayu bercincin emas. Satu kode untuk website, aplikasi yang bisa dipasang dari browser, dan aplikasi Android.
 
 ## Fitur
 
-- **Classic**: lawan Jaka (5 tingkat) dan dua pemain satu perangkat, semuanya tanpa internet. Secara online bisa mencari lawan atau main bareng teman lewat kode. Classic menaikkan level saja.
+- **Classic**: lawan komputer (5 tingkat) dan dua pemain satu perangkat, semuanya tanpa internet. Secara online bisa mencari lawan atau main bareng teman lewat kode. Classic menaikkan level saja.
 - **Ranked**: 10 menit per pemain, lawan dipilih dari yang Chess Point-nya terdekat. Menaikkan level dan Chess Point (CP). Bila 15 detik belum ada lawan, pemain bisa memilih bot dengan perubahan CP setengahnya.
 - **Akun**: tamu atau Google. Akun tamu bisa dinaikkan menjadi akun Google tanpa kehilangan kemajuan.
 - **Profil**: statistik, grafik CP, 16 pencapaian, dan riwayat pertandingan.
@@ -24,12 +24,12 @@ Papan terbuka berdasarkan CP tertinggi yang pernah dicapai, jadi tidak hilang sa
 
 | Tingkat | CP | Papan |
 |---|---|---|
-| Pion | 0 | Kayu Jati |
-| Prajurit | 100 | Daun Pandan |
-| Kuda | 250 | Laut Banda |
-| Gajah | 450 | Batik Parang |
-| Benteng | 700 | Batu Candi |
-| Menteri | 1000 | Senja Bromo |
+| Pion | 0 | Jati dan Mapel |
+| Prajurit | 100 | Hijau Turnamen |
+| Kuda | 250 | Biru Samudra |
+| Gajah | 450 | Sonokeling |
+| Benteng | 700 | Marmer |
+| Menteri | 1000 | Perak dan Perunggu |
 | Raja | 1400 | Bima Sakti |
 | Maharaja | 2000 | Emas Majapahit |
 
@@ -61,6 +61,20 @@ Server menyimpan antrean dan pertandingan yang berjalan di memori, jadi jalankan
 ## Susunan kode
 
 - `src/shared`: mesin catur, aturan XP dan CP, format pesan. Dipakai bersama oleh aplikasi dan server.
-- `src/client`: tampilan (React). Bidak, papan, dan Jaka digambar dengan kode di `art.ts` dan `Jaka.tsx`.
+- `src/client`: tampilan (React). Gaya bidak bisa dipilih: 3D atau 2D.
 - `src/server`: akun, pertandingan online (WebSocket), dan database.
 - `android`: proyek Android (Capacitor).
+- `art`: model 3D bidak, bahan papan, dan foto latar, dibuat dengan Blender lewat Python.
+
+## Membuat ulang gambar
+
+Gambar jadi sudah ada di `public/art`. Untuk mengubah bentuk, bahan, atau menambah papan (Python 3.13):
+
+```bash
+pip install bpy numpy scikit-image pillow
+mkdir render
+python -c "import sys; sys.path.insert(0, 'art'); import pieces; pieces.save_models('render/model.blend')"
+python art/skins.py render/model.blend render
+python art/scenes.py render/model.blend render
+npm run art render
+```

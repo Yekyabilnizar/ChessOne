@@ -1,6 +1,6 @@
 import { useEffect, useRef, type ReactNode } from 'react'
 import { TIERS, tierIndex, type Color } from '../shared/progress'
-import { pieceUri } from './art'
+import { hdPiece } from './art'
 
 const ICONS: Record<string, string> = {
   home: 'M3 11.5 12 4l9 7.5V20a1 1 0 0 1-1 1h-5v-6H9v6H4a1 1 0 0 1-1-1Z',
@@ -32,7 +32,7 @@ const ICONS: Record<string, string> = {
 export const Icon = ({ n }: { n: string }) => <svg className="icon" viewBox="0 0 24 24" aria-hidden><path d={ICONS[n]} fill="currentColor" fillRule="evenodd" /></svg>
 
 const PIECE_ICON: Record<string, string> = { pawn: 'p', knight: 'n', rook: 'r', queen: 'q', king: 'k' }
-export const Emblem = ({ n, skin }: { n: string; skin?: string }) => PIECE_ICON[n] ? <img src={pieceUri(PIECE_ICON[n], 'w', skin)} alt="" /> : <Icon n={n} />
+export const Emblem = ({ n, skin }: { n: string; skin?: string }) => PIECE_ICON[n] ? <img src={hdPiece(PIECE_ICON[n], 'w', skin)} alt="" /> : <Icon n={n} />
 
 export const GoogleG = () => (
   <svg className="icon" viewBox="0 0 48 48" aria-hidden>
@@ -69,7 +69,7 @@ const MEDAL = ['p', 'p', 'n', 'b', 'r', 'q', 'k', 'k']
 /** Lencana tingkatan: bidak di atas warna skin tingkat itu. */
 export function Medal({ cp, color = 'w' }: { cp: number; color?: Color }) {
   const i = tierIndex(cp), t = TIERS[i]
-  return <span className={`medal t${i}`} title={t.name}><img src={pieceUri(MEDAL[i], color, t.skin.id)} alt={`Tingkat ${t.name}`} /></span>
+  return <span className={`medal t${i}`} title={t.name}><img src={hdPiece(MEDAL[i], color, t.skin.id)} alt={`Tingkat ${t.name}`} /></span>
 }
 export const Bar = ({ v, className = '' }: { v: number; className?: string }) => <span className={`bar ${className}`}><i style={{ width: `${Math.max(0, Math.min(1, v)) * 100}%` }} /></span>
 export const Segments = <T extends string | number>({ value, options, onChange, label }: { value: T; options: [T, string][]; onChange: (v: T) => void; label: string }) => (

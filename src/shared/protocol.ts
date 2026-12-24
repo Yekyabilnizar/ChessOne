@@ -16,7 +16,7 @@ export interface GameView {
   over: { winner: Color | null; reason: EndReason } | null
   rematch: { possible: boolean; offeredBy: Color | null }
 }
-export const EMOTES = ['Halo!', 'Langkah bagus!', 'Hmm…', 'Waduh!', 'Hampir saja', 'Terima kasih!'] as const
+export const EMOTES = ['Selamat bertanding', 'Langkah bagus', 'Menarik', 'Hampir saja', 'Terima kasih', 'Main lagi?'] as const
 export const CLASSIC_MINUTES = [3, 10, 30] as const
 export const RANKED_MINUTES = 10
 

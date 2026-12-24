@@ -66,14 +66,14 @@ export function levelProgress(xp: number) {
 export interface Skin { id: string; name: string; blurb: string }
 export interface Tier { name: string; cp: number; skin: Skin }
 export const TIERS: Tier[] = [
-  { name: 'Pion', cp: 0, skin: { id: 'jati', name: 'Kayu Jati', blurb: 'Papan warung yang setia menemani dari awal.' } },
-  { name: 'Prajurit', cp: 100, skin: { id: 'pandan', name: 'Daun Pandan', blurb: 'Hijau segar seperti kue lapis pagi hari.' } },
-  { name: 'Kuda', cp: 250, skin: { id: 'banda', name: 'Laut Banda', blurb: 'Air dangkal dan palung, kotak demi kotak.' } },
-  { name: 'Gajah', cp: 450, skin: { id: 'parang', name: 'Batik Parang', blurb: 'Motif lereng yang dulu hanya untuk keraton.' } },
-  { name: 'Benteng', cp: 700, skin: { id: 'candi', name: 'Batu Candi', blurb: 'Dipahat dari andesit, lengkap dengan retaknya.' } },
-  { name: 'Menteri', cp: 1000, skin: { id: 'bromo', name: 'Senja Bromo', blurb: 'Langit merah muda di atas lautan pasir.' } },
-  { name: 'Raja', cp: 1400, skin: { id: 'bima', name: 'Bima Sakti', blurb: 'Bertanding di antara bintang.' } },
-  { name: 'Maharaja', cp: 2000, skin: { id: 'majapahit', name: 'Emas Majapahit', blurb: 'Papan pusaka untuk penguasa papan catur.' } },
+  { name: 'Pion', cp: 0, skin: { id: 'jati', name: 'Jati dan Mapel', blurb: 'Papan kayu klasik dengan bidak boxwood dan ebony.' } },
+  { name: 'Prajurit', cp: 100, skin: { id: 'pandan', name: 'Hijau Turnamen', blurb: 'Hijau dan krem, seperti papan gulung di ruang turnamen.' } },
+  { name: 'Kuda', cp: 250, skin: { id: 'banda', name: 'Biru Samudra', blurb: 'Biru tenang dengan kontras yang nyaman untuk main lama.' } },
+  { name: 'Gajah', cp: 450, skin: { id: 'parang', name: 'Sonokeling', blurb: 'Kayu merah tua dengan bidak padauk.' } },
+  { name: 'Benteng', cp: 700, skin: { id: 'candi', name: 'Marmer', blurb: 'Marmer putih dan abu-abu, bidak batu yang dipoles.' } },
+  { name: 'Menteri', cp: 1000, skin: { id: 'bromo', name: 'Perak dan Perunggu', blurb: 'Papan granit dengan bidak logam.' } },
+  { name: 'Raja', cp: 1400, skin: { id: 'bima', name: 'Bima Sakti', blurb: 'Granit biru malam dengan bidak porselen dan baja biru.' } },
+  { name: 'Maharaja', cp: 2000, skin: { id: 'majapahit', name: 'Emas Majapahit', blurb: 'Marmer hijau berurat emas dengan bidak emas dan hitam.' } },
 ]
 export const tierIndex = (cp: number) => TIERS.reduce((acc, t, i) => (cp >= t.cp ? i : acc), 0)
 /** Skin mengikuti CP tertinggi, jadi yang sudah terbuka tidak hilang saat CP turun. */
@@ -91,19 +91,19 @@ export const ACHIEVEMENTS: Achievement[] = [
   { id: 'debut', name: 'Langkah Pertama', blurb: 'Selesaikan satu pertandingan', icon: 'pawn', goal: (p) => [games(p), 1], test: ({ p }) => games(p) >= 1 },
   { id: 'menang1', name: 'Kemenangan Perdana', blurb: 'Menangkan satu pertandingan', icon: 'star', goal: (p) => [total(p, 'win'), 1], test: ({ p }) => total(p, 'win') >= 1 },
   { id: 'menang10', name: 'Pemburu Raja', blurb: 'Menangkan 10 pertandingan', icon: 'king', goal: (p) => [total(p, 'win'), 10], test: ({ p }) => total(p, 'win') >= 10 },
-  { id: 'menang50', name: 'Legenda Warung', blurb: 'Menangkan 50 pertandingan', icon: 'cup', goal: (p) => [total(p, 'win'), 50], test: ({ p }) => total(p, 'win') >= 50 },
-  { id: 'beruntun3', name: 'Tangan Panas', blurb: 'Menang 3 kali beruntun', icon: 'flame', goal: (p) => [p.bestStreak, 3], test: ({ p }) => p.bestStreak >= 3 },
+  { id: 'menang50', name: 'Veteran', blurb: 'Menangkan 50 pertandingan', icon: 'cup', goal: (p) => [total(p, 'win'), 50], test: ({ p }) => total(p, 'win') >= 50 },
+  { id: 'beruntun3', name: 'Tiga Beruntun', blurb: 'Menang 3 kali beruntun', icon: 'flame', goal: (p) => [p.bestStreak, 3], test: ({ p }) => p.bestStreak >= 3 },
   { id: 'kilat', name: 'Skak Kilat', blurb: 'Skakmat dalam 20 langkah atau kurang', icon: 'bolt', test: ({ g }) => g.result === 'win' && g.reason === 'checkmate' && Math.ceil(g.moves.length / 2) <= 20 },
-  { id: 'promosi', name: 'Pion Naik Takhta', blurb: 'Promosikan pion lalu menang', icon: 'queen', test: ({ g, replay }) => g.result === 'win' && !!replay?.promoted },
-  { id: 'rokade', name: 'Aman di Benteng', blurb: 'Menang setelah melakukan rokade', icon: 'rook', test: ({ g, replay }) => g.result === 'win' && !!replay?.castled },
-  { id: 'enpassant', name: 'Sambil Lewat', blurb: 'Lakukan en passant', icon: 'pawn', test: ({ replay }) => !!replay?.enPassant },
-  { id: 'kudamat', name: 'Tendangan Jaka', blurb: 'Skakmat dengan kuda', icon: 'knight', test: ({ g, replay }) => g.result === 'win' && replay?.matePiece === 'n' },
+  { id: 'promosi', name: 'Promosi', blurb: 'Promosikan pion lalu menang', icon: 'queen', test: ({ g, replay }) => g.result === 'win' && !!replay?.promoted },
+  { id: 'rokade', name: 'Raja Aman', blurb: 'Menang setelah melakukan rokade', icon: 'rook', test: ({ g, replay }) => g.result === 'win' && !!replay?.castled },
+  { id: 'enpassant', name: 'En Passant', blurb: 'Lakukan en passant', icon: 'pawn', test: ({ replay }) => !!replay?.enPassant },
+  { id: 'kudamat', name: 'Skakmat Kuda', blurb: 'Skakmat dengan kuda', icon: 'knight', test: ({ g, replay }) => g.result === 'win' && replay?.matePiece === 'n' },
   { id: 'empu', name: 'Penakluk Empu', blurb: 'Kalahkan komputer tingkat Empu', icon: 'crown', test: ({ g }) => g.result === 'win' && g.mode === 'classic' && g.versus === 'bot' && g.botLevel === 5 },
-  { id: 'online', name: 'Salam Kenal', blurb: 'Bertanding melawan pemain online', icon: 'globe', test: ({ g }) => g.versus === 'player' },
-  { id: 'level5', name: 'Makin Matang', blurb: 'Capai level 5', icon: 'star', goal: (p) => [levelOf(p.xp), 5], test: ({ p }) => levelOf(p.xp) >= 5 },
+  { id: 'online', name: 'Debut Online', blurb: 'Bertanding melawan pemain online', icon: 'globe', test: ({ g }) => g.versus === 'player' },
+  { id: 'level5', name: 'Pemain Matang', blurb: 'Capai level 5', icon: 'star', goal: (p) => [levelOf(p.xp), 5], test: ({ p }) => levelOf(p.xp) >= 5 },
   { id: 'level10', name: 'Guru Catur', blurb: 'Capai level 10', icon: 'star', goal: (p) => [levelOf(p.xp), 10], test: ({ p }) => levelOf(p.xp) >= 10 },
-  { id: 'kuda', name: 'Naik Kuda', blurb: 'Capai tingkat Kuda di ranked', icon: 'knight', goal: (p) => [p.cpPeak, TIERS[2].cp], test: ({ p }) => p.cpPeak >= TIERS[2].cp },
-  { id: 'raja', name: 'Naik Takhta', blurb: 'Capai tingkat Raja di ranked', icon: 'crown', goal: (p) => [p.cpPeak, TIERS[6].cp], test: ({ p }) => p.cpPeak >= TIERS[6].cp },
+  { id: 'kuda', name: 'Tingkat Kuda', blurb: 'Capai tingkat Kuda di ranked', icon: 'knight', goal: (p) => [p.cpPeak, TIERS[2].cp], test: ({ p }) => p.cpPeak >= TIERS[2].cp },
+  { id: 'raja', name: 'Tingkat Raja', blurb: 'Capai tingkat Raja di ranked', icon: 'crown', goal: (p) => [p.cpPeak, TIERS[6].cp], test: ({ p }) => p.cpPeak >= TIERS[6].cp },
 ]
 
 /* ---------- Pertandingan ---------- */

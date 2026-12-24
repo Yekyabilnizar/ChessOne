@@ -4,6 +4,6 @@ const config: CapacitorConfig = {
   appId: 'id.chessone.app',
   appName: 'ChessOne',
   webDir: 'dist/web',
-  backgroundColor: '#4a1530',
+  backgroundColor: '#101215',
 }
 export default config

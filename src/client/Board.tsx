@@ -1,7 +1,7 @@
 import type { Chess, Move, Square } from 'chess.js'
 import { useEffect, useMemo, useRef, useState, type CSSProperties, type PointerEvent } from 'react'
 import type { Color } from '../shared/progress'
-import { boardUri, pieceUri, SKIN_ART } from './art'
+import { boardUrl, hdPiece, pieceUri } from './art'
 
 const NAMES: Record<string, string> = { p: 'pion', n: 'kuda', b: 'gajah', r: 'benteng', q: 'menteri', k: 'raja' }
 interface Unit { id: string; type: string; color: Color; sq: string }
@@ -45,7 +45,6 @@ export function Board({ chess, moves, skin, flip = false, movable, hint, onMove 
   const drag = useRef<{ el: HTMLElement; from: string; moved: boolean; wasSel: boolean; x: number; y: number } | null>(null)
   const units = useMemo(() => track(moves), [moves])
   const last = moves.at(-1)
-  const art = SKIN_ART[skin]
   const active = movable && chess.turn() === movable ? movable : null
 
   useEffect(() => { setSel(null); setPromo(null) }, [moves, movable])
@@ -114,10 +113,10 @@ export function Board({ chess, moves, skin, flip = false, movable, hint, onMove 
   const cells = Array.from({ length: 64 }, (_, i) => { const f = i % 8, r = i >> 3; return flip ? 'hgfedcba'[f] + (r + 1) : 'abcdefgh'[f] + (8 - r) })
   const files = flip ? 'hgfedcba' : 'abcdefgh', ranks = flip ? '12345678' : '87654321'
   return (
-    <div className="board" style={{ '--frame': art.frame, '--edge': art.edge, '--coord': art.coord, '--glow': art.glow } as CSSProperties}>
+    <div className="board">
       <div className="ranks" aria-hidden>{[...ranks].map((r) => <i key={r}>{r}</i>)}</div>
       <div className="files" aria-hidden>{[...files].map((f) => <i key={f}>{f}</i>)}</div>
-      <div ref={ref} className={`field ${active ? 'live' : ''}`} style={{ backgroundImage: `url("${boardUri(skin)}")` }} onPointerDown={down} onPointerMove={move} onPointerUp={up} onPointerCancel={up}>
+      <div ref={ref} className={`field ${active ? 'live' : ''}`} style={{ backgroundImage: `url("${boardUrl(skin)}")` }} onPointerDown={down} onPointerMove={move} onPointerUp={up} onPointerCancel={up}>
         <div className="cells">
           {cells.map((sq) => {
             const p = chess.get(sq as Square)
@@ -144,11 +143,10 @@ export function Board({ chess, moves, skin, flip = false, movable, hint, onMove 
 }
 
 export function MiniBoard({ skin, className = '' }: { skin: string; className?: string }) {
-  const a = SKIN_ART[skin]
   const put: [string, Color, number, number][] = [['n', 'b', 0, 0], ['k', 'b', 2, 0], ['p', 'b', 1, 1], ['p', 'w', 2, 2], ['q', 'w', 1, 3], ['n', 'w', 3, 3]]
   return (
-    <div className={`mini ${className}`} style={{ background: `url("${boardUri(skin, 4)}") 0/100%`, borderColor: a.frame, boxShadow: `0 6px 0 ${a.edge}` }} aria-hidden>
-      {put.map(([t, c, x, y]) => <img key={`${x}${y}`} alt="" src={pieceUri(t, c, skin)} style={{ left: `${x * 25}%`, top: `${y * 25}%` }} />)}
+    <div className={`mini ${className}`} style={{ backgroundImage: `url("${boardUrl(skin)}")` }} aria-hidden>
+      {put.map(([t, c, x, y]) => <img key={`${x}${y}`} alt="" loading="lazy" src={hdPiece(t, c, skin)} style={{ left: `${x * 25}%`, top: `${y * 25}%` }} />)}
     </div>
   )
 }

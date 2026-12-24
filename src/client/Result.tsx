@@ -17,7 +17,7 @@ export function ResultCard({ over, onClose, onHome, again }: { over: Over; onClo
   const after = levelProgress(p.xp), before = levelProgress(p.xp - (gain?.xp ?? 0))
   const [ratio, setRatio] = useState(gain && gain.levelAfter > gain.levelBefore ? 0 : before.ratio)
   useEffect(() => { const t = setTimeout(() => setRatio(after.ratio), 350); return () => clearTimeout(t) }, [after.ratio])
-  const title = result === 'win' ? 'Kamu menang!' : result === 'loss' ? 'Kamu kalah' : result === 'draw' ? 'Seri' : over.winner ? `${over.winner === 'w' ? 'Putih' : 'Hitam'} menang` : 'Seri'
+  const title = result === 'win' ? 'Kamu menang' : result === 'loss' ? 'Kamu kalah' : result === 'draw' ? 'Seri' : over.winner ? `${over.winner === 'w' ? 'Putih' : 'Hitam'} menang` : 'Seri'
   const skins = TIERS.filter((t) => gain?.skins.includes(t.skin.id))
   return (
     <Modal title={title} onClose={onClose} className={`result ${result ?? 'win'}`}>

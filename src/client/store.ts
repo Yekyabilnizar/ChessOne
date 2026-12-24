@@ -10,6 +10,8 @@ interface Saved {
   pending: GameRecord[]
   patch: { name?: string; board?: string }
   sound: boolean
+  /** Gaya bidak di perangkat ini. */
+  pieces: 'hd' | '2d'
 }
 export interface State extends Saved {
   profile: Profile | null
@@ -20,7 +22,7 @@ export interface State extends Saved {
 
 const KEY = 'chessone.v1'
 const load = (): Saved => {
-  const fresh: Saved = { token: null, base: null, pending: [], patch: {}, sound: true }
+  const fresh: Saved = { token: null, base: null, pending: [], patch: {}, sound: true, pieces: 'hd' }
   try { return { ...fresh, ...JSON.parse(localStorage.getItem(KEY) ?? '{}') } } catch { return fresh }
 }
 const derive = (s: Saved): Profile | null => {
@@ -38,8 +40,8 @@ export const useStore = () => useSyncExternalStore((f) => { subs.add(f); return 
 function set(next: Partial<State>) {
   state = { ...state, ...next }
   if ('base' in next || 'pending' in next || 'patch' in next) state.profile = derive(state)
-  const { token, base, pending, patch, sound } = state
-  try { localStorage.setItem(KEY, JSON.stringify({ token, base, pending, patch, sound })) } catch { /* penyimpanan penuh atau diblokir */ }
+  const { token, base, pending, patch, sound, pieces } = state
+  try { localStorage.setItem(KEY, JSON.stringify({ token, base, pending, patch, sound, pieces })) } catch { /* penyimpanan penuh atau diblokir */ }
   subs.forEach((f) => f())
 }
 
@@ -49,6 +51,7 @@ export function toast(text: string) {
   set({ toast: text })
   toastTimer = window.setTimeout(() => set({ toast: null }), 3800)
 }
+export const setPieces = (pieces: Saved['pieces']) => set({ pieces })
 export const toggleSound = () => set({ sound: !state.sound })
 
 /* ---------- API ---------- */

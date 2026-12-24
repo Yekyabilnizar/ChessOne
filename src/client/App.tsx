@@ -23,10 +23,10 @@ function Login() {
   const ok = cleanName(name)
   return (
     <main className="login">
-      <Scene mood="senang" />
+      <Scene />
       <div className="login-box">
         <h1 className="logo">ChessOne</h1>
-        <p>Main catur bareng Jaka, di mana saja, dengan atau tanpa internet.</p>
+        <p>Catur klasik dan ranked, online maupun offline.</p>
         {google ? <button type="button" className="btn white wide" onClick={() => void loginGoogle()}><GoogleG />Masuk dengan Google</button>
           : <p className="fine">{!serverUrl ? 'Versi ini berjalan offline. Masuk sebagai tamu untuk mulai main.' : net === 'connecting' ? 'Menghubungi server untuk login Google…' : net === 'offline' ? 'Kamu sedang offline. Login Google tersedia saat tersambung.' : 'Login Google belum dinyalakan di server ini.'}</p>}
         <form onSubmit={(e) => { e.preventDefault(); if (ok) { setBusy(true); void loginGuest(ok) } }}>
@@ -43,12 +43,12 @@ function ClassicSheet({ onClose, onLocal }: { onClose: () => void; onLocal: (s: 
   const [way, setWay] = useState<'bot' | 'duo' | 'online' | 'friend'>('bot')
   const [level, setLevel] = useState(2), [color, setColor] = useState<Color | 'acak'>('acak'), [minutes, setMinutes] = useState<number>(10), [code, setCode] = useState('')
   const lvl = BOT_LEVELS[level - 1]
-  const ways = [['bot', 'user', 'Lawan Jaka', 'Offline'], ['duo', 'shake', 'Dua pemain', 'Satu perangkat'], ['online', 'globe', 'Cari lawan', 'Online'], ['friend', 'chat', 'Main bareng teman', 'Pakai kode']] as const
+  const ways = [['bot', 'board', 'Lawan komputer', 'Offline'], ['duo', 'shake', 'Dua pemain', 'Satu perangkat'], ['online', 'globe', 'Cari lawan', 'Online'], ['friend', 'user', 'Undang teman', 'Pakai kode']] as const
   return (
     <Modal title="Classic" onClose={onClose}>
       <div className="ways">{ways.map(([id, icon, name, sub]) => <button key={id} type="button" aria-pressed={way === id} onClick={() => setWay(id)}><Icon n={icon} /><b>{name}</b><small>{sub}</small></button>)}</div>
       {way === 'bot' && <>
-        <div className="foe"><Jaka mood={level > 3 ? 'pikir' : 'senang'} /><div><b>{lvl.name}</b><p>{lvl.blurb}</p><small>Menang memberi {20 + 15 * level} XP</small></div></div>
+        <div className="foe"><Jaka mood={level > 3 ? 'pikir' : 'santai'} /><div><b>{lvl.name}</b><p>{lvl.blurb}</p><small>Tingkat {level} dari 5. Menang memberi {20 + 15 * level} XP.</small></div></div>
         <label htmlFor="level">Kekuatan lawan</label>
         <input id="level" type="range" min={1} max={5} value={level} aria-valuetext={lvl.name} onChange={(e) => setLevel(Number(e.target.value))} />
         <Segments label="Warna bidakmu" value={color} options={[['w', 'Putih'], ['acak', 'Acak'], ['b', 'Hitam']]} onChange={setColor} />
@@ -84,8 +84,8 @@ function Waiting() {
   const [now, setNow] = useState(Date.now())
   useEffect(() => { const t = setInterval(() => setNow(Date.now()), 500); return () => clearInterval(t) }, [])
   if (room) return (
-    <Modal title="Ajak temanmu" onClose={cancelLobby} className="small wait">
-      <Jaka mood="senang" /><p>Minta temanmu memilih Classic, Main bareng teman, lalu memasukkan kode ini.</p><output>{room.code}</output>
+    <Modal title="Undang teman" onClose={cancelLobby} className="small wait">
+      <Jaka /><p>Minta temanmu memilih Classic, Undang teman, lalu memasukkan kode ini.</p><output>{room.code}</output>
       <button type="button" className="btn gold wide" onClick={() => navigator.clipboard.writeText(room.code).then(() => toast('Kode disalin'), () => toast('Tidak bisa menyalin. Salin kodenya manual.'))}><Icon n="copy" />Salin kode</button>
     </Modal>
   )

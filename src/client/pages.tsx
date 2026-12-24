@@ -5,8 +5,8 @@ import { MiniBoard } from './Board'
 import { savedGame } from './Game'
 import { REASONS } from './Result'
 import { Scene } from './Scene'
-import { api, loginGoogle, logout, probe, update, useStore } from './store'
-import { Bar, Confirm, Emblem, GoogleG, Icon, Medal, Modal } from './ui'
+import { api, loginGoogle, logout, probe, setPieces, update, useStore } from './store'
+import { Bar, Confirm, Emblem, GoogleG, Icon, Medal, Modal, Segments } from './ui'
 
 /* ---------- Beranda ---------- */
 export function Home({ onClassic, onRanked, onResume }: { onClassic: () => void; onRanked: () => void; onResume: () => void }) {
@@ -16,26 +16,27 @@ export function Home({ onClassic, onRanked, onResume }: { onClassic: () => void;
   return (
     <div className="home">
       <section className="hero">
-        <Scene mood="santai" />
+        <Scene />
         <div className="hello">
-          <h1>Halo, {p.name}!<br />Main lagi?</h1>
-          <div className="plate">
-            <Medal cp={p.cp} />
-            <div><b>Level {lv.level}</b><Bar v={lv.ratio} /><small>{TIERS[tier].name}, {p.cp} Chess Point</small></div>
-          </div>
+          <h1>Selamat datang, {p.name}</h1>
+          <dl className="figures">
+            <div><dt>Level</dt><dd>{lv.level}</dd><Bar v={lv.ratio} /></div>
+            <div><dt>Chess Point</dt><dd>{p.cp}</dd></div>
+            <div><dt>Tingkat</dt><dd>{TIERS[tier].name}</dd></div>
+          </dl>
           {saved && <button type="button" className="btn plain" onClick={onResume}>Lanjutkan pertandingan</button>}
         </div>
       </section>
       <section className="modes">
         <button type="button" className="mode classic" onClick={onClassic}>
-          <span><b>Classic</b><small>Santai, offline atau online. Menaikkan level.</small><em>Main</em></span><Emblem n="pawn" skin="banda" />
+          <span><b>Classic</b><small>Offline atau online. Menaikkan level.</small><em>Main</em></span><Emblem n="knight" skin="jati" />
         </button>
         <button type="button" className="mode ranked" onClick={onRanked}>
           <span><b>Ranked</b><small>Lawan pemain lain. Menaikkan level dan Chess Point.</small><em>Tanding</em></span><Emblem n="king" skin="majapahit" />
         </button>
       </section>
       <section className="road">
-        <header><h2>Perjalanan Chess Point</h2><p>{next ? `${next.cp - p.cp} CP lagi untuk membuka papan ${next.skin.name}` : 'Semua papan sudah terbuka. Luar biasa!'}</p></header>
+        <header><h2>Tingkat dan papan</h2><p>{next ? `${next.cp - p.cp} CP lagi untuk membuka papan ${next.skin.name}` : 'Semua papan sudah terbuka.'}</p></header>
         <ol>
           {TIERS.map((t) => {
             const open = p.cpPeak >= t.cp
@@ -49,12 +50,13 @@ export function Home({ onClassic, onRanked, onResume }: { onClassic: () => void;
 
 /* ---------- Koleksi ---------- */
 export function Collection() {
-  const p = useStore().profile!
+  const { profile, pieces } = useStore()
+  const p = profile!
   const [look, setLook] = useState(p.board)
   const cur = TIERS.find((t) => t.skin.id === look)!, open = skinUnlocked(p, look)
   return (
     <div className="page">
-      <h1>Koleksi papan</h1>
+      <header className="bar-head"><h1>Koleksi papan</h1><Segments label="Gaya bidak" value={pieces} options={[['hd', 'Bidak 3D'], ['2d', 'Bidak 2D']]} onChange={setPieces} /></header>
       <section className="show">
         <MiniBoard skin={look} />
         <div>
@@ -172,7 +174,7 @@ export function ProfilePage() {
       </section>
       <section>
         <h2>Riwayat pertandingan</h2>
-        {p.history.length === 0 ? <p className="empty">Belum ada pertandingan. Mulai dari classic lawan Jaka.</p> : <>
+        {p.history.length === 0 ? <p className="empty">Belum ada pertandingan. Mulai dari classic lawan komputer.</p> : <>
           <ul className="history">
             {p.history.slice(0, all ? undefined : 8).map((h) => (
               <li key={h.id}><span className={`tag ${h.result}`}>{h.result === 'win' ? 'Menang' : h.result === 'draw' ? 'Seri' : 'Kalah'}</span>

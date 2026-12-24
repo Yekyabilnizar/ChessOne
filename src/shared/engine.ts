@@ -473,11 +473,11 @@ export class Engine {
   }
 }
 
-export interface BotLevel { id: number; name: string; blurb: string; elo: number; depth: number; timeMs: number; noise: number }
+export interface BotLevel { id: number; name: string; blurb: string; depth: number; timeMs: number; noise: number }
 export const BOT_LEVELS: BotLevel[] = [
-  { id: 1, name: 'Pemula', blurb: 'Baru belajar, sering lengah', elo: 500, depth: 1, timeMs: 200, noise: 160 },
-  { id: 2, name: 'Santai', blurb: 'Main sambil ngopi', elo: 800, depth: 2, timeMs: 300, noise: 80 },
-  { id: 3, name: 'Cerdik', blurb: 'Suka memasang jebakan', elo: 1200, depth: 3, timeMs: 600, noise: 28 },
-  { id: 4, name: 'Jagoan', blurb: 'Jarang salah langkah', elo: 1600, depth: 5, timeMs: 1000, noise: 8 },
-  { id: 5, name: 'Empu', blurb: 'Kekuatan penuh', elo: 1900, depth: 20, timeMs: 2200, noise: 0 },
+  { id: 1, name: 'Pemula', blurb: 'Cocok untuk yang baru belajar', depth: 1, timeMs: 200, noise: 160 },
+  { id: 2, name: 'Menengah', blurb: 'Paham dasar taktik', depth: 2, timeMs: 300, noise: 80 },
+  { id: 3, name: 'Mahir', blurb: 'Jeli melihat taktik pendek', depth: 3, timeMs: 600, noise: 28 },
+  { id: 4, name: 'Ahli', blurb: 'Jarang salah langkah', depth: 5, timeMs: 1000, noise: 8 },
+  { id: 5, name: 'Empu', blurb: 'Mesin dengan kekuatan penuh', depth: 20, timeMs: 2200, noise: 0 },
 ]

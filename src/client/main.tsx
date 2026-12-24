@@ -1,5 +1,4 @@
-import '@fontsource-variable/grandstander'
-import '@fontsource-variable/nunito'
+import '@fontsource-variable/archivo/wdth.css'
 import { createRoot } from 'react-dom/client'
 import { registerSW } from 'virtual:pwa-register'
 import { App } from './App'
