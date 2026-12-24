@@ -1,7 +1,7 @@
 """Membangun model 3D Jaka (tubuh, setelan, rambut, kerangka, ekspresi) dari data manusia CC0 MakeHuman.
 
 Data: paket npm `ara3d-data` (CC0 1.0). Perlu numpy, pillow, dan mathutils (ikut bpy).
-Pakai: python jaka.py folder-ara3d-data/assets keluaran.bin
+Pakai: python jaka.py folder-ara3d-data/assets keluaran.bin rambut-wajah.png
 Keluaran dibaca oleh src/client/jaka/model.ts. Satuan meter, y ke atas, Jaka menghadap +z.
 """
 import gzip, json, struct, sys
@@ -9,7 +9,7 @@ import numpy as np
 import bpy  # noqa: F401  mathutils baru tersedia setelah bpy dimuat
 from mathutils import Vector
 from mathutils.bvhtree import BVHTree
-from PIL import Image, ImageFilter
+from PIL import Image, ImageDraw, ImageFilter
 
 DATA, OUT = sys.argv[1], sys.argv[2]
 TYPES = {'Uint32Array': 'u4', 'Float32Array': 'f4', 'Uint8Array': 'u1', 'Uint16Array': 'u2', 'Int16Array': 'i2'}
@@ -40,11 +40,16 @@ SHAPE = {
     'torso/torso-scale-horiz-decr': .25,
     **{f'armslegs/{s}-upperarm-fat-decr': .8 for s in 'lr'}, **{f'armslegs/{s}-upperarm-muscle-decr': .6 for s in 'lr'},
     'macrodetails/proportions/male-young-averagemuscle-averageweight-idealproportions': .7,
-    'head/head-oval': .35, 'head/head-fat-decr': .35, 'chin/chin-jaw-drop-decr': .2, 'chin/chin-bones-incr': .25, 'chin/chin-prominent-incr': .25,
-    'forehead/forehead-scale-vert-decr': .45, 'forehead/forehead-nubian-decr': .3, 'head/head-scale-horiz-decr': .3, 'mouth/mouth-angles-up': .35, 'mouth/mouth-scale-vert-decr': .3, 'mouth/mouth-scale-horiz-incr': .45, 'mouth/mouth-lowerlip-volume-decr': .3, 'mouth/mouth-upperlip-volume-decr': .2, 'nose/nose-width1-incr': .1, 'nose/nose-point-width-decr': .2,
-    'neck/neck-scale-horiz-decr': .1,
-    **{f'eyes/{s}-eye-{k}': v for s in 'lr' for k, v in {'scale-incr': .35, 'height2-incr': .3, 'bag-decr': .5, 'corner1-up': .1}.items()},
-    **{f'cheek/{s}-cheek-bones-incr': .25 for s in 'lr'},
+    # Wajah: penuh, pipi lembut dengan dagu membulat, hidung lebar berujung bulat, bibir penuh, kelopak mata agak turun.
+    'head/head-round': .15, 'head/head-oval': .3, 'head/head-fat-incr': .12,
+    'chin/chin-width-incr': .12, 'chin/chin-height-incr': .1, 'chin/chin-prominent-incr': .2, 'chin/chin-jaw-drop-decr': .1,
+    'forehead/forehead-scale-vert-decr': .5, 'forehead/forehead-nubian-decr': .3,
+    'nose/nose-scale-horiz-incr': .25, 'nose/nose-point-width-incr': .6, 'nose/nose-width3-incr': .3, 'nose/nose-width2-incr': .15, 'nose/nose-volume-incr': .1, 'nose/nose-flaring-incr': .15,
+    'mouth/mouth-scale-horiz-incr': .45, 'mouth/mouth-lowerlip-volume-incr': .3, 'mouth/mouth-upperlip-volume-incr': .3, 'mouth/mouth-angles-up': .3, 'mouth/mouth-scale-vert-decr': .15,
+    'eyebrows/eyebrows-trans-down': .25,
+    **{f'eyes/{s}-eye-{k}': v for s in 'lr' for k, v in {'scale-incr': .32, 'height2-decr': .15, 'bag-decr': .3, 'corner1-up': .1, 'eyefold-convex': .25}.items()},
+    **{f'cheek/{s}-cheek-volume-incr': .28 for s in 'lr'}, **{f'cheek/{s}-cheek-bones-incr': .2 for s in 'lr'},
+    **{f'ears/{s}-ear-wing-incr': .3 for s in 'lr'},
 }
 V = BASE.copy()
 for k, w in SHAPE.items(): V += w * delta(k)
@@ -137,7 +142,7 @@ hidden = set(sa['deleteVerts'].tolist())
 n = len(base['faceVerts']) // 4
 emit('skin', tris([4] * n, base['faceVerts'], base['faceUVs']), base['uvs'].reshape(-1, 2), V, W, DELTAS, lambda vs: not all(v in hidden for v in vs) and above(V[vs]))
 proxy(SUIT, 'suit', above)
-proxy('eyebrows_eyebrow012', 'brows'); proxy('eyelashes_eyelashes01', 'lashes'); proxy('teeth_teeth_base', 'teeth')
+proxy('eyebrows_eyebrow008', 'brows'); proxy('eyelashes_eyelashes01', 'lashes'); proxy('teeth_teeth_base', 'teeth')
 em, ea, ep = proxy('eyes_high-poly', 'eyes')
 # Mata: setengah pertama titik kiri/kanan dipisah menurut sumbu x; pusatnya dipakai untuk melirik.
 eye = {s: (ep[(ep[:, 0] > 0) == (s == 'L')].max(0) + ep[(ep[:, 0] > 0) == (s == 'L')].min(0)) / 20 for s in 'LR'}
@@ -178,13 +183,15 @@ T, TU = T[hd], TU[hd]
 scalp = BVHTree.FromPolygons(P.tolist(), T.tolist())
 area = np.linalg.norm(np.cross(P[T[:, 1]] - P[T[:, 0]], P[T[:, 2]] - P[T[:, 0]]), axis=1)
 top_y = P[T].reshape(-1, 3)[:, 1].max(); ear_y = eye['L'][1]
-GUIDES, STEPS = 3000, 8
+GUIDES, STEPS = 3600, 8
 unit = lambda x: x / max(np.linalg.norm(x), 1e-9)
 step = lambda a, b, x: (lambda t: t * t * (3 - 2 * t))(min(1, max(0, (x - a) / (b - a))))
 def comb(p, n):
-    """Arah sisiran: belahan di kiri, atas ke kanan-belakang, samping dan belakang ke bawah."""
+    """Arah sisiran: pendek dan agak bergelombang, atas menyapu ke samping depan tanpa belahan, samping ke bawah."""
     up = step(.35, .8, n[1])
-    side = np.array([-.85, 0, -.5]) if p[0] < .034 else np.array([.8, -.1, -.55])
+    wave = .75 * np.sin(p[0] * 150 + p[2] * 60) + .5 * np.sin(p[2] * 170 - p[0] * 70)
+    wave *= 1 - .75 * step(.08, .12, p[2])
+    side = np.array([-.35 + 1.15 * step(-.07, -.02, p[0]), 0, .55 * wave - .45 * step(.06, .13, p[2]) - .15])
     low = np.array([0, -1, -.55])
     d = up * side + (1 - up) * low
     return unit(d - n * d.dot(n))
@@ -197,18 +204,18 @@ for t in pick:
     m = mask[min(2047, int((1 - uv[1]) * 2048)), min(2047, int(uv[0] * 2048))]
     p, n = w @ P[T[t]], unit(w @ N[T[t]])
     # Garis rambut dahi diturunkan sedikit dari yang ada di tekstur, telinga dibiarkan bersih.
-    line = ear_y + .063 - 1.6 * p[0] ** 2
+    line = ear_y + .057 - 4 * max(0, abs(p[0]) - .022) ** 1.5 + .001 * np.sin(p[0] * 210)
     if p[2] > .03: m = max(m, step(line - .004, line + .006, p[1]))
     if m < .3 + .5 * rng.random(): continue
-    if p[1] < ear_y - .055 or (abs(p[0]) > .066 and p[1] < ear_y + .004 and p[2] > -.012): continue
+    if p[1] < ear_y - .055 or (abs(p[0]) > .066 and p[1] < ear_y + .016 and p[2] > -.014): continue
     high = step(ear_y + .035, top_y - .022, p[1]); front = step(.09, .15, p[2]) * high
-    length = (.009 + .049 * high) * (.85 + .3 * rng.random())
-    lift = .0022 + .012 * high + .012 * front
+    length = (.013 + .036 * high) * (.85 + .3 * rng.random())
+    lift = .003 + .011 * high + .006 * front
     q, pts = p.copy(), [p - n * .001]
     for s in range(1, STEPS):
         u = s / (STEPS - 1)
         d = comb(q, n)
-        if front > .2: d = unit(d + np.array([0, .9, -.4]) * front * (1 - u))
+        if front > .1: d = unit(d + np.array([.25, 1.1, -.2]) * front * (1 - u))
         q = q + d * length / (STEPS - 1)
         loc, nn, _, _ = scalp.find_nearest(Vector(q))
         n = unit(.5 * n + .5 * np.array(nn)); q = np.array(loc) + n * lift * (1 - (1 - min(1, u / .5)) ** 2) * (1 - .25 * u)
@@ -218,6 +225,44 @@ print('garis rambut', ear_y, top_y, max(g[0][2] for g in guides))
 G = np.array(guides); lo, size = G.reshape(-1, 3).min(0), float(np.ptp(G.reshape(-1, 3), 0).max())
 hair = {'count': len(G), 'steps': STEPS, 'lo': lo.tolist(), 'size': size, 'pos': put(np.round((G - lo) / size * 65535), 'u2'), 'center': [0, float(ear_y) + .02, float((lo + G.reshape(-1, 3).max(0))[2] / 2)]}
 print('rambut', len(G))
+
+# ---------- Kumis dan janggut: goresan halus pada tekstur kulit ----------
+# Titik acuan diambil dari tulang bibir, jadi ikut berubah bila bentuk wajah diubah.
+lip_top, lip_low = (joint(heads[b]) / 10 for b in ('oris05', 'oris01'))
+mid = float(lip_top[1] + lip_low[1]) / 2
+def beard(p):
+    """Kerapatan rambut wajah: kumis tipis yang menebal ke ujung, dan janggut pendek di dagu."""
+    x, y = abs(p[0]), p[1] - mid
+    if p[2] < .075: return 0
+    top = .0185 - 6 * x * x - .1 * x
+    kumis = np.exp(-((y - top) / .0036) ** 2) * (.2 + .42 * step(.006, .022, x)) * (1 - step(.031, .036, x))
+    ujung = np.exp(-((x - .0325) / .0032) ** 2 - ((y - .001) / .0055) ** 2) * .32
+    dagu = np.exp(-(x / .023) ** 4 - ((y + .043) / .0125) ** 4) * .9
+    tengah = np.exp(-(x / .007) ** 2 - ((y + .02) / .006) ** 2) * .5
+    return max(kumis, ujung, dagu, tengah)
+SIZE = 4096
+ink = Image.new('L', (SIZE, SIZE)); pen = ImageDraw.Draw(ink)
+FT = np.concatenate([quads[:, [0, 1, 2]], quads[:, [0, 2, 3]]]); FU = np.concatenate([quv[:, [0, 1, 2]], quv[:, [0, 2, 3]]])
+low = P[FT]; front = (low[:, :, 2].min(1) > .07) & (low[:, :, 1].min(1) > mid - .08) & (low[:, :, 1].max(1) < mid + .05)
+FT, FU = FT[front], FU[front]
+size = np.linalg.norm(np.cross(P[FT[:, 1]] - P[FT[:, 0]], P[FT[:, 2]] - P[FT[:, 0]]), axis=1)
+face = BVHTree.FromPolygons(P.tolist(), FT.tolist())
+share = size / size.sum()
+def uv_at(q):
+    loc, _, t, _ = face.find_nearest(Vector(q))
+    a, b, c = P[FT[t]]; m = np.linalg.lstsq(np.stack([a, b, c], 1), np.array(loc), rcond=None)[0]
+    u = m @ UV[FU[t]]
+    return np.array(loc), (u[0] * SIZE, (1 - u[1]) * SIZE)
+for t in rng.choice(len(FT), 100000, p=share):
+    r = rng.random(2); r = 1 - r if r.sum() > 1 else r
+    q = np.array([1 - r.sum(), *r]) @ P[FT[t]]; k = beard(q)
+    if rng.random() > k * .62: continue
+    d = unit(np.array([q[0] * 28 + rng.normal(0, .35), -1 + rng.normal(0, .2), .2]))
+    pts = [uv_at(q)]
+    for _ in range(3): pts.append(uv_at(pts[-1][0] + d * (.0009 + .0007 * rng.random())))
+    line = [xy for _, xy in pts]
+    if max(np.hypot(a[0] - b[0], a[1] - b[1]) for a, b in zip(line, line[1:])) < 40: pen.line(line, fill=int(110 + 110 * rng.random()), width=int(rng.integers(1, 4)))
+Image.fromarray(np.asarray(ink.resize((2048, 2048), Image.LANCZOS))).save(sys.argv[3])
 
 bones = [{'name': b, 'parent': KEEP.index(kept(parents[b])) if parents[b] else -1, 'at': (joint(heads[b]) / 10).round(5).tolist(), 'to': (joint(tails[b]) / 10).round(5).tolist()} for b in KEEP]
 head = json.dumps({'bones': bones, 'eyes': {k: v.tolist() for k, v in eye.items()}, 'parts': parts, 'hair': hair}, separators=(',', ':')).encode()

@@ -92,7 +92,7 @@ Jaka dibangun dari data manusia MakeHuman berlisensi CC0 (bebas dipakai, juga un
 
 ```bash
 npm pack ara3d-data && tar xzf ara3d-data-*.tgz
-python art/jaka.py package/assets src/client/jaka/jaka.bin
-node scripts/jaka-tex.mjs package/assets/textures
+python art/jaka.py package/assets src/client/jaka/jaka.bin rambut-wajah.png
+node scripts/jaka-tex.mjs package/assets/textures rambut-wajah.png
 node scripts/jaka-poster.mjs
 ```

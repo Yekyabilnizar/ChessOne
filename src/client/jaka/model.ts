@@ -104,7 +104,7 @@ export async function loadModel(): Promise<Model> {
     skin: flesh(new THREE.MeshPhysicalMaterial({ map: skin, vertexColors: true, color: '#f2e1d8', roughness: .5, bumpMap: skin, bumpScale: 1.1, specularIntensity: .55 })),
     // Peta setelan: hijau = kekasaran (kerah satin lebih licin), biru = kain jas yang warnanya bisa diganti.
     suit: dyed(new THREE.MeshPhysicalMaterial({ map: suit, vertexColors: true, roughness: 1, roughnessMap: suitMap, side: THREE.DoubleSide, sheen: .5, sheenRoughness: .55, sheenColor: new THREE.Color('#59616c') }), dye),
-    brows: new THREE.MeshStandardMaterial({ map: brows, color: '#3a2c26', roughness: 1, envMapIntensity: .2, transparent: true, depthWrite: false, polygonOffset: true, polygonOffsetFactor: -2 }),
+    brows: new THREE.MeshStandardMaterial({ map: brows, color: '#1d1512', roughness: 1, envMapIntensity: .2, transparent: true, depthWrite: false, polygonOffset: true, polygonOffsetFactor: -2 }),
     lashes: new THREE.MeshStandardMaterial({ map: lashes, color: '#120c0a', roughness: 1, envMapIntensity: 0, opacity: .85, transparent: true, depthWrite: false, side: THREE.DoubleSide }),
     teeth: new THREE.MeshStandardMaterial({ map: teeth, vertexColors: true, color: '#fff', roughness: .3, emissive: '#fff', emissiveMap: teeth, emissiveIntensity: .12 }),
     eyes: new THREE.MeshPhysicalMaterial({ map: eyes, vertexColors: true, alphaTest: .5, roughness: .3, clearcoat: 1, clearcoatRoughness: .03, envMapIntensity: .35 }),

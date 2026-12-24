@@ -17,7 +17,7 @@ export function growHair(h: HairData, raw: Uint16Array, origin: THREE.Vector3) {
     for (let g = 0; g < h.count; g++) {
       const line = lines[g], up = ups[g]
       off.set(rnd() - .5, rnd() - .5, rnd() - .5).addScaledVector(up, -off.dot(up)).multiplyScalar(.0085)
-      tip.set(rnd() - .5, rnd() - .5, rnd() - .5).multiplyScalar(.006)
+      tip.set(rnd() - .5, rnd() - .5, rnd() - .5).multiplyScalar(.009)
       const depth = rnd() ** 1.6, tone = .7 + rnd() * .6, tilt = (rnd() - .5) * .9, end = .7 + rnd() * .3, wide = .00026 + rnd() * .0002
       for (let s = 0; s < S; s++) {
         const u = s / (S - 1), k = u * end * (S - 1), i = Math.min(S - 2, Math.floor(k))
@@ -29,7 +29,7 @@ export function growHair(h: HairData, raw: Uint16Array, origin: THREE.Vector3) {
         const w = wide * (.45 + .55 * Math.min(1, u * 4)) * (1 - u * u * .8), light = tone * (.35 + .65 * Math.min(1, u * 1.8)) * (1 - depth * .55)
         for (const e of [-1, 1]) {
           for (let a = 0; a < 3; a++) { const x = v * 3 + a; pos[x] = p.getComponent(a) + side.getComponent(a) * w * e - origin.getComponent(a); nor[x] = shade.getComponent(a) }
-          col[v * 3] = .034 * light; col[v * 3 + 1] = .024 * light; col[v * 3 + 2] = .019 * light
+          col[v * 3] = .017 * light; col[v * 3 + 1] = .0145 * light; col[v * 3 + 2] = .0135 * light
           v++
         }
         if (s) { index.set([v - 4, v - 3, v - 2, v - 3, v - 1, v - 2], f); f += 6 }
