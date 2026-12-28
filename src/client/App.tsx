@@ -4,20 +4,21 @@ import { cleanName, SUITS, type Color, type Mode } from '../shared/progress'
 import { CLASSIC_MINUTES, RANKED_MINUTES } from '../shared/protocol'
 import { native, serverUrl } from './env'
 import { LocalGame, OnlineGame, savedGame, type LocalSetup } from './Game'
+import { Arena, useStage, useWide } from './Arena'
 import { Jaka } from './Jaka'
 import { answer, cancelLobby, connect, disconnect, send, useLobby } from './net'
 import { Community, PARTS, PlayerLayer, type Part } from './Community'
-import { Home, Offline, ProfilePage } from './pages'
+import { Lobby } from './Lobby'
+import { Offline, ProfilePage } from './pages'
 import { PuzzlePage } from './Puzzle'
 import { Replay } from './Replay'
-import { Scene } from './Scene'
 import { useFriendSync, useFriends } from './social'
 import { play } from './sound'
 import { finishGoogle, getState, loginGoogle, loginGuest, toast, useStore } from './store'
 import { GoogleG, Icon, Medal, Modal, Segments } from './ui'
 import { Wardrobe } from './Wardrobe'
 
-const TABS = [['main', 'Main', 'home'], ['tekateki', 'Teka-teki', 'puzzle'], ['komunitas', 'Komunitas', 'users'], ['lemari', 'Lemari', 'hanger'], ['profil', 'Profil', 'user']] as const
+const TABS = [['main', 'Lobi', 'home'], ['tekateki', 'Teka-teki', 'puzzle'], ['komunitas', 'Komunitas', 'users'], ['lemari', 'Lemari', 'hanger'], ['profil', 'Profil', 'user']] as const
 type Tab = (typeof TABS)[number][0]
 interface Route { tab: Tab; part: Part; open: string | null; replay: string | null }
 /** Alamat seperti #lemari, #teman, #turnamen=KODE, dan #putar=ID.PEMAIN. */
@@ -30,10 +31,10 @@ const MINUTES: [number, string][] = CLASSIC_MINUTES.map((m) => [m, `${m} menit`]
 function Login() {
   const { google, net } = useStore()
   const [name, setName] = useState(''), [busy, setBusy] = useState(false)
-  const ok = cleanName(name)
+  const ok = cleanName(name), wide = useWide()
+  useStage({ shot: 'lobi', board: 'jati', pieces: 'jati', scene: 'senja', mood: 'halo', ...(wide ? { x: .17, y: 0, far: 1.05 } : { far: 1.7, y: -.19 }) })
   return (
     <main className="login">
-      <Scene />
       <div className="login-box">
         <h1 className="logo">ChessOne</h1>
         <p>Catur klasik dan ranked, online maupun offline.</p>
@@ -176,7 +177,7 @@ export function App() {
         <span className={`net ${net}`}>{net === 'online' ? 'Online' : net === 'connecting' ? 'Menyambung…' : 'Offline'}</span>
       </nav>
       <main>
-        {tab === 'main' && <Home onClassic={() => setSheet('classic')} onRanked={() => setSheet('ranked')} onResume={() => { const g = savedGame(); if (g) startLocal(g.setup, g) }} />}
+        {tab === 'main' && <Lobby onPlay={setSheet} onResume={() => { const g = savedGame(); if (g) startLocal(g.setup, g) }} />}
         {tab === 'tekateki' && <PuzzlePage />}
         {tab === 'komunitas' && <Community part={route.part} open={route.open} onRanked={() => setSheet('ranked')} />}
         {tab === 'lemari' && <Wardrobe />}
@@ -184,8 +185,11 @@ export function App() {
       </main>
     </>
   )
+  // Panggung tetap terpasang di antara lobi, garasi, dan profil; halaman lain dan pertandingan tidak memakainya.
+  const staged = !(route.replay && !lobby.game) && !(profile && (lobby.game || local)) && (!profile || tab === 'main' || tab === 'lemari' || tab === 'profil')
   return (
     <>
+      {staged && <Arena />}
       {view}
       {profile && !lobby.game && !local && sheet === 'classic' && <ClassicSheet onClose={() => setSheet(null)} onLocal={(s) => startLocal(s)} />}
       {profile && !lobby.game && !local && sheet === 'ranked' && <RankedSheet onClose={() => setSheet(null)} />}

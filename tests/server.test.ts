@@ -202,6 +202,8 @@ describe('komunitas', () => {
     expect((await api('POST', '/api/puzzle', { day, moves: q.line }, token)).body.xp).toBe(40)
     expect((await api('PATCH', '/api/me', { title: 'teka1' }, token)).body.title).toBe('teka1')
     expect((await api('PATCH', '/api/me', { suit: 'gading' }, token)).status).toBe(403)
+    expect((await api('PATCH', '/api/me', { scene: 'malam' }, token)).status).toBe(403)
+    expect((await api('PATCH', '/api/me', { scene: 'senja' }, token)).body.scene).toBe('senja')
   })
 
   it('menjalankan turnamen dari pendaftaran sampai juara', async () => {

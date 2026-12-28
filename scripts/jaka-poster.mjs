@@ -9,9 +9,13 @@ const browser = await chromium.launch({ executablePath: process.env.CHROME ?? '/
 const page = await browser.newPage()
 await page.goto('http://localhost:5198/scripts/jaka-poster.html?v=')
 await page.waitForFunction('window.ready')
-for (const [name, mood, t, frame, size] of [['santai', 'santai', 3, 'dada', 480], ['pikir', 'pikir', 3, 'dada', 480], ['senang', 'senang', 1.25, 'dada', 480], ['sedih', 'sedih', 3, 'dada', 480], ['kaget', 'kaget', 2, 'dada', 480], ['meja', 'santai', 3, 'meja', 1320]]) {
+for (const [name, mood, t, frame, size] of [['santai', 'santai', 3, 'dada', 480], ['pikir', 'pikir', 3, 'dada', 480], ['senang', 'senang', 1.25, 'dada', 480], ['sedih', 'sedih', 3, 'dada', 480], ['kaget', 'kaget', 2, 'dada', 480]]) {
   const url = await page.evaluate(async (a) => (await window.shot(...a)).toDataURL('image/png'), [mood, t, frame, size * 2])
   await sharp(Buffer.from(url.split(',')[1], 'base64')).resize(size).webp({ quality: 86, alphaQuality: 90, effort: 6 }).toFile(`public/art/jaka-${name}.webp`)
+}
+for (const scene of ['senja', 'fajar', 'malam']) {
+  const url = await page.evaluate(async (a) => (await window.shot(...a)).toDataURL('image/png'), ['santai', 3, 'panggung', 1920, { shot: 'lobi', board: 'jati', pieces: 'jati', scene }, 1080])
+  await sharp(Buffer.from(url.split(',')[1], 'base64')).resize(1600).webp({ quality: 76, effort: 6 }).toFile(`public/art/lobi-${scene}.webp`)
 }
 await browser.close()
 await server.close()

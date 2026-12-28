@@ -4,6 +4,7 @@ import binUrl from './jaka.bin?url'
 import browsUrl from './brows.webp'
 import eyesUrl from './eyes.webp'
 import lashesUrl from './lashes.webp'
+import shoesUrl from './shoes.webp'
 import skinUrl from './skin.webp'
 import suitUrl from './suit.webp'
 import suitMapUrl from './suit-map.webp'
@@ -12,7 +13,7 @@ import { growHair, type HairData } from './hair'
 import { smooth } from './smooth'
 
 type Span = [at: number, size: number]
-interface Part { name: string; count: number; lo: number[]; size: number; pos: Span; uv: Span; joints: Span; weights: Span; weld: Span; index: Span; ao?: Span; morphs: Record<string, [Span, Span]> }
+interface Part { name: string; count: number; lo: number[]; size: number; pos: Span; uv: Span; joints: Span; weights: Span; weld: Span; index: Span; ao?: Span; upper?: number; morphs: Record<string, [Span, Span]> }
 interface Head { bones: { name: string; parent: number; at: number[]; to: number[] }[]; eyes: Record<'L' | 'R', number[]>; parts: Part[]; hair: HairData & { pos: Span } }
 
 export interface Model {
@@ -23,11 +24,13 @@ export interface Model {
   morph: (name: string, value: number) => void
   /** Versi ringan untuk perangkat lambat: separuh helai rambut, tanpa bayangan rambut. */
   light: () => void
+  /** Seluruh badan dengan kaki dan sepatu, atau cukup bagian di atas meja. */
+  full: (on: boolean) => void
   /** Warna jas; null berarti hitam bawaan. */
   suit: (color: string | null) => void
 }
 
-async function bytes(url: string) {
+export async function bytes(url: string) {
   // Versi satu berkas menyimpan data sebagai data URI, yang tidak selalu boleh diambil dengan fetch.
   if (url.startsWith('data:')) return Uint8Array.from(atob(url.slice(url.indexOf(',') + 1)), (c) => c.charCodeAt(0)).buffer
   const r = await fetch(url)
@@ -94,7 +97,7 @@ function pin(origin: THREE.Vector3) {
 }
 
 export async function loadModel(): Promise<Model> {
-  const [buf, skin, suit, suitMap, eyes, brows, lashes, teeth] = await Promise.all([bytes(binUrl), ...[skinUrl, suitUrl, suitMapUrl, eyesUrl, browsUrl, lashesUrl, teethUrl].map((u) => texture(u, u !== suitMapUrl))]) as [ArrayBuffer, ...THREE.Texture[]]
+  const [buf, skin, suit, suitMap, eyes, brows, lashes, teeth, shoes] = await Promise.all([bytes(binUrl), ...[skinUrl, suitUrl, suitMapUrl, eyesUrl, browsUrl, lashesUrl, teethUrl, shoesUrl].map((u) => texture(u, u !== suitMapUrl))]) as [ArrayBuffer, ...THREE.Texture[]]
   const len = new DataView(buf).getUint32(0, true), at = 4 + len
   const head = JSON.parse(new TextDecoder().decode(new Uint8Array(buf, 4, len))) as Head
   const u16 = ([o, n]: Span) => new Uint16Array(buf, at + o, n), i16 = ([o, n]: Span) => new Int16Array(buf, at + o, n), u8 = ([o, n]: Span) => new Uint8Array(buf, at + o, n)
@@ -104,6 +107,7 @@ export async function loadModel(): Promise<Model> {
     skin: flesh(new THREE.MeshPhysicalMaterial({ map: skin, vertexColors: true, color: '#f2e1d8', roughness: .5, bumpMap: skin, bumpScale: 1.1, specularIntensity: .55 })),
     // Peta setelan: hijau = kekasaran (kerah satin lebih licin), biru = kain jas yang warnanya bisa diganti.
     suit: dyed(new THREE.MeshPhysicalMaterial({ map: suit, vertexColors: true, roughness: 1, roughnessMap: suitMap, side: THREE.DoubleSide, sheen: .5, sheenRoughness: .55, sheenColor: new THREE.Color('#59616c') }), dye),
+    shoes: new THREE.MeshPhysicalMaterial({ map: shoes, vertexColors: true, roughness: .34, bumpMap: shoes, bumpScale: 1.5, clearcoat: .5, clearcoatRoughness: .25 }),
     brows: new THREE.MeshStandardMaterial({ map: brows, color: '#1d1512', roughness: 1, envMapIntensity: .2, transparent: true, depthWrite: false, polygonOffset: true, polygonOffsetFactor: -2 }),
     lashes: new THREE.MeshStandardMaterial({ map: lashes, color: '#120c0a', roughness: 1, envMapIntensity: 0, opacity: .85, transparent: true, depthWrite: false, side: THREE.DoubleSide }),
     teeth: new THREE.MeshStandardMaterial({ map: teeth, vertexColors: true, color: '#fff', roughness: .3, emissive: '#fff', emissiveMap: teeth, emissiveIntensity: .12 }),
@@ -123,6 +127,7 @@ export async function loadModel(): Promise<Model> {
   const skeleton = new THREE.Skeleton(list)
   const bone = Object.fromEntries(list.map((b) => [b.name, b]))
   const meshes: THREE.SkinnedMesh[] = [], pivots: THREE.Object3D[] = []
+  let upper = Infinity
 
   for (const p of head.parts) {
     // Titik asli (tanpa jahitan tekstur) disusun ulang, lalu dihaluskan bersama ekspresi dan bayangannya.
@@ -136,11 +141,12 @@ export async function loadModel(): Promise<Model> {
     })]
     let mesh = { index: Uint32Array.from(u16(p.index)), weld: Uint32Array.from(w16), uv: Float32Array.from(u16(p.uv), (x) => x / 65535), joints: u8(p.joints), weights: Float32Array.from(u8(p.weights), (x) => x / 255), fields }
     if (p.name === 'skin' || p.name === 'suit') mesh = smooth(mesh)
+    if (p.upper) upper = p.upper * mesh.index.length / p.index[1]
     const { index, weld } = mesh, spread = (f: { data: Float32Array }) => { const o = new Float32Array(weld.length * 3); weld.forEach((w, i) => { o[i * 3] = f.data[w * 3]; o[i * 3 + 1] = f.data[w * 3 + 1]; o[i * 3 + 2] = f.data[w * 3 + 2] }); return o }
     const pos = spread(mesh.fields[0]), g = new THREE.BufferGeometry(), nor = normals(pos, index, weld)
     g.setAttribute('position', new THREE.BufferAttribute(pos, 3)).setAttribute('normal', new THREE.BufferAttribute(nor, 3)).setAttribute('uv', new THREE.BufferAttribute(mesh.uv, 2))
     if (ao) {
-      const tint = p.name === 'skin' ? [.75, 1.15, 1.3] : p.name !== 'suit' ? [.5, .6, .6] : [1, 1, 1], c = new Float32Array(weld.length * 3), dark = mesh.fields[1].data
+      const tint = p.name === 'skin' ? [.75, 1.15, 1.3] : p.name !== 'suit' && p.name !== 'shoes' ? [.5, .6, .6] : [1, 1, 1], c = new Float32Array(weld.length * 3), dark = mesh.fields[1].data
       // Kulit kepala gelap di bawah rambut, supaya belahannya tidak tampak botak.
       const y = mesh.fields[0].data, top = head.hair.center[1] + .047, scalp = (w: number, k: number) => p.name === 'skin' ? 1 - THREE.MathUtils.smoothstep(y[w * 3 + 1], top, top + .012) * [.8, .84, .86][k] : 1
       weld.forEach((w, i) => { for (let k = 0; k < 3; k++) c[i * 3 + k] = scalp(w, k) * Math.min(1, Math.max(p.name === 'teeth' ? .72 : p.name === 'eyes' ? .45 : .06, dark[w]) * 1.12) ** tint[k] })
@@ -184,7 +190,9 @@ export async function loadModel(): Promise<Model> {
   bone.head.add(hair)
   root.updateMatrixWorld(true)
   bone.spine01.add(pin(rest.spine01.at))
+  const part = (name: string) => meshes.find((m) => m.name === name)!
   return {
+    full: (on) => { part('suit').geometry.setDrawRange(0, on ? Infinity : upper); part('shoes').visible = on },
     suit: (color) => { const c = new THREE.Color(color ?? '#000'); dye.value.set(c.r, c.g, c.b, color ? 1 : 0) },
     light: () => { hair.geometry.setDrawRange(0, hair.geometry.index!.count / 2); hair.castShadow = false },
     root, bone, rest, eyes: pivots,

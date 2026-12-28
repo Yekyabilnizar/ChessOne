@@ -10,14 +10,23 @@ interface Pose { face: Record<string, number>; head: V3; torso: V3; shrug: numbe
 
 const FACE = ['blink', 'wide', 'squint', 'browDown', 'browUp', 'browSad', 'browL', 'smile', 'grin', 'open', 'frown', 'press', 'pucker'] as const
 // Sisi kanan Jaka ada di x negatif.
-const FOLD_R: Hand = { at: [-.115, .203, .315], dir: [.86, -.12, .3], palm: [.1, -1, -.1], curl: .42 }
-const FOLD_L: Hand = { at: [.125, .182, .3], dir: [-.88, -.06, .28], palm: [.05, -1, 0], curl: .32 }
+const SIT_R: Hand = { at: [-.115, .203, .315], dir: [.86, -.12, .3], palm: [.1, -1, -.1], curl: .42 }
+const SIT_L: Hand = { at: [.125, .182, .3], dir: [-.88, -.06, .28], palm: [.05, -1, 0], curl: .32 }
+
+// Berdiri di panggung: tangan kanan bertumpu pada benteng raksasa di sampingnya, atau kedua tangan lepas.
+const LEAN_R: Hand = { at: [-.565, .245, .06], dir: [-.72, -.42, .3], palm: [-.28, -.95, 0], curl: .3, elbow: [-.35, -.8, -.9] }
+const DOWN_R: Hand = { at: [-.268, .045, .07], dir: [.02, -1, .16], palm: [1, 0, -.12], curl: .5, elbow: [-.45, 0, -1] }
+const DOWN_L: Hand = { at: [.268, .045, .07], dir: [-.02, -1, .16], palm: [-1, 0, -.12], curl: .5, elbow: [.45, 0, -1] }
+export type Stand = 'duduk' | 'tumpu' | 'lepas'
 
 /** Pose dasar tiap suasana; `t` adalah detik sejak suasana itu dimulai. */
-function pose(mood: Mood, t: number): Pose {
-  const s = Math.sin
+function pose(mood: Mood, t: number, stand: Stand): Pose {
+  const s = Math.sin, FOLD_R = stand === 'duduk' ? SIT_R : stand === 'tumpu' ? LEAN_R : DOWN_R, FOLD_L = stand === 'duduk' ? SIT_L : DOWN_L
   switch (mood) {
-    case 'pikir': return {
+    case 'pikir': return stand !== 'duduk' ? {
+      face: { browDown: .4, squint: .25, press: .25, browL: .3 }, head: [.1, -.12 + .05 * s(t * .37), -.05], torso: [.04, -.05, 0], shrug: 0,
+      right: { at: [-.07, .475, .225], dir: [.42, .85, -.12], palm: [.35, .1, -.93], curl: 1.25, index: .75, elbow: [-.5, -1, .3] }, left: { at: [.05, .25, .17], dir: [-.95, .1, .1], palm: [0, .2, -1], curl: .4 },
+    } : {
       face: { browDown: .5, squint: .3, press: .25, browL: .35 + .25 * s(t * .5) }, head: [.13, -.1 + .05 * s(t * .37), -.07], torso: [.1, -.05, -.02], shrug: 0,
       right: { at: [-.075, .455, .235], dir: [.42, .85, -.12], palm: [.35, .1, -.93], curl: 1.25 + .1 * s(t * 1.7), index: .75 + .12 * s(t * 1.7 + 1), elbow: [-.5, -1, .3] },
       left: { at: [.06, .2, .3], dir: [-.95, 0, .1], palm: [0, -1, 0], curl: .3 },
@@ -36,7 +45,7 @@ function pose(mood: Mood, t: number): Pose {
       face: { browUp: .7, browSad: .75, wide: .9, open: .45 }, head: [-.09, .03, -.03], torso: [-.09, 0, 0], shrug: .5,
       right: { at: [-.2, .33, .3], dir: [-.25, .5, .8], palm: [.5, .5, -.4], curl: .22, elbow: [-1, -.6, -.2] }, left: { at: [.2, .3, .3], dir: [.25, .4, .85], palm: [-.5, .55, -.4], curl: .22, elbow: [1, -.6, -.2] },
     }
-    case 'halo': return t > 2.7 ? pose('santai', t) : {
+    case 'halo': return t > 2.7 ? pose('santai', t, stand) : {
       face: { smile: .85, grin: .55, browUp: .3, browSad: .45, squint: .1 }, head: [-.03, .03, .09], torso: [-.02, .02, .02], shrug: 0,
       right: { at: [-.265, .575, .2], dir: [-.05 + .34 * s(t * 8.5), 1, .06], palm: [0, .05, 1], curl: .08, elbow: [-1, -1, 0] }, left: FOLD_L,
     }
@@ -87,6 +96,8 @@ export class Motion {
   private blinkAt = 1 + Math.random() * 2; private eye: V3 = [0, 0, 0]; private eyeNow: V3 = [0, 0, 0]; private nextEye = 0
   private talk = 0; private glanceFor = 0
 
+  constructor(public stand: Stand = 'duduk') {}
+
   setMood(m: Mood) { if (m !== this.mood) { this.mood = m; this.since = 0 } }
   say(text: string) { this.talk = Math.min(4, .4 + text.length * .045) }
   /** Melirik ke suatu arah layar, -1 sampai 1. */
@@ -104,7 +115,7 @@ export class Motion {
     if (this.blinkAt < -.17) this.blinkAt = Math.random() < .14 ? .1 : 1.8 + Math.random() * 3.4
     for (let k = 0; k < 2; k++) this.eyeNow[k] += (this.eye[k] - this.eyeNow[k]) * Math.min(1, dt * 26) // mata bergerak cepat
 
-    const p = pose(this.mood, this.since), goal: number[] = FACE.map((k) => p.face[k] ?? 0)
+    const p = pose(this.mood, this.since, this.stand), goal: number[] = FACE.map((k) => p.face[k] ?? 0)
     goal.push(...p.head, ...p.torso, p.shrug, this.eye[0], this.eye[1])
     for (const h of [p.right, p.left]) goal.push(...h.at, ...v(h.dir).normalize().toArray(), ...v(h.palm).normalize().toArray(), h.curl, h.index ?? h.curl, ...(h.elbow ?? [h === p.right ? -.5 : .5, -.9, -.35]))
     if (!this.x.length) { this.x = goal.slice(); this.vel = goal.map(() => 0) }
@@ -132,7 +143,10 @@ export class Motion {
     // Kepala ikut menoleh ke arah lirikan, lebih lambat daripada mata.
     const nod = talking * Math.sin(t * 4.2) * .035, a = hx - gy * .2 + nod + breath * .008, c = hy + gx * .3 + Math.sin(t * .71) * .012, d = hz + Math.sin(t * .53) * .01
     for (const [n, w] of [['neck01', .2], ['neck02', .15], ['neck03', .15], ['head', .5]] as const) set(n, a * w, c * w, d * w)
-    b.head.scale.setScalar(1.1)
+    // Berdiri: kaki dirapatkan, berat badan sedikit di kaki kiri, ujung sepatu membuka ke luar.
+    const up = this.stand !== 'duduk'
+    b.head.scale.setScalar(up ? 1.07 : 1.1)
+    for (const [s, k] of [['L', 1], ['R', -1]] as const) { set(`upperleg01.${s}`, k < 0 ? -.05 : 0, k * .12, up ? k * -.062 : 0); set(`lowerleg01.${s}`, k < 0 ? .07 : 0, 0, 0); set(`foot.${s}`, k < 0 ? -.02 : 0, k * .1, up ? k * .05 : 0) }
     for (const e of m.eyes) e.rotation.set(-this.eyeNow[1] * .5 + gy * .2 - hx * .55, this.eyeNow[0] * .55 - gx * .3 - hy * .6, 0)
     for (const [s, k] of [['L', 1], ['R', -1]] as const) set(`clavicle.${s}`, 0, 0, k * (shrug * .11 + breath * .008))
     m.root.updateMatrixWorld(true)

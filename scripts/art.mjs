@@ -27,12 +27,11 @@ async function center(png) {
 const dir = process.argv[2]
 mkdirSync('public/art', { recursive: true })
 for (const f of readdirSync(dir).filter((f) => f.endsWith('.png') && f !== 'ikon.png')) {
-  const size = f.includes('board') ? 1280 : f.startsWith('hero') ? null : 256
+  const size = f.includes('board') ? 1280 : 256
   const piece = /-[wb][a-z]\.png$/.test(f)
   let img = sharp(piece ? await center(`${dir}/${f}`) : `${dir}/${f}`).resize(size)
   if (piece) img = sharp(await outline(await img.png().toBuffer(), size))
-  if (f.startsWith('hero')) await sharp(`${dir}/${f}`).extract({ left: 1140, top: 0, width: 1080, height: 1200 }).webp({ quality: 82, alphaQuality: 90, effort: 6 }).toFile(`public/art/${f.replace('.png', '-kecil.webp')}`)
-  await img.webp({ quality: f.startsWith('hero') ? 84 : f.includes('board') ? 80 : 86, alphaQuality: 90, effort: 6 }).toFile(`public/art/${f.replace('.png', '.webp')}`)
+  await img.webp({ quality: f.includes('board') ? 80 : 86, alphaQuality: 90, effort: 6 }).toFile(`public/art/${f.replace('.png', '.webp')}`)
 }
 
 const icon = async (size, fill, radius, file) => {

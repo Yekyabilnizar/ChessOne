@@ -11,6 +11,7 @@
     "test": "vitest run",
     "typecheck": "tsc",
     "art": "node scripts/art.mjs",
+    "art:latar": "node scripts/latar.mjs",
     "android:sync": "vite build && cap sync android"
   },
   "license": "UNLICENSED",

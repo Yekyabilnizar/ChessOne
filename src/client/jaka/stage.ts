@@ -2,55 +2,77 @@
 import * as THREE from 'three'
 import { RoomEnvironment } from 'three/addons/environments/RoomEnvironment.js'
 import { loadModel, type Model } from './model'
+import { buildArena, type Arena, type Rig } from './arena'
 import { Motion } from './motion'
 
-/** Bingkai kamera: titik tengah dan tinggi bidang (meter). `meja` mengikuti kamera art/scenes.py. */
+/** Bingkai kamera: titik tengah dan tinggi bidang (meter). `panggung` diatur oleh arena.ts. */
 const FRAMES = { wajah: { y: .735, h: .37 }, dada: { y: .628, h: .66 } } as const
-export type Frame = keyof typeof FRAMES | 'meja'
-export interface View { canvas: HTMLCanvasElement; frame: Frame; motion: Motion; onDraw?: () => void }
+export type Frame = keyof typeof FRAMES | 'panggung'
+export interface View { canvas: HTMLCanvasElement; frame: Frame; motion: Motion; rig?: Rig; /** Hanya digambar ulang saat ada yang berubah, untuk pemain yang mengurangi gerakan. */ frozen?: boolean; onDraw?: () => void }
 
 const views = new Set<View & { ctx: CanvasRenderingContext2D; seen: boolean; last: number }>()
-let gl: THREE.WebGLRenderer, scene: THREE.Scene, camera: THREE.PerspectiveCamera, model: Model, desk: THREE.Group
+let gl: THREE.WebGLRenderer, scene: THREE.Scene, camera: THREE.PerspectiveCamera, model: Model
 let ready: Promise<void> | null = null, raf = 0
+let arena: Arena | null = null, making: Promise<Arena> | null = null, rim: THREE.DirectionalLight, warm: THREE.DirectionalLight
 
 let key: THREE.DirectionalLight
 
 async function build(full = false) {
   gl = new THREE.WebGLRenderer({ antialias: true, alpha: true, powerPreference: 'low-power' })
-  gl.toneMapping = THREE.NeutralToneMapping; gl.toneMappingExposure = 1.06
+  gl.autoClear = true; gl.toneMapping = THREE.NeutralToneMapping; gl.toneMappingExposure = 1.06
   gl.shadowMap.enabled = true; gl.shadowMap.type = THREE.PCFShadowMap
   scene = new THREE.Scene(); camera = new THREE.PerspectiveCamera(16, 1, .5, 12)
   const pm = new THREE.PMREMGenerator(gl)
   scene.environment = pm.fromScene(new RoomEnvironment(), .04).texture; scene.environmentIntensity = .42; pm.dispose()
   key = new THREE.DirectionalLight('#fff0df', 2.7); key.position.set(-1.3, 1.9, 2.1); key.target.position.set(0, .55, .05)
   key.castShadow = true; Object.assign(key.shadow.camera, { left: -.5, right: .5, top: .5, bottom: -.5, near: 1, far: 5 }); key.shadow.mapSize.set(2048, 2048); key.shadow.normalBias = .004; key.shadow.radius = 5
-  const rim = new THREE.DirectionalLight('#b9d2ff', 3.6); rim.position.set(1.7, 1.5, -1.5); rim.target.position.set(0, .6, 0)
-  const warm = new THREE.DirectionalLight('#ffd9a8', 2.2); warm.position.set(-1.8, 1, -1.2); warm.target.position.set(0, .6, 0)
+  rim = new THREE.DirectionalLight('#b9d2ff', 3.6); rim.position.set(1.7, 1.5, -1.5); rim.target.position.set(0, .6, 0)
+  warm = new THREE.DirectionalLight('#ffd9a8', 2.2); warm.position.set(-1.8, 1, -1.2); warm.target.position.set(0, .6, 0)
   scene.add(key, key.target, rim, rim.target, warm, warm.target)
   model = await loadModel()
   scene.add(model.root); model.suit(suit)
   // Browser tanpa akselerasi grafis menggambar dengan prosesor: langsung pakai versi ringan tanpa menunggu pengukuran.
   const ctx = gl.getContext(), info = ctx.getExtension('WEBGL_debug_renderer_info')
   if (!full && /swiftshader|llvmpipe|software|basic render/i.test(String(ctx.getParameter(info ? info.UNMASKED_RENDERER_WEBGL : ctx.RENDERER)))) { lighten(); level = 3 }
-  // Meja tak terlihat: menutupi badan di balik meja dan menerima bayangan tangan.
-  desk = new THREE.Group()
-  const top = new THREE.PlaneGeometry(4, 1.2).rotateX(-Math.PI / 2).translate(0, .163, .74)
-  const hide = new THREE.Mesh(top, new THREE.MeshBasicMaterial({ colorWrite: false })), shade = new THREE.Mesh(top, new THREE.ShadowMaterial({ opacity: .55, polygonOffset: true, polygonOffsetFactor: -1 }))
-  hide.renderOrder = -1; shade.receiveShadow = true
-  desk.add(hide, shade); scene.add(desk)
+}
+
+/** Panggung baru dibuat saat pertama kali diperlukan. */
+const openArena = () => (making ??= buildArena(Math.min(8, gl.capabilities.getMaxAnisotropy())).then((a) => { arena = a; a.group.visible = false; scene.add(a.group); if (level > 0) a.plain(); return a }))
+
+/** Cahaya studio untuk Jaka setengah badan, atau cahaya latar panggung. */
+let lit = ''
+function relight(name: string) {
+  if (name === lit) return
+  lit = name
+  const c = key.shadow.camera, l = name ? arena!.light : null, wide = l ? 2.6 : .5
+  Object.assign(c, { left: -wide, right: wide, top: wide, bottom: -wide, near: l ? .5 : 1, far: l ? 12 : 5 }); c.updateProjectionMatrix(); key.shadow.normalBias = l ? .014 : .004
+  if (l) {
+    key.color.set(l.key); key.intensity = l.front; key.position.set(-2.4, 3.4, 4.4); key.target.position.set(0, -.3, -.8)
+    rim.color.set(l.sun); rim.intensity = l.power; rim.position.set(...l.from); rim.target.position.set(0, 0, 0)
+    warm.color.set(l.sky); warm.intensity = l.cool; warm.position.set(-l.from[0], 1.4, -2); warm.target.position.set(0, 0, 0); scene.environmentIntensity = l.env
+  } else {
+    key.color.set('#fff0df'); key.intensity = 2.7; key.position.set(-1.3, 1.9, 2.1); key.target.position.set(0, .55, .05)
+    rim.color.set('#b9d2ff'); rim.intensity = 3.6; rim.position.set(1.7, 1.5, -1.5); rim.target.position.set(0, .6, 0)
+    warm.color.set('#ffd9a8'); warm.intensity = 2.2; warm.position.set(-1.8, 1, -1.2); warm.target.position.set(0, .6, 0); scene.environmentIntensity = .42
+  }
 }
 
 function draw(v: View & { ctx: CanvasRenderingContext2D }) {
   const { canvas: c } = v, w = c.width, h = c.height, size = gl.getDrawingBufferSize(new THREE.Vector2())
   if (size.x < w || size.y < h) gl.setSize(Math.max(size.x, w), Math.max(size.y, h), false)
-  v.motion.apply(model)
-  desk.visible = v.frame === 'meja'
-  if (v.frame === 'meja') {
-    camera.fov = 53.13; camera.aspect = 1; camera.position.set(0, .703, 2.316); camera.rotation.set(0, 0, 0)
-    camera.setViewOffset(2000, 2000, 560, 705, 880, 880)
+  const rig = arena && v.rig
+  if (rig) v.motion.stand = rig.setup.shot === 'lobi' && Math.abs(rig.spin) < .12 ? 'tumpu' : 'lepas'
+  model.root.rotation.y = 0; v.motion.apply(model)
+  if (rig) model.root.rotation.y = rig.spin
+  model.full(!!rig)
+  if (arena) arena.group.visible = !!rig
+  relight(rig ? rig.setup.scene : '')
+  if (rig) {
+    rig.apply(camera, w / h); arena!.animate(performance.now() / 1000, camera, rig.target)
+    if (arena!.mirrored) arena!.reflect(gl, scene, camera, rig.target, w, h)
   } else {
-    const f = FRAMES[v.frame]
-    camera.clearViewOffset(); camera.fov = 16; camera.aspect = w / h
+    const f = FRAMES[v.frame as keyof typeof FRAMES]
+    camera.near = .5; camera.far = 12; camera.clearViewOffset(); camera.fov = 16; camera.aspect = w / h
     camera.position.set(.1, f.y + .05, f.h / 2 / Math.tan(THREE.MathUtils.degToRad(8)) + .06); camera.lookAt(0, f.y, .06)
   }
   camera.updateProjectionMatrix()
@@ -65,6 +87,8 @@ function draw(v: View & { ctx: CanvasRenderingContext2D }) {
  * Penyesuaian untuk perangkat lambat. Gambar tidak pernah lebih kasar dari layarnya; yang dikurangi berturut-turut:
  * 1 rambut dan bayangan lebih ringan, 2 ketajaman 2x menjadi 1,5x, 3 jumlah gambar per detik.
  */
+const dirty = new Set<HTMLCanvasElement>()
+export const redraw = (c: HTMLCanvasElement) => { dirty.add(c) }
 let level = 0, hold = 0, drew = false, before = 0, since = 0, gaps: number[] = []
 const sharp = () => (level < 2 ? 2 : Math.max(1.5, Math.min(devicePixelRatio || 1, 2)))
 
@@ -72,7 +96,7 @@ const sharp = () => (level < 2 ? 2 : Math.max(1.5, Math.min(devicePixelRatio || 
 function measure(wait = 2000) { since = performance.now() + wait; gaps = [] }
 
 function lighten() {
-  model.light()
+  model.light(); arena?.plain()
   key.shadow.mapSize.set(1024, 1024); key.shadow.map?.dispose(); key.shadow.map = null
 }
 
@@ -98,11 +122,14 @@ function loop(now: number) {
   for (const v of views) {
     if (!v.seen) continue
     // Tampilan kecil cukup 30 gambar per detik; ini menghemat baterai.
+    if (v.frozen && !dirty.has(v.canvas)) continue
     if (now - v.last < (v.canvas.clientWidth > 250 ? 15 : 31)) continue
-    const dpr = sharp(), w = Math.round(v.canvas.clientWidth * dpr), h = Math.round(v.canvas.clientHeight * dpr)
+    // Layar penuh dibatasi 2,6 juta titik supaya tetap lancar di monitor besar.
+    const area = v.canvas.clientWidth * v.canvas.clientHeight, dpr = Math.min(sharp(), Math.sqrt((level > 1 ? 1.3e6 : 2.6e6) / Math.max(1, area))), w = Math.round(v.canvas.clientWidth * dpr), h = Math.round(v.canvas.clientHeight * dpr)
     if (!w || !h) continue
     if (v.canvas.width !== w || v.canvas.height !== h) { v.canvas.width = w; v.canvas.height = h }
-    v.motion.step((now - v.last) / 1000); v.last = now
+    const dt = v.frozen ? 9 : (now - v.last) / 1000
+    dirty.delete(v.canvas); v.motion.step(v.frozen ? .1 : dt); v.rig?.step(dt); v.last = now
     draw(v); drew = true
   }
 }
@@ -114,15 +141,20 @@ export function wear(color: string | null) { suit = color; model?.suit(color) }
 /** Memasang satu tampilan. Mengembalikan fungsi untuk melepasnya. */
 export async function mount(view: View) {
   await (ready ??= build())
+  if (view.rig) await (await openArena()).ready(view.rig.setup)
   const v = { ...view, ctx: view.canvas.getContext('2d')!, seen: true, last: performance.now() }
   const io = new IntersectionObserver(([e]) => { v.seen = e.isIntersecting; v.last = performance.now() })
-  io.observe(view.canvas); views.add(v); measure()
+  io.observe(view.canvas); views.add(v); dirty.add(view.canvas); measure()
   if (!raf) raf = requestAnimationFrame(loop)
   return () => { io.disconnect(); views.delete(v); if (!views.size) { cancelAnimationFrame(raf); raf = 0 } }
 }
 
+/** Mengganti papan, bidak, atau latar panggung yang sedang tampil. */
+export async function dress(rig: Rig, setup: Rig['setup']) { rig.setup = setup; if (making) { await (await making).ready(setup); lit = '?' } }
+
 /** Menggambar satu pose diam, untuk gambar pengganti (scripts/jaka-poster.mjs) dan pemeriksaan. */
-export async function still(canvas: HTMLCanvasElement, frame: Frame, motion: Motion) {
+export async function still(canvas: HTMLCanvasElement, frame: Frame, motion: Motion, rig?: Rig) {
   await (ready ??= build(true))
-  draw({ canvas, frame, motion, ctx: canvas.getContext('2d')! })
+  if (rig) { await (await openArena()).ready(rig.setup); lit = '?'; rig.step(9) }
+  draw({ canvas, frame, motion, rig, ctx: canvas.getContext('2d')! })
 }

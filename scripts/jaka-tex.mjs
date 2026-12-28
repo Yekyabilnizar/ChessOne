@@ -27,7 +27,9 @@ const JACKET = [[0, 0, 174, 396], [328, 0, 674, 398], [405, 690, 682, 1012]], ma
 for (let y = 0; y < 1024; y++) for (let x = 0; x < 1024; x++) {
   const i = (y * 1024 + x) * 3, v = (data[i] + data[i + 1] + data[i + 2]) / 3, weave = ((x + y) % 4 < 2 ? 1.5 : -1.5)
   let rough = .85, dye = 0
-  if (v >= 120 && JACKET.some(([l, t, r, u]) => x >= l && x < r && y >= t && y < u)) { data[i] = 27 + weave; data[i + 1] = 28 + weave; data[i + 2] = 31 + weave; rough = .78; dye = 255 }
+  // Celana dibuat dari kain yang sama dengan jas, hanya sedikit lebih gelap.
+  if (x < 398 && y >= 440 && v < 80) { data[i] = 23 + weave; data[i + 1] = 24 + weave; data[i + 2] = 27 + weave; rough = .8; dye = 235 }
+  else if (v >= 120 && JACKET.some(([l, t, r, u]) => x >= l && x < r && y >= t && y < u)) { data[i] = 27 + weave; data[i + 1] = 28 + weave; data[i + 2] = 31 + weave; rough = .78; dye = 255 }
   else if (v < 80) { data[i] = 15; data[i + 1] = 15; data[i + 2] = 17; rough = .36 }
   map[i + 1] = rough * 255; map[i + 2] = dye
 }
@@ -41,3 +43,4 @@ const lash = await sharp(`${from}/eyelashes_eyelashes01.png`).resize(512, 512).e
 for (let i = 512 * 256 * 4 + 3; i < lash.data.length; i += 4) lash.data[i] *= .3
 await save(sharp(lash.data, { raw: lash.info }), 'lashes', 512)
 await save(sharp(`${from}/teeth_teeth_base.png`).flatten({ background: '#a33' }), 'teeth', 256)
+await save(sharp(`${from}/outfit_shoes04.jpg`).linear(.8, 0), 'shoes', 512, 84)

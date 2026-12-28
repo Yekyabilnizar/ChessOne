@@ -66,7 +66,7 @@ MORPHS = {
 }
 DELTAS = [sum(w * delta(X + k) for k, w in m.items()) for m in MORPHS.values()]
 
-# ---------- Kerangka: tulang wajah dan kaki digabung ke induknya ----------
+# ---------- Kerangka: tulang wajah dan jari kaki digabung ke induknya ----------
 parents = {b['name']: b['parent'] for b in base_meta['bones']}
 heads = {b['name']: b['head'] for b in base_meta['bones']}
 tails = {b['name']: b['tail'] for b in base_meta['bones']}
@@ -74,6 +74,7 @@ KEEP = ['root', 'spine05', 'spine04', 'spine03', 'spine02', 'spine01', 'neck01',
 for s in 'RL':
     KEEP += [f'{b}.{s}' for b in ('clavicle', 'shoulder01', 'upperarm01', 'upperarm02', 'lowerarm01', 'lowerarm02', 'wrist')]
     KEEP += [f'finger{f}-{j}.{s}' for f in range(1, 6) for j in range(1, 4)]
+for s in 'RL': KEEP += [f'{b}.{s}' for b in ('upperleg01', 'lowerleg01', 'foot')]
 def kept(b):
     while b not in KEEP: b = parents[b]
     return b
@@ -121,7 +122,7 @@ def emit(name, corners, uv, pos, skin, morphs, cut=None):
     lo, size = P.min(0), float(np.ptp(P, 0).max())
     part = {'name': name, 'count': len(v), 'lo': lo.tolist(), 'size': size, 'pos': put(np.round((P - lo) / size * 65535), 'u2'), 'uv': put(np.round(np.clip(uv[t], 0, 1) * 65535), 'u2'),
             'joints': put(top, 'u1'), 'weights': put(q, 'u1'), 'weld': put(weld, 'u2'), 'index': put(index, 'u2'), 'morphs': {}}
-    if name in ('skin', 'suit', 'eyes', 'teeth'): shade.append((part, v, pos, np.array([c[0] for c in corners])))
+    if name in ('skin', 'suit', 'shoes', 'eyes', 'teeth'): shade.append((part, v, pos, np.array([c[0] for c in corners])))
     for key, d in zip(MORPHS, morphs):
         d = d[v] / 10; hit = np.nonzero(np.abs(d).max(1) > 5e-5)[0]
         if len(hit): part['morphs'][key] = [put(hit, 'u2'), put(np.round(d[hit] * 1e5), 'i2')]
@@ -141,14 +142,30 @@ sm, sa = load(f'proxies/{SUIT}')
 hidden = set(sa['deleteVerts'].tolist())
 n = len(base['faceVerts']) // 4
 emit('skin', tris([4] * n, base['faceVerts'], base['faceUVs']), base['uvs'].reshape(-1, 2), V, W, DELTAS, lambda vs: not all(v in hidden for v in vs) and above(V[vs]))
-proxy(SUIT, 'suit', above)
+# Setelan ditulis utuh. Segitiga di atas meja ditaruh lebih dulu, supaya tampilan setengah badan cukup menggambar bagian itu.
+pos, skin, mo = fit(sm, sa, DELTAS)
+# Bobot kerangka setelan diratakan antar titik bertetangga, supaya kain di ketiak tidak terlipat tajam saat lengan turun.
+o, pair = 0, []
+for n in sa['faceSizes'].tolist():
+    f = sa['faceVerts'][o:o + n]; pair += [(f[k], f[(k + 1) % n]) for k in range(n)]; o += n
+pair = np.array(pair); pair = np.concatenate([pair, pair[:, ::-1]]).astype(int)
+near = np.bincount(pair[:, 0], minlength=len(pos))[:, None]
+for _ in range(9):
+    mean = np.zeros_like(skin); np.add.at(mean, pair[:, 0], skin[pair[:, 1]])
+    skin = .4 * skin + .6 * mean / np.maximum(near, 1)
+corners = tris(sa['faceSizes'], sa['faceVerts'], sa['faceUVs'])
+tri = [corners[i:i + 3] for i in range(0, len(corners), 3)]
+upper = [above(pos[[c[0] for c in t]]) for t in tri]
+emit('suit', [c for keep in (True, False) for t, u in zip(tri, upper) if u == keep for c in t], sa['uvs'].reshape(-1, 2), pos, skin, mo)
+parts[-1]['upper'] = int(sum(upper)) * 3
+proxy('shoes_shoes04', 'shoes')
 proxy('eyebrows_eyebrow008', 'brows'); proxy('eyelashes_eyelashes01', 'lashes'); proxy('teeth_teeth_base', 'teeth')
 em, ea, ep = proxy('eyes_high-poly', 'eyes')
 # Mata: setengah pertama titik kiri/kanan dipisah menurut sumbu x; pusatnya dipakai untuk melirik.
 eye = {s: (ep[(ep[:, 0] > 0) == (s == 'L')].max(0) + ep[(ep[:, 0] > 0) == (s == 'L')].min(0)) / 20 for s in 'LR'}
 
 # ---------- Bayangan halus (ambient occlusion) per titik ----------
-solid = [(pos / 10, t.reshape(-1, 3)) for part, v, pos, t in shade if part['name'] in ('skin', 'suit')]
+solid = [(pos / 10, t.reshape(-1, 3)) for part, v, pos, t in shade if part['name'] in ('skin', 'suit', 'shoes')]
 at = np.cumsum([0] + [len(p) for p, _ in solid])
 tree = BVHTree.FromPolygons(np.concatenate([p for p, _ in solid]).tolist(), np.concatenate([t + o for (_, t), o in zip(solid, at)]).tolist())
 def normal_of(P, T):

@@ -43,7 +43,7 @@ export interface Profile {
   achievements: Record<string, string>
   board: string
   /** Isi Lemari lainnya; kosong berarti bawaan. Bidak bawaan mengikuti papan. */
-  pieces?: string; suit?: string; frame?: string; title?: string
+  pieces?: string; suit?: string; scene?: string; frame?: string; title?: string
   /** Teka-teki harian: hari terakhir yang dijawab (nomor hari), beruntun, dan jumlahnya. */
   puzzle?: { last: number; streak: number; best: number; solved: number }
   /** Jumlah turnamen yang dijuarai. */
@@ -235,6 +235,13 @@ export const SUITS: Suit[] = [
   { id: 'arang', name: 'Abu Arang', level: 8, color: '#4a4e55' },
   { id: 'gading', name: 'Putih Gading', level: 12, color: '#d9d3c4' },
 ]
+export interface Scene { id: string; name: string; level: number; blurb: string }
+/** Latar panggung di lobi, terbuka berdasarkan level. */
+export const SCENES: Scene[] = [
+  { id: 'senja', name: 'Senja di Gapura', level: 1, blurb: 'Matahari turun di balik gunung dan candi bentar.' },
+  { id: 'fajar', name: 'Fajar Berkabut', level: 3, blurb: 'Kabut pagi masih menutupi lautan pasir.' },
+  { id: 'malam', name: 'Malam Berbintang', level: 7, blurb: 'Bulan terang dan bintang di atas kawah.' },
+]
 export interface Frame { id: string; name: string; badges: number }
 /** Bingkai profil, terbuka berdasarkan jumlah pencapaian. */
 export const FRAMES: Frame[] = [
@@ -244,7 +251,7 @@ export const FRAMES: Frame[] = [
 export const badgeCount = (p: Pick<Profile, 'achievements'>) => Object.keys(p.achievements).length
 export const titleName = (id?: string | null) => ACHIEVEMENTS.find((a) => a.id === id)?.name ?? null
 
-export const GEAR = ['board', 'pieces', 'suit', 'frame', 'title'] as const
+export const GEAR = ['board', 'pieces', 'suit', 'scene', 'frame', 'title'] as const
 export type Gear = (typeof GEAR)[number]
 /** Apakah barang ini sudah menjadi milik pemain. Teks kosong berarti kembali ke bawaan. */
 export function owns(p: Profile, slot: Gear, id: string): boolean {
@@ -252,8 +259,19 @@ export function owns(p: Profile, slot: Gear, id: string): boolean {
   if (id === '') return true
   if (slot === 'pieces') return skinUnlocked(p, id)
   if (slot === 'suit') return SUITS.some((s) => s.id === id && levelOf(p.xp) >= s.level)
+  if (slot === 'scene') return SCENES.some((s) => s.id === id && levelOf(p.xp) >= s.level)
   if (slot === 'frame') return FRAMES.some((f) => f.id === id && badgeCount(p) >= f.badges)
   return !!p.achievements[id] && !!titleName(id)
+}
+
+/** Kelangkaan barang, dari yang paling mudah didapat. */
+export const RARITIES = ['Umum', 'Langka', 'Epik', 'Legendaris'] as const
+const RARE_TITLES: Record<string, number> = { debut: 0, menang1: 0, teka1: 0, online: 0, menang50: 3, empu: 3, raja: 3, teka30: 3, menang10: 2, juara: 2, level10: 2, kudamat: 2, teka7: 2 }
+export function rarity(slot: Gear, id: string): number {
+  if (slot === 'title') return id ? RARE_TITLES[id] ?? 1 : 0
+  const list: { id: string }[] = slot === 'suit' ? SUITS : slot === 'scene' ? SCENES : slot === 'frame' ? FRAMES : TIERS.map((t) => t.skin)
+  const i = list.findIndex((x) => x.id === id)
+  return slot === 'scene' ? [0, 1, 3][i] ?? 0 : Math.max(0, Math.min(3, Math.floor(i / (list.length / 4))))
 }
 
 /* ---------- Teka-teki harian ---------- */

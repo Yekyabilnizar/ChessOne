@@ -15,7 +15,8 @@ Main di https://chessone.getcomput.com
 - **Teman dan klub**: tambah teman lewat kode, lihat siapa yang online, tantang langsung, dan bandingkan poin pekanan antaranggota klub.
 - **Teka-teki**: satu soal skakmat setiap hari dengan hitungan hari beruntun, dan ratusan soal latihan.
 - **Putar ulang**: setiap pertandingan bisa diputar ulang, dianalisis, dibagikan lewat tautan, dan disalin sebagai PGN.
-- **Lemari**: papan, set bidak, jas Jaka, bingkai profil, dan gelar yang bisa dipadukan.
+- **Lobi 3D**: Jaka berdiri di papan raksasa dengan bidak dan latar yang sedang dipakai; geser untuk memutarnya.
+- **Lemari**: jas Jaka, papan, set bidak, latar lobi, bingkai profil, dan gelar, dengan empat tingkat kelangkaan. Semuanya langsung dicoba di panggung 3D.
 - **Profil**: statistik, grafik CP, 20 pencapaian, dan riwayat pertandingan.
 - **Offline**: hasil main offline disimpan di perangkat dan dikirim saat tersambung lagi.
 
@@ -72,20 +73,23 @@ Server menyimpan antrean dan pertandingan yang berjalan di memori, jadi jalankan
 - `src/client`: tampilan (React). Gaya bidak bisa dipilih: 3D atau 2D.
 - `src/server`: akun, pertandingan online (WebSocket), dan database.
 - `android`: proyek Android (Capacitor).
-- `art`: model 3D bidak, bahan papan, meja di beranda, dan Jaka, dibuat lewat Python.
-- `src/client/jaka`: model Jaka, gerakannya (`motion.ts`), dan panggung three.js (`stage.ts`).
+- `art`: model 3D bidak, bahan papan, latar lobi, dan Jaka, dibuat lewat Python.
+- `src/client/jaka`: model Jaka, gerakannya (`motion.ts`), tampilan three.js (`stage.ts`), dan panggung lobi (`arena.ts`).
 
 ## Membuat ulang gambar
 
 Gambar jadi sudah ada di `public/art`. Untuk mengubah bentuk, bahan, atau menambah papan (Python 3.13):
 
 ```bash
-pip install bpy numpy scikit-image pillow
+pip install bpy numpy scikit-image pillow opencv-python-headless
 mkdir render
 python -c "import sys; sys.path.insert(0, 'art'); import pieces; pieces.save_models('render/model.blend')"
 python art/skins.py render/model.blend render
-python art/scenes.py render/model.blend render
+python art/icon.py render/model.blend render
 npm run art render
+python art/panggung.py render/model.blend src/client/jaka/bidak.bin
+python art/latar.py render/model.blend render-latar
+npm run art:latar render-latar
 ```
 
 Jaka dibangun dari data manusia MakeHuman berlisensi CC0 (bebas dipakai, juga untuk komersial), yang diambil dari paket npm `ara3d-data`:
