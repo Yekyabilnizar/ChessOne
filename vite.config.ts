@@ -24,7 +24,8 @@ export default defineConfig({
           { src: '/icon-maskable.png', sizes: '512x512', type: 'image/png', purpose: 'maskable' },
         ],
       },
-      workbox: { globPatterns: ['**/*.{js,css,html,png,webp,woff2,bin}'], navigateFallbackDenylist: [/^\/api\//, /^\/auth\//, /^\/ws/, /^\/healthz/] },
+      // Tanpa kedua pengaturan ini, versi baru baru dipakai setelah semua tab ditutup. Pemuatan ulangnya diatur src/client/fresh.ts.
+      workbox: { skipWaiting: true, clientsClaim: true, globPatterns: ['**/*.{js,css,html,png,webp,woff2,bin}'], navigateFallbackDenylist: [/^\/api\//, /^\/auth\//, /^\/ws/, /^\/healthz/] },
     }),
     ...(demo ? [viteSingleFile()] : []),
   ],

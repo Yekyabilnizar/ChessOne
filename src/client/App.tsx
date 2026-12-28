@@ -3,6 +3,7 @@ import { BOT_LEVELS } from '../shared/engine'
 import { cleanName, SUITS, type Color, type Mode } from '../shared/progress'
 import { CLASSIC_MINUTES, RANKED_MINUTES } from '../shared/protocol'
 import { native, serverUrl } from './env'
+import { setPlaying } from './fresh'
 import { LocalGame, OnlineGame, savedGame, type LocalSetup } from './Game'
 import { Arena, useStage, useWide } from './Arena'
 import { Jaka } from './Jaka'
@@ -161,6 +162,8 @@ export function App() {
   // Jas Jaka mengikuti pilihan di Lemari.
   useEffect(() => { const w = SUITS.find((x) => x.id === profile?.suit); void import('./jaka/stage').then((x) => x.wear(w && w.id !== 'hitam' ? w.color : null)) }, [profile?.suit])
   useEffect(() => { if (lobby.game) { setSheet(null); setLocal(null) } }, [lobby.game?.id])
+
+  useEffect(() => setPlaying(!!lobby.game || !!local), [!!lobby.game, !!local])
 
   const startLocal = (setup: LocalSetup, resume: ReturnType<typeof savedGame> = null) => { setSheet(null); scrollTo(0, 0); setLocal({ setup, resume, key: Date.now() }) }
   let view
