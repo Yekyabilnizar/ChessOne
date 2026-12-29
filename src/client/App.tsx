@@ -169,7 +169,7 @@ export function App() {
   const [left, setLeft] = useState<string | null>(null)
   const inRoom = !!lobby.wait || (!!lobby.room && left !== lobby.room.code)
   useEffect(() => { if (inRoom) { setSheet(null); scrollTo(0, 0) } }, [inRoom])
-  useEffect(() => setPlaying(!!lobby.game || !!local || inRoom), [!!lobby.game, !!local, inRoom])
+  useEffect(() => setPlaying(!!lobby.game || !!local || !!lobby.wait), [!!lobby.game, !!local, !!lobby.wait]) // room milik sendiri aman dimuat ulang, server menyimpannya
 
   const startLocal = (setup: LocalSetup, resume: ReturnType<typeof savedGame> = null) => { setSheet(null); scrollTo(0, 0); setLocal({ setup, resume, key: Date.now() }) }
   let view

@@ -2,6 +2,7 @@ import { useSyncExternalStore } from 'react'
 import type { ClientMsg, GameView, Seat, ServerMsg } from '../shared/protocol'
 import type { Gain, Mode } from '../shared/progress'
 import { serverUrl } from './env'
+import { checkNow } from './fresh'
 import { getState, setServerProfile, toast } from './store'
 
 export interface Lobby {
@@ -80,7 +81,7 @@ export function disconnect() { wanted = false; outbox = []; ws?.close(); ws = nu
 function receive(m: ServerMsg) {
   switch (m.t) {
     case 'ready':
-      tries = 0
+      tries = 0; checkNow()
       set({ link: 'on', online: m.online })
       for (const x of outbox.splice(0)) send(x)
       return
