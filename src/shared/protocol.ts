@@ -21,7 +21,7 @@ export interface GameView {
 }
 export const EMOTES = ['Selamat bertanding', 'Langkah bagus', 'Menarik', 'Hampir saja', 'Terima kasih', 'Main lagi?'] as const
 export const CLASSIC_MINUTES = [3, 10, 30] as const
-export const RANKED_MINUTES = 10
+export const RANKED_MINUTES = 30
 
 export interface Seek { id: string; mode: Mode; minutes: number; name: string; level: number }
 
