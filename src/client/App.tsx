@@ -4,7 +4,7 @@ import { cleanName, SUITS, type Color, type Mode } from '../shared/progress'
 import { CLASSIC_MINUTES, RANKED_MINUTES } from '../shared/protocol'
 import { native, serverUrl } from './env'
 import { setPlaying } from './fresh'
-import { LocalGame, OnlineGame, savedGame, type LocalSetup } from './Game'
+import { LocalGame, OnlineGame, RoomPage, savedGame, type LocalSetup } from './Game'
 import { Arena, useStage, useWide } from './Arena'
 import { Jaka } from './Jaka'
 import { answer, cancelLobby, connect, disconnect, send, useLobby } from './net'
@@ -50,6 +50,9 @@ function Login() {
   )
 }
 
+/** Menerima kode yang ditempel dengan spasi, atau seluruh tautan undangan. */
+const tidy = (v: string) => (/gabung=(\w{5})/i.exec(v)?.[1] ?? v.replace(/[^a-z0-9]/gi, '').slice(0, 5)).toUpperCase()
+const INVITED = 'chessone.undangan'
 function ClassicSheet({ onClose, onLocal }: { onClose: () => void; onLocal: (s: LocalSetup) => void }) {
   const { net } = useStore()
   const [way, setWay] = useState<'bot' | 'duo' | 'online' | 'friend'>('bot')
@@ -73,7 +76,7 @@ function ClassicSheet({ onClose, onLocal }: { onClose: () => void; onLocal: (s: 
           <button type="button" className="btn gold wide" onClick={() => { connect(); send({ t: 'room', minutes }); onClose() }}>Buat kode baru</button>
           <form onSubmit={(e) => { e.preventDefault(); connect(); send({ t: 'join', code }) }}>
             <label htmlFor="code">Punya kode dari teman?</label>
-            <div className="join"><input id="code" className="code" placeholder="ABCDE" maxLength={5} autoCapitalize="characters" autoComplete="off" value={code} onChange={(e) => setCode(e.target.value.toUpperCase())} /><button type="submit" className="btn plain" disabled={code.trim().length !== 5}>Gabung</button></div>
+            <div className="join"><input id="code" className="code" placeholder="ABCDE" autoCapitalize="characters" autoComplete="off" value={code} onChange={(e) => setCode(tidy(e.target.value))} /><button type="submit" className="btn plain" disabled={code.trim().length !== 5}>Gabung</button></div>
           </form></>}
       </>)}
     </Modal>
@@ -92,15 +95,9 @@ function RankedSheet({ onClose }: { onClose: () => void }) {
 }
 
 function Waiting() {
-  const { queue, room, dare, online, link } = useLobby()
+  const { queue, dare, online, link } = useLobby()
   const [now, setNow] = useState(Date.now())
   useEffect(() => { const t = setInterval(() => setNow(Date.now()), 500); return () => clearInterval(t) }, [])
-  if (room) return (
-    <Modal title="Undang teman" onClose={cancelLobby} className="small wait">
-      <Jaka mood="halo" /><p>Minta temanmu memilih Classic, Undang teman, lalu memasukkan kode ini.</p><output>{room.code}</output>
-      <button type="button" className="btn gold wide" onClick={() => navigator.clipboard.writeText(room.code).then(() => toast('Kode disalin'), () => toast('Tidak bisa menyalin. Salin kodenya manual.'))}><Icon n="copy" />Salin kode</button>
-    </Modal>
-  )
   if (dare) return (
     <Modal title={`Menunggu ${dare.name}`} onClose={cancelLobby} className="small wait">
       <Jaka mood="pikir" /><p>Tantangan classic {dare.minutes} menit sudah dikirim. Papannya terbuka begitu diterima.</p>
@@ -136,12 +133,16 @@ export function App() {
   const incoming = useFriends()?.incoming.length ?? 0
   useFriendSync()
   const [sheet, setSheet] = useState<Mode | null>(null)
+  const [invited, setInvited] = useState(() => sessionStorage.getItem(INVITED))
   const [local, setLocal] = useState<{ setup: LocalSetup; resume: ReturnType<typeof savedGame>; key: number } | null>(null)
 
   useEffect(() => {
     const on = () => {
       const m = /^#login=([\w-]+)$/.exec(location.hash)
       if (m) { history.replaceState(null, '', '#main'); void finishGoogle(m[1]) }
+      // Tautan undangan: kodenya disimpan dulu, karena pemain baru harus masuk sebelum bisa bergabung.
+      const j = /^#gabung=(\w{5})$/.exec(location.hash)
+      if (j) { history.replaceState(null, '', '#main'); sessionStorage.setItem(INVITED, j[1].toUpperCase()); setInvited(j[1].toUpperCase()) }
       setRoute(routeNow())
       scrollTo(0, 0)
     }
@@ -159,11 +160,16 @@ export function App() {
   }, [])
   // Koneksi tanding hanya dibuka saat masuk; server akan mengirim ulang pertandingan yang belum selesai.
   useEffect(() => { if (token && net === 'online') connect(); if (!token) disconnect() }, [token, net])
+  useEffect(() => { if (!invited || !token || net !== 'online') return; sessionStorage.removeItem(INVITED); setInvited(null); connect(); send({ t: 'join', code: invited }) }, [invited, token, net])
   // Jas Jaka mengikuti pilihan di Lemari.
   useEffect(() => { const w = SUITS.find((x) => x.id === profile?.suit); void import('./jaka/stage').then((x) => x.wear(w && w.id !== 'hitam' ? w.color : null)) }, [profile?.suit])
   useEffect(() => { if (lobby.game) { setSheet(null); setLocal(null) } }, [lobby.game?.id])
 
-  useEffect(() => setPlaying(!!lobby.game || !!local), [!!lobby.game, !!local])
+  // Keluar dari room tidak menutupnya: kodenya tetap berlaku dan bisa dibuka lagi dari lobi.
+  const [left, setLeft] = useState<string | null>(null)
+  const inRoom = !!lobby.wait || (!!lobby.room && left !== lobby.room.code)
+  useEffect(() => { if (inRoom) { setSheet(null); scrollTo(0, 0) } }, [inRoom])
+  useEffect(() => setPlaying(!!lobby.game || !!local || inRoom), [!!lobby.game, !!local, inRoom])
 
   const startLocal = (setup: LocalSetup, resume: ReturnType<typeof savedGame> = null) => { setSheet(null); scrollTo(0, 0); setLocal({ setup, resume, key: Date.now() }) }
   let view
@@ -171,6 +177,7 @@ export function App() {
   else if (!profile) view = <Login />
   else if (lobby.game) view = <OnlineGame key={lobby.game.id} onExit={() => scrollTo(0, 0)} onRequeue={() => setSheet(lobby.game!.mode)} />
   else if (local) view = <LocalGame key={local.key} setup={local.setup} resume={local.resume} onExit={() => { setLocal(null); scrollTo(0, 0) }} onAgain={() => startLocal({ ...local.setup, color: local.setup.color === 'w' && local.setup.kind === 'bot' ? 'b' : 'w' })} />
+  else if (inRoom) view = <RoomPage onLeave={() => { if (lobby.room) { setLeft(lobby.room.code); toast('Room tetap terbuka. Kodenya masih berlaku.') } else cancelLobby() }} />
   else view = (
     <>
       <nav className="tabs">
@@ -180,7 +187,7 @@ export function App() {
         <span className={`net ${net}`}>{net === 'online' ? 'Online' : net === 'connecting' ? 'Menyambung…' : 'Offline'}</span>
       </nav>
       <main>
-        {tab === 'main' && <Lobby onPlay={setSheet} onResume={() => { const g = savedGame(); if (g) startLocal(g.setup, g) }} />}
+        {tab === 'main' && <Lobby room={lobby.room?.code} onRoom={() => setLeft(null)} onPlay={setSheet} onResume={() => { const g = savedGame(); if (g) startLocal(g.setup, g) }} />}
         {tab === 'tekateki' && <PuzzlePage />}
         {tab === 'komunitas' && <Community part={route.part} open={route.open} onRanked={() => setSheet('ranked')} />}
         {tab === 'lemari' && <Wardrobe />}
@@ -189,7 +196,7 @@ export function App() {
     </>
   )
   // Panggung tetap terpasang di antara lobi, garasi, dan profil; halaman lain dan pertandingan tidak memakainya.
-  const staged = !(route.replay && !lobby.game) && !(profile && (lobby.game || local)) && (!profile || tab === 'main' || tab === 'lemari' || tab === 'profil')
+  const staged = !(route.replay && !lobby.game) && !(profile && (lobby.game || local || inRoom)) && (!profile || tab === 'main' || tab === 'lemari' || tab === 'profil')
   return (
     <>
       {staged && <Arena />}

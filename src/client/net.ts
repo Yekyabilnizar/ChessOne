@@ -9,6 +9,8 @@ export interface Lobby {
   online: number
   queue: { mode: Mode; since: number; botAt: number } | null
   room: { code: string; minutes: number } | null
+  /** Menunggu pembuat room tersambung lagi. */
+  wait: { name: string; minutes: number; code: string } | null
   /** `at` mencatat kapan jam diterima, supaya hitungan mundur tidak bergantung pada jam perangkat. */
   game: (GameView & { at: number }) | null
   gain: Gain | null
@@ -21,7 +23,7 @@ export interface Lobby {
   /** Sama, untuk turnamen yang kamu ikuti. */
   cups: number
 }
-const idle: Lobby = { link: 'off', online: 0, queue: null, room: null, game: null, gain: null, emote: null, dare: null, invite: null, social: 0, cups: 0 }
+const idle: Lobby = { link: 'off', online: 0, queue: null, room: null, wait: null, game: null, gain: null, emote: null, dare: null, invite: null, social: 0, cups: 0 }
 let lobby = idle
 const subs = new Set<() => void>()
 const set = (n: Partial<Lobby>) => { lobby = { ...lobby, ...n }; subs.forEach((f) => f()) }
@@ -31,8 +33,10 @@ let ws: WebSocket | null = null
 let wanted = false
 let tries = 0
 let outbox: ClientMsg[] = []
+let joining = ''
 
 export function send(m: ClientMsg) {
+  if (m.t === 'join') joining = m.code
   if (ws?.readyState === 1 && lobby.link === 'on') ws.send(JSON.stringify(m))
   else outbox.push(m)
 }
@@ -48,12 +52,29 @@ export function connect() {
   sock.onmessage = (e) => receive(JSON.parse(e.data))
   sock.onclose = (e) => {
     if (ws === sock) ws = null
-    set({ link: 'off', queue: null, room: null, dare: null, invite: null })
+    const stay = e.code !== 4000 && e.code !== 4001
+    // Room tetap terbuka di server; kode dan yang menunggu dipulihkan setelah tersambung lagi.
+    if (stay && lobby.wait) outbox.push({ t: 'join', code: lobby.wait.code })
+    set({ link: 'off', queue: null, dare: null, invite: null, ...(!stay && { room: null, wait: null }) })
     if (e.code === 4000) { wanted = false; outbox = []; set({ game: null }); return toast('ChessOne dibuka di perangkat atau tab lain.') }
     if (e.code === 4001) { wanted = false; outbox = []; return }
     if (wanted) setTimeout(() => { if (wanted) connect() }, Math.min(8000, 500 * 2 ** tries++))
   }
 }
+/** Kembali dari aplikasi lain: sambung ulang saat itu juga. Koneksi yang lama tertidur sering sudah mati tanpa tanda. */
+let hid = 0
+document.addEventListener('visibilitychange', () => {
+  if (document.hidden) { hid = Date.now(); return }
+  if (!wanted) return
+  tries = 0
+  if (ws && Date.now() - hid > 20000 && !lobby.game?.over && !lobby.queue) {
+    const old = ws
+    old.onclose = old.onmessage = old.onopen = null; ws = null; old.close()
+    if (lobby.wait) outbox.push({ t: 'join', code: lobby.wait.code })
+    set({ link: 'off' })
+  }
+  if (!ws) connect()
+})
 export function disconnect() { wanted = false; outbox = []; ws?.close(); ws = null; set(idle) }
 
 function receive(m: ServerMsg) {
@@ -64,19 +85,20 @@ function receive(m: ServerMsg) {
       for (const x of outbox.splice(0)) send(x)
       return
     case 'queued': return set({ queue: { mode: m.mode, since: Date.now(), botAt: Date.now() + m.botAfterMs }, room: null, dare: null })
-    case 'room': return set({ room: { code: m.code, minutes: m.minutes }, queue: null, dare: null })
+    case 'room': return set({ room: { code: m.code, minutes: m.minutes }, queue: null, wait: null, dare: null })
+    case 'waiting': return set({ wait: { name: m.name, minutes: m.minutes, code: joining }, queue: null, room: null, dare: null })
     case 'challenging': return set({ dare: { name: m.name, minutes: m.minutes }, queue: null, room: null })
     case 'challenged': return set({ invite: { from: m.from, seat: m.seat, minutes: m.minutes } })
     case 'withdrawn': if (lobby.invite?.from === m.from) { set({ invite: null }); toast('Tantangannya sudah dibatalkan') } return
     case 'cup': set({ cups: lobby.cups + 1 }); if (m.text) toast(m.text); return
     case 'social': set({ social: lobby.social + 1 }); if (m.text) toast(m.text); return
-    case 'idle': return set({ queue: null, room: null, dare: null })
-    case 'game': return set({ game: { ...m.game, at: Date.now() }, queue: null, room: null, dare: null, invite: null, ...(m.game.id !== lobby.game?.id && { gain: null, emote: null }) })
+    case 'idle': return set({ queue: null, room: null, wait: null, dare: null })
+    case 'game': return set({ game: { ...m.game, at: Date.now() }, queue: null, room: null, wait: null, dare: null, invite: null, ...(m.game.id !== lobby.game?.id && { gain: null, emote: null }) })
     case 'result': setServerProfile(m.profile); if (lobby.game?.id === m.id) set({ gain: m.gain }); return
     case 'emote': return set({ emote: { n: m.n, at: Date.now() } })
-    case 'error': return toast(m.text)
+    case 'error': if (lobby.wait) set({ wait: null }); return toast(m.text)
   }
 }
-export const cancelLobby = () => { outbox = []; send({ t: 'cancel' }); set({ queue: null, room: null, dare: null }) }
+export const cancelLobby = () => { outbox = []; send({ t: 'cancel' }); set({ queue: null, room: null, wait: null, dare: null }) }
 export const answer = (ok: boolean) => { const i = lobby.invite; if (i) { send({ t: 'answer', from: i.from, ok }); set({ invite: null }) } }
 export const leaveGame = () => { if (lobby.game?.over) send({ t: 'leave' }); set({ game: null, gain: null, emote: null }) }

@@ -6,7 +6,7 @@ import type { Store } from './db'
 import { CLASSIC_MINUTES, EMOTES, RANKED_MINUTES, type ClientMsg, type GameView, type Seat, type ServerMsg, type Status } from '../shared/protocol'
 import { levelOf, naturalEnd, uciToMove, type Color, type EndReason, type Mode, type Profile } from '../shared/progress'
 
-interface Client { ws: WebSocket; id: string; seat: Seat; game: Game | null; queue: string | null; queuedAt: number; room: string | null; dare: { to: string; minutes: number } | null }
+interface Client { ws: WebSocket; id: string; seat: Seat; game: Game | null; queue: string | null; queuedAt: number; room: string | null; /** Pembuat room yang sedang ditunggu. */ wait: string | null; dare: { to: string; minutes: number } | null }
 interface Player { id: string | null; seat: Seat; away: NodeJS.Timeout | null; isAway: boolean }
 interface Game {
   id: string; mode: Mode; minutes: number; chess: Chess; moves: string[]; fens: string[]
@@ -15,7 +15,7 @@ interface Game {
   drawOffer: Color | null; over: GameView['over']; rematchBy: Color | null; botLevel: number
   cup: GameView['cup']
 }
-export interface HubOptions { botAfterMs?: number; awayMs?: number; botDelayMs?: number; onCup?: (cup: string, game: string, winner: string | null) => Promise<void> }
+export interface HubOptions { botAfterMs?: number; awayMs?: number; botDelayMs?: number; beatMs?: number; onCup?: (cup: string, game: string, winner: string | null) => Promise<void> }
 
 const other = (c: Color): Color => (c === 'w' ? 'b' : 'w')
 const seatOf = (p: Profile): Seat => ({ name: p.name, level: levelOf(p.xp), cp: p.cp, bot: false })
@@ -28,11 +28,12 @@ function canMate(chess: Chess, color: Color) {
 }
 
 export function createHub(store: Store, bot: Bot, opts: HubOptions = {}) {
-  const botAfterMs = opts.botAfterMs ?? 15000, awayMs = opts.awayMs ?? 45000, botDelayMs = opts.botDelayMs ?? 700
+  const botAfterMs = opts.botAfterMs ?? 15000, awayMs = opts.awayMs ?? 45000, botDelayMs = opts.botDelayMs ?? 700, beatMs = opts.beatMs ?? 20000
   const clients = new Map<string, Client>()
   const live = new Map<string, Game>()
   const queues = new Map<string, Client[]>()
-  const rooms = new Map<string, { host: Client; minutes: number }>()
+  /** Teman yang menunggu pembuat room tersambung lagi. */
+  const waits = new Map<string, Client>()
 
   const send = (c: Client | undefined, m: ServerMsg) => { if (c && c.ws.readyState === 1) c.ws.send(JSON.stringify(m)) }
   const clientOf = (p: Player) => (p.id ? clients.get(p.id) : undefined)
@@ -55,11 +56,37 @@ export function createHub(store: Store, bot: Bot, opts: HubOptions = {}) {
     }
   }
 
-  function leaveLobby(c: Client) {
+  /** `keep` untuk koneksi yang putus: room miliknya tetap terbuka. */
+  function leaveLobby(c: Client, keep = false) {
     if (c.queue) queues.set(c.queue, (queues.get(c.queue) ?? []).filter((x) => x !== c))
-    if (c.room) rooms.delete(c.room)
+    if (c.room && !keep) void store.closeRoom(c.room).catch((e) => console.error('Gagal menutup room:', e))
+    if (c.wait && waits.get(c.wait) === c) waits.delete(c.wait)
     if (c.dare) send(clients.get(c.dare.to), { t: 'withdrawn', from: c.id })
-    c.queue = null; c.room = null; c.dare = null
+    c.queue = null; c.room = null; c.wait = null; c.dare = null
+  }
+
+  /** Memastikan perangkat benar-benar masih tersambung; HP yang tertidur bisa tampak online padahal sudah tidak menjawab. */
+  const awake = (c: Client) => new Promise<boolean>((done) => {
+    const t = setTimeout(() => { c.ws.off('pong', ok); done(false) }, 2500), ok = () => { clearTimeout(t); done(true) }
+    c.ws.once('pong', ok); c.ws.ping()
+  })
+
+  async function join(c: Client, code: string) {
+    const room = await store.room('code', code), free = () => clients.get(c.id) === c && !(c.game && !c.game.over)
+    if (!room) return send(c, { t: 'error', text: 'Kode tidak ditemukan. Mungkin sudah dipakai, dibatalkan, atau lewat 24 jam. Minta kode baru.' })
+    if (room.host === c.id) return send(c, { t: 'error', text: 'Ini kode milikmu sendiri. Temanmu harus membukanya dengan akun lain.' })
+    const host = clients.get(room.host)
+    if (host && !(await awake(host))) host.ws.terminate()
+    if (!free()) return
+    const now = clients.get(room.host)
+    if (!now || (now === host && now.ws.readyState !== 1)) {
+      leaveLobby(c); c.wait = room.host; waits.set(room.host, c)
+      return send(c, { t: 'waiting', name: room.name, minutes: room.minutes })
+    }
+    if (now.game && !now.game.over) return send(c, { t: 'error', text: `${room.name} sedang bertanding. Coba lagi sebentar.` })
+    if (!(await store.closeRoom(code))) return send(c, { t: 'error', text: 'Kode ini baru saja dipakai pemain lain.' })
+    if (now.room === code) now.room = null
+    void begin('classic', room.minutes, now, c)
   }
 
   async function begin(mode: Mode, minutes: number, a: Client, b: Client | null, colors?: { a: Color }, cup: GameView['cup'] = null) {
@@ -199,21 +226,18 @@ export function createHub(store: Store, bot: Bot, opts: HubOptions = {}) {
       case 'room': {
         if (busy) return push(g)
         if (!CLASSIC_MINUTES.includes(m.minutes as any)) return
-        leaveLobby(c)
-        let code: string
-        do code = Array.from({ length: 5 }, () => 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789'[randomInt(32)]).join('')
-        while (rooms.has(code))
-        c.room = code
-        rooms.set(code, { host: c, minutes: m.minutes })
-        return send(c, { t: 'room', code, minutes: m.minutes })
+        leaveLobby(c, true) // openRoom mengganti room lama
+        const { minutes } = m
+        void store.openRoom(c.id, minutes).then((code) => {
+          if (clients.get(c.id) !== c) return
+          c.room = code
+          send(c, { t: 'room', code, minutes })
+        }).catch((e) => { console.error('Gagal membuat room:', e); send(c, { t: 'error', text: 'Kode belum bisa dibuat. Coba lagi.' }) })
+        return
       }
-      case 'join': {
+      case 'join':
         if (busy) return push(g)
-        const room = rooms.get(String(m.code).trim().toUpperCase())
-        if (!room) return send(c, { t: 'error', text: 'Kode room tidak ditemukan. Periksa lagi atau minta kode baru.' })
-        if (room.host === c) return send(c, { t: 'error', text: 'Ini room milikmu. Bagikan kodenya ke teman.' })
-        return void begin('classic', room.minutes, room.host, c)
-      }
+        return void join(c, String(m.code).toUpperCase().replace(/[^A-Z0-9]/g, '')).catch((e) => { console.error('Gagal bergabung:', e); send(c, { t: 'error', text: 'Belum bisa bergabung. Coba lagi.' }) })
       case 'challenge': {
         if (busy) return push(g)
         if (typeof m.to !== 'string' || m.to === c.id || !CLASSIC_MINUTES.includes(m.minutes as any)) return
@@ -287,8 +311,8 @@ export function createHub(store: Store, bot: Bot, opts: HubOptions = {}) {
         if (!p) return ws.close(4001, 'auth')
         if (ws.readyState !== 1) return
         const old = clients.get(p.id)
-        c = { ws, id: p.id, seat: seatOf(p), game: null, queue: null, queuedAt: 0, room: null, dare: null }
-        if (old) { leaveLobby(old); old.ws.close(4000, 'replaced') }
+        c = { ws, id: p.id, seat: seatOf(p), game: null, queue: null, queuedAt: 0, room: null, wait: null, dare: null }
+        if (old) { leaveLobby(old, true); old.ws.close(4000, 'replaced') }
         clients.set(p.id, c)
         send(c, { t: 'ready', online: clients.size })
         const g = [...live.values()].find((x) => x.players.w.id === p.id || x.players.b.id === p.id)
@@ -298,15 +322,25 @@ export function createHub(store: Store, bot: Bot, opts: HubOptions = {}) {
           pl.away = null; pl.isAway = false
           c.game = g
           push(g)
+          return
         }
-        return
+        // Room miliknya masih terbuka: tampilkan lagi, atau langsung mulai bila temannya sudah menunggu.
+        const me = c, room = await store.room('host', p.id).catch(() => null)
+        if (!room || clients.get(p.id) !== me || me.game || me.queue || me.room) return
+        me.room = room.code
+        const guest = waits.get(p.id)
+        if (guest) return void join(guest, room.code).catch((e) => console.error('Gagal memulai room:', e))
+        return send(me, { t: 'room', code: room.code, minutes: room.minutes })
       }
       if (c) handle(c, m)
     })
+    let heard = true
+    ws.on('pong', () => { heard = true })
+    const beat = setInterval(() => { if (!heard) return ws.terminate(); heard = false; ws.ping() }, beatMs)
     ws.on('close', () => {
-      clearInterval(refill); clearTimeout(authTimer)
+      clearInterval(refill); clearInterval(beat); clearTimeout(authTimer)
       if (!c) return
-      leaveLobby(c)
+      leaveLobby(c, true)
       if (clients.get(c.id) !== c) return
       clients.delete(c.id)
       const g = c.game

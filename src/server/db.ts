@@ -40,6 +40,8 @@ const SCHEMA = [
      club_id text references clubs(id) on delete set null, access text not null, status text not null, state jsonb not null, created_at timestamptz not null default now())`,
   `create index if not exists cups_status on cups (status, created_at desc)`,
   `create index if not exists club_members_club on club_members (club_id)`,
+  `create table if not exists rooms (
+     code text primary key, host text not null unique references users(id) on delete cascade, minutes int not null, created_at timestamptz not null default now())`,
 ]
 
 /** Postgres bila DATABASE_URL diisi; kalau tidak, PGlite (Postgres dalam proses) yang tersimpan di folder data. */
@@ -197,6 +199,19 @@ export async function openStore(url: string | undefined, dir: string) {
     },
 
     /* ---------- Klub ---------- */
+    /* Room undangan disimpan di database, jadi kodenya tetap berlaku saat pembuatnya terputus atau server memulai ulang. Umurnya 24 jam. */
+    openRoom: (host: string, minutes: number): Promise<string> => db.tx(async (q) => {
+      await q(`delete from rooms where host = $1 or created_at < now() - interval '24 hours'`, [host])
+      for (;;) {
+        const code = Array.from({ length: 5 }, () => 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789'[randomInt(32)]).join('')
+        if ((await q('insert into rooms (code, host, minutes) values ($1, $2, $3) on conflict (code) do nothing returning code', [code, host, minutes])).length) return code
+      }
+    }),
+    room: async (by: 'code' | 'host', key: string): Promise<{ code: string; host: string; name: string; minutes: number } | null> =>
+      (await db.query(`select r.code, r.host, r.minutes, u.profile->>'name' as name from rooms r join users u on u.id = r.host where r.${by === 'code' ? 'code' : 'host'} = $1 and r.created_at > now() - interval '24 hours'`, [key]))[0] as any ?? null,
+    /** Mengembalikan true hanya untuk yang pertama menutup, jadi satu kode tidak bisa dipakai dua orang. */
+    closeRoom: async (code: string): Promise<boolean> => (await db.query('delete from rooms where code = $1 returning code', [code])).length > 0,
+
     async clubs(search: string): Promise<ClubRow[]> {
       const rows = await db.query(`${CLUB} where $1 = '' or strpos(c.name_key, lower($1)) > 0 group by c.id order by cp desc, members desc, c.created_at limit 30`, [search])
       return rows as ClubRow[]

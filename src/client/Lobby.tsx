@@ -11,7 +11,7 @@ import { Bar, Emblem, Icon, Medal } from './ui'
 
 const KEY = 'chessone.mode'
 /** Lobi: Jaka di panggung, kartu pemain, misi, dan tombol Mulai. */
-export function Lobby({ onPlay, onResume }: { onPlay: (m: Mode) => void; onResume: () => void }) {
+export function Lobby({ onPlay, onResume, room, onRoom }: { /** Kode room yang masih terbuka. */ room?: string; onRoom: () => void; onPlay: (m: Mode) => void; onResume: () => void }) {
   const { profile, net } = useStore(), friends = useFriends(), cups = useCups(), wide = useWide()
   const p = profile!, lv = levelProgress(p.xp), next = TIERS.find((t) => t.cp > p.cpPeak)
   const [mode, setMode] = useState<Mode>(() => (localStorage.getItem(KEY) === 'ranked' ? 'ranked' : 'classic'))
@@ -68,6 +68,7 @@ export function Lobby({ onPlay, onResume }: { onPlay: (m: Mode) => void; onResum
       </a>}
 
       <section className="launch" aria-label="Main">
+        {room && <button type="button" className="hud resume" onClick={onRoom}><Icon n="users" />Kembali ke room {room}</button>}
         {saved && <button type="button" className="hud resume" onClick={onResume}><Icon n="undo" />Lanjutkan pertandingan</button>}
         <div className="modes" role="group" aria-label="Pilih mode">
           <button type="button" aria-pressed={mode === 'classic'} onClick={() => pick('classic')}><Emblem n="knight" skin="jati" /><span><b>Classic</b><small>Tanpa risiko poin</small></span></button>

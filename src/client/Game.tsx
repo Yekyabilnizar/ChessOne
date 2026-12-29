@@ -5,7 +5,7 @@ import { levelOf, naturalEnd, uciToMove, type Color, type EndReason, type Gain, 
 import { EMOTES } from '../shared/protocol'
 import { pieceUri } from './art'
 import { Board } from './Board'
-import { uuid } from './env'
+import { native, serverUrl, uuid } from './env'
 import { Jaka, type Mood } from './Jaka'
 import { cancelLobby, leaveGame, send, useLobby } from './net'
 import { ResultCard } from './Result'
@@ -58,7 +58,7 @@ interface LayoutProps {
   chess: Chess; moves: Move[]; skin: string; pieces: string; bottom: SideInfo; top: SideInfo; movable: Color | null
   hint?: { from: string; to: string } | null
   onMove: (uci: string) => void
-  mood: Mood; say: string; actions: ReactNode; over: boolean; onExit: () => void; children?: ReactNode; below?: ReactNode
+  mood: Mood; say: string; actions: ReactNode; over: boolean; onExit: () => void; children?: ReactNode; below?: ReactNode; /** Belum dimulai: daftar langkah disembunyikan. */ bare?: boolean
 }
 function Layout(p: LayoutProps) {
   const { sound } = useStore()
@@ -70,7 +70,7 @@ function Layout(p: LayoutProps) {
   const n = ply ?? p.moves.length
   const shown = useMemo(() => (ply === null ? { chess: p.chess, moves: p.moves } : replay(p.moves.slice(0, ply).map((m) => m.lan))), [ply, p.chess, p.moves])
   const go = (v: number) => setPly(v >= p.moves.length ? null : Math.max(0, v))
-  const turn = p.over ? null : p.chess.turn()
+  const turn = p.over || p.bare ? null : p.chess.turn()
   // Jaka melirik petak langkah terakhir. Di layar lebar papan ada di kirinya, di HP ada di atasnya.
   const to = p.moves.at(-1)?.to, flip = p.bottom.color === 'b' ? -1 : 1
   const col = to ? flip * ('abcdefgh'.indexOf(to[0]) - 3.5) / 3.5 : 0, row = to ? flip * (Number(to[1]) - 4.5) / 3.5 : 0
@@ -90,13 +90,13 @@ function Layout(p: LayoutProps) {
       <aside className="panel">
         <div className="coach"><Jaka mood={p.mood} say={p.say} look={look} /><p aria-live="polite">{p.say}</p></div>
         {p.below}
-        <div className="moves">
+        {!p.bare && <div className="moves">
           <ol ref={list}>
             {p.moves.length === 0 && <li className="none">Langkah akan tercatat di sini</li>}
             {p.moves.map((m, i) => <li key={i}>{i % 2 === 0 && <i>{i / 2 + 1}</i>}<button type="button" aria-current={n === i + 1} onClick={() => go(i + 1)}>{m.san}</button></li>)}
           </ol>
           <div className="nav"><button type="button" aria-label="Langkah sebelumnya" disabled={n === 0} onClick={() => go(n - 1)}><Icon n="left" /></button><button type="button" aria-label="Langkah berikutnya" disabled={ply === null} onClick={() => go(n + 1)}><Icon n="right" /></button></div>
-        </div>
+        </div>}
         <div className="actions">{p.actions}</div>
       </aside>
       {p.children}
@@ -204,6 +204,27 @@ export function LocalGame({ setup, resume, onExit, onAgain }: { setup: LocalSetu
       {ask && <Confirm title="Menyerah?" text={bot ? 'Pertandingan ini akan tercatat sebagai kekalahan.' : `${chess.turn() === 'w' ? 'Putih' : 'Hitam'} menyerah dan lawannya menang.`} yes="Menyerah" onNo={() => setAsk(false)} onYes={() => { setAsk(false); finish(bot ? other(you) : other(chess.turn()), 'resign', ucis) }} />}
       {over && card && <ResultCard over={over} onClose={() => setCard(false)} onHome={onExit} again={{ label: 'Main lagi', run: onAgain }} />}
     </Layout>
+  )
+}
+
+/* ---------- Room undangan ---------- */
+const START = new Chess()
+/** Papan sudah tertata dan pemain langsung duduk di room; pertandingan mulai sendiri begitu temannya masuk. */
+export function RoomPage({ onLeave }: { onLeave: () => void }) {
+  const { profile } = useStore(), { room, wait, link } = useLobby(), me = profile!, at = room ?? wait!, mins = at.minutes * 60000
+  const copy = (text: string, ok: string) => navigator.clipboard.writeText(text).then(() => toast(ok), () => toast('Tidak bisa menyalin. Salin kodenya manual.'))
+  const share = () => {
+    const url = `${serverUrl}/#gabung=${at.code}`, text = `Main catur ${at.minutes} menit denganku di ChessOne. Kode: ${at.code}`
+    if (navigator.share && (native || matchMedia('(pointer: coarse)').matches)) navigator.share({ title: 'ChessOne', text, url }).catch(() => {})
+    else void copy(`${text} ${url}`, 'Undangan disalin. Tempel di chat temanmu.')
+  }
+  const say = link !== 'on' ? 'Menyambungkan lagi. Kodenya tetap berlaku.' : room ? 'Kita tunggu temanmu di sini. Papannya jalan sendiri begitu dia masuk.' : `Kodenya benar. ${wait!.name} sedang tidak membuka ChessOne, minta dia membukanya lagi.`
+  return (
+    <Layout title={room ? 'Room kamu' : `Room ${wait!.name}`} chess={START} moves={[]} skin={me.board} pieces={setOf(me)} movable={null} onMove={() => {}} mood={room ? 'santai' : 'pikir'} say={say} over={false} bare onExit={onLeave}
+      bottom={{ color: 'w', name: me.name, sub: `Level ${levelOf(me.xp)}`, avatar: <Medal cp={me.cp} frame={me.frame} />, clock: mins }}
+      top={{ color: 'b', name: room ? 'Menunggu teman' : wait!.name, sub: room ? 'Kursi ini kosong' : 'Sedang tidak online', avatar: <Icon n="user" />, clock: mins }}
+      below={room && <section className="invite"><h2>Undang temanmu</h2><output>{room.code}</output><button type="button" className="btn gold wide" onClick={share}><Icon n="share" />Bagikan undangan</button><p>Temanmu cukup membuka tautannya, atau memasukkan kode ini di Classic, Undang teman.</p></section>}
+      actions={<>{room && <Act icon="copy" onClick={() => void copy(room.code, 'Kode disalin')}>Salin kode</Act>}<Act icon="close" onClick={cancelLobby}>{room ? 'Tutup room' : 'Batalkan'}</Act></>} />
   )
 }
 

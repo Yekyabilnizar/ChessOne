@@ -55,6 +55,9 @@ class Player {
 }
 const join = async (name: string) => { const p = new Player((await guest(name)).token); await p.until('ready'); return p }
 
+/** Seperti join, tetapi tanpa lewat batas jumlah akun tamu per alamat. */
+const seat = async (name: string) => { const p = new Player((await store.guest(name)).token); await p.until('ready'); return p }
+
 /** Memainkan skakmat tercepat (hitam menang) dan mengembalikan [putih, hitam]. */
 async function foolsMate(a: Player, b: Player) {
   const start = await a.game((g) => !g.over && g.moves.length === 0)
@@ -129,6 +132,32 @@ describe('pertandingan online', () => {
     w.send({ t: 'rematch' }); await bl.game((g) => !!g.rematch.offeredBy)
     bl.send({ t: 'rematch' })
     expect((await w.game((g) => g.id !== first)).you).toBe('b')
+  })
+  it('kode room tetap berlaku saat pembuatnya terputus, dan mulai begitu dia kembali', async () => {
+    const [a, b] = await Promise.all([seat('Nila'), seat('Oki')])
+    a.send({ t: 'room', minutes: 10 })
+    const { code } = await a.until('room')
+    a.send({ t: 'join', code }); await a.until('error', (m) => /milikmu/.test(m.text))
+    a.ws.close()
+    await new Promise((r) => setTimeout(r, 100))
+    b.send({ t: 'join', code: ` ${code.toLowerCase()} ` })
+    expect(await b.until('waiting')).toMatchObject({ name: 'Nila', minutes: 10 })
+    const back = new Player(a.token)
+    const g = await back.game(() => true)
+    expect((await b.game(() => true)).id).toBe(g.id)
+    const c = await seat('Putu')
+    c.send({ t: 'join', code }); await c.until('error', (m) => /tidak ditemukan/.test(m.text))
+  })
+  it('kode room muncul lagi saat pembuatnya kembali, dan mati setelah dibatalkan', async () => {
+    const [a, b] = await Promise.all([seat('Rani'), seat('Seno')])
+    a.send({ t: 'room', minutes: 3 })
+    const { code } = await a.until('room')
+    a.ws.close()
+    const back = new Player(a.token)
+    expect((await back.until('room')).code).toBe(code)
+    back.send({ t: 'cancel' }); await back.until('idle')
+    await new Promise((r) => setTimeout(r, 100))
+    b.send({ t: 'join', code }); await b.until('error', (m) => /tidak ditemukan/.test(m.text))
   })
   it('menolak langkah ilegal dan langkah di luar giliran', async () => {
     const [a, b] = await Promise.all([join('Joko'), join('Kiki')])

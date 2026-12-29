@@ -42,6 +42,8 @@ export type ServerMsg =
   | { t: 'queued'; mode: Mode; botAfterMs: number }
   | { t: 'idle' }
   | { t: 'room'; code: string; minutes: number }
+  /** Kodenya benar, tetapi pembuat room sedang terputus. Papan terbuka begitu dia kembali. */
+  | { t: 'waiting'; name: string; minutes: number }
   | { t: 'game'; game: GameView }
   | { t: 'result'; id: string; profile: Profile; gain: Gain }
   | { t: 'emote'; n: number }

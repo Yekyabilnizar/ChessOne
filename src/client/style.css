@@ -286,6 +286,9 @@ section > h2, .stack-lg h2, .two h2 { margin-bottom: 14px; } .people + h2 { marg
   .moves { flex-direction: column; align-items: stretch; padding: 8px; } .moves ol { display: grid; grid-template-columns: 1fr 1fr; align-content: start; overflow: hidden auto; scrollbar-width: thin; scrollbar-color: var(--high) transparent; flex: none; height: clamp(120px, calc(100dvh - 450px), 460px); } .moves .none { grid-column: 1 / -1; } .moves li i { width: 38px; } .moves li button { flex: 1; text-align: left; } .nav button { flex: 1; }
 }
 
+/* room undangan */
+.invite { display: grid; gap: 12px; padding: 18px; background: radial-gradient(90% 120% at 50% 0, #43341c, transparent), var(--panel); box-shadow: inset 0 0 0 1px rgb(220 184 112 / .5); border-radius: var(--r); text-align: center; } .invite output { font: 600 36px/1.1 var(--text); letter-spacing: .16em; padding-left: .16em; color: var(--gold); } .invite p { font-size: 14px; color: var(--soft); } .face > .icon { color: var(--mute); }
+
 /* dialog */
 .modal { border: 0; padding: 0; margin: auto; width: min(500px, calc(100% - 24px)); max-height: calc(100dvh - 24px); overflow: auto; scrollbar-width: thin; scrollbar-color: var(--high) transparent; border-radius: 6px; background: radial-gradient(100% 220px at 50% 0, #2b2319, transparent), var(--panel); color: var(--ink); box-shadow: inset 0 0 0 1px var(--edge), 0 30px 90px rgb(0 0 0 / .7); animation: rise .22s ease-out; } .modal.small { width: min(400px, calc(100% - 24px)); }
 .modal::backdrop { background: rgb(10 8 6 / .78); backdrop-filter: blur(3px); } @keyframes rise { from { transform: translateY(10px); opacity: 0; } }
