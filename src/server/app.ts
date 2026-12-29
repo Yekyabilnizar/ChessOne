@@ -69,7 +69,7 @@ export function createApp(o: AppOptions) {
     const at = new Date(raw.at)
     const g: GameRecord = {
       id: raw.id, mode: raw.mode, versus: raw.versus, botLevel: Number(raw.botLevel), color: raw.color, result: raw.result, reason: raw.reason,
-      opponent: { name: `Jaka ${BOT_LEVELS[Number(raw.botLevel) - 1]?.name}`, cp: 0 }, moves: raw.moves,
+      opponent: { name: `${raw.opponent?.name?.startsWith?.('Rara ') ? 'Rara' : 'Jaka'} ${BOT_LEVELS[Number(raw.botLevel) - 1]?.name}`, cp: 0 }, moves: raw.moves,
       at: (Number.isNaN(+at) || +at > Date.now() ? new Date() : at).toISOString(),
     }
     return validOfflineGame(g) ? g : null

@@ -1,4 +1,4 @@
-/** Memuat model Jaka (dibangun oleh art/jaka.py) menjadi satu grup three.js berkerangka. */
+/** Memuat model maskot (dibangun oleh art/jaka.py) menjadi satu grup three.js berkerangka. */
 import * as THREE from 'three'
 import binUrl from './jaka.bin?url'
 import browsUrl from './brows.webp'
@@ -9,14 +9,35 @@ import skinUrl from './skin.webp'
 import suitUrl from './suit.webp'
 import suitMapUrl from './suit-map.webp'
 import teethUrl from './teeth.webp'
+import raraBin from './rara/rara.bin?url'
+import raraBrows from './rara/brows.webp'
+import raraEyes from './rara/eyes.webp'
+import raraLashes from './rara/lashes.webp'
+import raraShoes from './rara/shoes.webp'
+import raraSkin from './rara/skin.webp'
+import raraSuit from './rara/suit.webp'
+import raraSuitMap from './rara/suit-map.webp'
+import type { Mascot } from '../../shared/progress'
 import { growHair, type HairData } from './hair'
 import { smooth } from './smooth'
 
+/** Bahan tiap maskot: bentuk, lalu kulit, setelan, peta setelan, mata, alis, bulu mata, gigi, dan sepatu. */
+const CAST: Record<Mascot, string[]> = {
+  jaka: [binUrl, skinUrl, suitUrl, suitMapUrl, eyesUrl, browsUrl, lashesUrl, teethUrl, shoesUrl],
+  rara: [raraBin, raraSkin, raraSuit, raraSuitMap, raraEyes, raraBrows, raraLashes, teethUrl, raraShoes],
+}
+
 type Span = [at: number, size: number]
 interface Part { name: string; count: number; lo: number[]; size: number; pos: Span; uv: Span; joints: Span; weights: Span; weld: Span; index: Span; ao?: Span; upper?: number; morphs: Record<string, [Span, Span]> }
-interface Head { bones: { name: string; parent: number; at: number[]; to: number[] }[]; eyes: Record<'L' | 'R', number[]>; parts: Part[]; hair: HairData & { pos: Span } }
+interface Head { bones: { name: string; parent: number; at: number[]; to: number[] }[]; eyes: Record<'L' | 'R', number[]>; parts: Part[]; pin?: number[]; studs?: number[][]; hair: HairData & { pos: Span } }
+
+/** Penyesuaian terhadap ukuran Jaka: skala dan tinggi badan, letak tangan, dan tinggi mata. */
+interface Fit { scale: number; y: number; hand: [x: number, y: number, z: number]; eye: number }
+const FIT: Record<Mascot, Fit> = { jaka: { scale: 1, y: 0, hand: [1, 0, 0], eye: 0 }, rara: { scale: .955, y: -.024, hand: [.86, -.027, .014], eye: -.025 } }
 
 export interface Model {
+  fit: Fit
+  who: Mascot
   root: THREE.Group
   bone: Record<string, THREE.Bone>
   rest: Record<string, { at: THREE.Vector3; to: THREE.Vector3 }>
@@ -84,7 +105,7 @@ function dyed(m: THREE.MeshPhysicalMaterial, dye: { value: THREE.Vector4 }) {
 }
 
 /** Lencana emas berbentuk bidak kuda di kerah jas. */
-function pin(origin: THREE.Vector3) {
+function pin(origin: THREE.Vector3, at = [.079, .418, .128]) {
   const s = new THREE.Shape()
   s.moveTo(32, 90).lineTo(32, 76)
   s.bezierCurveTo(31, 65, 40, 59, 45, 50); s.bezierCurveTo(40, 53, 35, 56, 30, 56); s.bezierCurveTo(23, 56, 18, 51, 20, 45); s.bezierCurveTo(22, 40, 30, 33, 33, 27); s.bezierCurveTo(35, 23, 38, 20, 42, 18)
@@ -92,23 +113,25 @@ function pin(origin: THREE.Vector3) {
   const g = new THREE.ExtrudeGeometry(s, { depth: 8, bevelSize: 2, bevelThickness: 3, bevelSegments: 2, curveSegments: 8 }).translate(-50, -50, 0)
   const m = new THREE.Mesh(g, new THREE.MeshStandardMaterial({ color: '#e6b54a', metalness: 1, roughness: .24, envMapIntensity: 2.6, emissive: '#9a6c1a', emissiveIntensity: .7 }))
   m.scale.set(.00034, -.00034, .00034); m.material.side = THREE.DoubleSide
-  m.position.set(.079, .418, .128).sub(origin); m.rotation.set(-.15, .3, -.08)
+  m.position.set(at[0], at[1], at[2]).sub(origin); m.rotation.set(-.15, .3, -.08)
+  if (at.length > 3) m.quaternion.setFromUnitVectors(new THREE.Vector3(0, 0, 1), new THREE.Vector3(at[3], at[4], at[5]))
   return m
 }
 
-export async function loadModel(): Promise<Model> {
-  const [buf, skin, suit, suitMap, eyes, brows, lashes, teeth, shoes] = await Promise.all([bytes(binUrl), ...[skinUrl, suitUrl, suitMapUrl, eyesUrl, browsUrl, lashesUrl, teethUrl, shoesUrl].map((u) => texture(u, u !== suitMapUrl))]) as [ArrayBuffer, ...THREE.Texture[]]
+export async function loadModel(who: Mascot): Promise<Model> {
+  const [bin, ...maps] = CAST[who], rara = who === 'rara'
+  const [buf, skin, suit, suitMap, eyes, brows, lashes, teeth, shoes] = await Promise.all([bytes(bin), ...maps.map((u, i) => texture(u, i !== 2))]) as [ArrayBuffer, ...THREE.Texture[]]
   const len = new DataView(buf).getUint32(0, true), at = 4 + len
   const head = JSON.parse(new TextDecoder().decode(new Uint8Array(buf, 4, len))) as Head
   const u16 = ([o, n]: Span) => new Uint16Array(buf, at + o, n), i16 = ([o, n]: Span) => new Int16Array(buf, at + o, n), u8 = ([o, n]: Span) => new Uint8Array(buf, at + o, n)
 
   const dye = { value: new THREE.Vector4(0, 0, 0, 0) }
   const materials: Record<string, THREE.Material> = {
-    skin: flesh(new THREE.MeshPhysicalMaterial({ map: skin, vertexColors: true, color: '#f2e1d8', roughness: .5, bumpMap: skin, bumpScale: 1.1, specularIntensity: .55 })),
+    skin: flesh(new THREE.MeshPhysicalMaterial({ map: skin, vertexColors: true, color: rara ? '#f6e6dc' : '#f2e1d8', roughness: rara ? .46 : .5, bumpMap: skin, bumpScale: rara ? .5 : 1.1, specularIntensity: .55 })),
     // Peta setelan: hijau = kekasaran (kerah satin lebih licin), biru = kain jas yang warnanya bisa diganti.
     suit: dyed(new THREE.MeshPhysicalMaterial({ map: suit, vertexColors: true, roughness: 1, roughnessMap: suitMap, side: THREE.DoubleSide, sheen: .5, sheenRoughness: .55, sheenColor: new THREE.Color('#59616c') }), dye),
     shoes: new THREE.MeshPhysicalMaterial({ map: shoes, vertexColors: true, roughness: .34, bumpMap: shoes, bumpScale: 1.5, clearcoat: .5, clearcoatRoughness: .25 }),
-    brows: new THREE.MeshStandardMaterial({ map: brows, color: '#1d1512', roughness: 1, envMapIntensity: .2, transparent: true, depthWrite: false, polygonOffset: true, polygonOffsetFactor: -2 }),
+    brows: new THREE.MeshStandardMaterial({ map: brows, color: rara ? '#2a1c15' : '#1d1512', roughness: 1, envMapIntensity: .2, transparent: true, depthWrite: false, polygonOffset: true, polygonOffsetFactor: -2 }),
     lashes: new THREE.MeshStandardMaterial({ map: lashes, color: '#120c0a', roughness: 1, envMapIntensity: 0, opacity: .85, transparent: true, depthWrite: false, side: THREE.DoubleSide }),
     teeth: new THREE.MeshStandardMaterial({ map: teeth, vertexColors: true, color: '#fff', roughness: .3, emissive: '#fff', emissiveMap: teeth, emissiveIntensity: .12 }),
     eyes: new THREE.MeshPhysicalMaterial({ map: eyes, vertexColors: true, alphaTest: .5, roughness: .3, clearcoat: 1, clearcoatRoughness: .03, envMapIntensity: .35 }),
@@ -189,9 +212,16 @@ export async function loadModel(): Promise<Model> {
   const hair = growHair(head.hair, u16(head.hair.pos), rest.head.at)
   bone.head.add(hair)
   root.updateMatrixWorld(true)
-  bone.spine01.add(pin(rest.spine01.at))
+  bone.spine01.add(pin(rest.spine01.at, head.pin))
+  const gold = new THREE.MeshStandardMaterial({ color: '#e6b54a', metalness: 1, roughness: .2, envMapIntensity: 2.6, emissive: '#9a6c1a', emissiveIntensity: .5 })
+  const bead = (r: number, at: THREE.Vector3, m: THREE.Material = gold) => { const b = new THREE.Mesh(new THREE.SphereGeometry(r, 18, 14), m); b.position.copy(at).sub(rest.head.at); bone.head.add(b) }
+  // Anting mutiara.
+  const pearl = new THREE.MeshPhysicalMaterial({ color: '#f6efe2', roughness: .22, clearcoat: 1, clearcoatRoughness: .1, envMapIntensity: 1.2 })
+  for (const [x, y, z] of head.studs ?? []) { bead(.0026, new THREE.Vector3(x, y, z)); bead(.0046, new THREE.Vector3(x, y - .0068, z), pearl) }
   const part = (name: string) => meshes.find((m) => m.name === name)!
+  root.scale.setScalar(FIT[who].scale); root.position.y = FIT[who].y
   return {
+    who, fit: FIT[who],
     full: (on) => { part('suit').geometry.setDrawRange(0, on ? Infinity : upper); part('shoes').visible = on },
     suit: (color) => { const c = new THREE.Color(color ?? '#000'); dye.value.set(c.r, c.g, c.b, color ? 1 : 0) },
     light: () => { hair.geometry.setDrawRange(0, hair.geometry.index!.count / 2); hair.castShadow = false },

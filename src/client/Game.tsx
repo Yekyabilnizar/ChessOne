@@ -1,7 +1,7 @@
 import { Chess, type Move } from 'chess.js'
 import { useCallback, useEffect, useMemo, useRef, useState, type ReactNode } from 'react'
 import { BOT_LEVELS } from '../shared/engine'
-import { levelOf, naturalEnd, uciToMove, type Color, type EndReason, type Gain, type Mode, type Result } from '../shared/progress'
+import { levelOf, mascotOf, naturalEnd, uciToMove, type Color, type EndReason, type Gain, type Mode, type Result } from '../shared/progress'
 import { EMOTES } from '../shared/protocol'
 import { pieceUri } from './art'
 import { Board } from './Board'
@@ -10,7 +10,7 @@ import { Jaka, type Mood } from './Jaka'
 import { cancelLobby, leaveGame, probe, send, useLobby } from './net'
 import { ResultCard } from './Result'
 import { play } from './sound'
-import { recordOffline, setOf, toast, toggleSound, useStore } from './store'
+import { getState, recordOffline, setOf, toast, toggleSound, useStore } from './store'
 import { think } from './think'
 import { Confirm, Icon, Medal } from './ui'
 
@@ -142,7 +142,7 @@ export function LocalGame({ setup, resume, onExit, onAgain }: { setup: LocalSetu
     const result: Result | null = !bot ? null : winner === null ? 'draw' : winner === you ? 'win' : 'loss'
     const id = uuid(), gain = result && recordOffline({
       id, mode: 'classic', versus: 'bot', botLevel: setup.level, color: you, result, reason,
-      opponent: { name: `Jaka ${lvl.name}`, cp: 0 }, moves: list, at: new Date().toISOString(),
+      opponent: { name: `${mascotOf(getState().profile).name} ${lvl.name}`, cp: 0 }, moves: list, at: new Date().toISOString(),
     })
     setOver({ result, winner, reason, mode: 'classic', gain, replay: result && !gain?.void ? `${id}.${me.id}` : null })
     setMood(result === 'win' ? 'sedih' : result === 'loss' ? 'senang' : 'santai')
@@ -194,7 +194,7 @@ export function LocalGame({ setup, resume, onExit, onAgain }: { setup: LocalSetu
   }
   const strict = bot && setup.level === 5
   const mine: SideInfo = { color: you, name: bot ? me.name : you === 'w' ? 'Putih' : 'Hitam', sub: bot ? `Level ${levelOf(me.xp)}` : 'Pemain 1', avatar: bot ? <Medal cp={me.cp} frame={me.frame} /> : <img src={pieceUri('k', you, setOf(me))} alt="" /> }
-  const foe: SideInfo = { color: other(you), name: bot ? `Jaka ${lvl.name}` : 'Hitam', sub: bot ? `Tingkat ${setup.level} dari 5` : 'Pemain 2', avatar: bot ? <Jaka frame="wajah" mood={mood} /> : <img src={pieceUri('k', other(you), setOf(me))} alt="" />, busy: thinking }
+  const foe: SideInfo = { color: other(you), name: bot ? `${mascotOf(getState().profile).name} ${lvl.name}` : 'Hitam', sub: bot ? `Tingkat ${setup.level} dari 5` : 'Pemain 2', avatar: bot ? <Jaka frame="wajah" mood={mood} /> : <img src={pieceUri('k', other(you), setOf(me))} alt="" />, busy: thinking }
   const myTurn = !over && (!bot || chess.turn() === you)
   return (
     <Layout title={bot ? 'Classic lawan komputer' : 'Dua pemain'} chess={chess} moves={moves} skin={me.board} pieces={setOf(me)} bottom={mine} top={foe} movable={myTurn ? chess.turn() : null} hint={hint}

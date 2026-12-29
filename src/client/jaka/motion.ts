@@ -69,10 +69,13 @@ const basis = (dir: Vector3, side: Vector3) => { const y = dir.clone().normalize
 /** Lengan dua ruas: tentukan arah lengan atas dan bawah supaya pergelangan sampai ke `to`. */
 function reach(m: Model, side: 'L' | 'R', hand: Hand) {
   const r = m.rest, b = m.bone, S = r[`upperarm01.${side}`].at, E = r[`lowerarm01.${side}`].at, H = r[`wrist.${side}`].at
-  const l1 = S.distanceTo(E), l2 = E.distanceTo(H), sign = side === 'L' ? 1 : -1
+  const l1 = S.distanceTo(E) * m.fit.scale, l2 = E.distanceTo(H) * m.fit.scale, sign = side === 'L' ? 1 : -1
   const up = b[`upperarm01.${side}`], low = b[`lowerarm01.${side}`], twist = b[`lowerarm02.${side}`], wrist = b[`wrist.${side}`]
   up.updateWorldMatrix(true, false)
-  const from = up.getWorldPosition(new Vector3()), line = v(hand.at).sub(from), d = Math.min(line.length(), (l1 + l2) * .995); line.normalize()
+  const from = up.getWorldPosition(new Vector3()), [fx, fy, fz] = m.fit.hand, far = Math.max(0, Math.min(1, (Math.abs(hand.at[0]) - .35) / .15))
+  // Letak tangan mengikuti lebar bahu tiap maskot, kecuali saat bertumpu pada benteng.
+  const aim = v(hand.at); aim.x *= 1 + (fx - 1) * (1 - far); aim.y += fy * (1 - far); aim.z += fz * (1 - far)
+  const line = aim.sub(from), d = Math.min(line.length(), (l1 + l2) * .995); line.normalize()
   const pole = v(hand.elbow ?? [sign * .5, -.9, -.35]); pole.addScaledVector(line, -pole.dot(line)).normalize()
   const a = (l1 * l1 + d * d - l2 * l2) / (2 * d), h = Math.sqrt(Math.max(0, l1 * l1 - a * a))
   const u = line.clone().multiplyScalar(a).addScaledVector(pole, h).normalize(), f = line.clone().multiplyScalar(d).addScaledVector(u, -l1).normalize()

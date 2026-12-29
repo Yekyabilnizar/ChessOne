@@ -1,5 +1,5 @@
 import { useEffect, useState } from 'react'
-import { ACHIEVEMENTS, badgeCount, FRAMES, owns, RARITIES, rarity, SCENES, SUITS, TIERS, titleName, type Gear } from '../shared/progress'
+import { ACHIEVEMENTS, badgeCount, FRAMES, MASCOTS, mascotOf, owns, RARITIES, rarity, SCENES, SUITS, TIERS, titleName, type Gear } from '../shared/progress'
 import { useStage, useWide } from './Arena'
 import { artUrl, hdPiece } from './art'
 import { MiniBoard } from './Board'
@@ -8,20 +8,21 @@ import { play } from './sound'
 import { setPieces, update, useStore } from './store'
 import { Bar, Emblem, Icon, Medal, Segments } from './ui'
 
-const SLOTS: [Gear, string, Shot][] = [['suit', 'Jas', 'utuh'], ['board', 'Papan', 'papan'], ['pieces', 'Bidak', 'bidak'], ['scene', 'Latar', 'lobi'], ['frame', 'Bingkai', 'dekat'], ['title', 'Gelar', 'dekat']]
+const SLOTS: [Gear, string, Shot][] = [['mascot', 'Maskot', 'utuh'], ['suit', 'Jas', 'utuh'], ['board', 'Papan', 'papan'], ['pieces', 'Bidak', 'bidak'], ['scene', 'Latar', 'lobi'], ['frame', 'Bingkai', 'dekat'], ['title', 'Gelar', 'dekat']]
 interface Item { id: string; name: string; need: string; have: [number, number]; blurb?: string }
 
 /** Garasi: semua perlengkapan pemain. Barang yang dipilih langsung dicoba di panggung, termasuk yang belum terbuka. */
 export function Wardrobe() {
   const { profile, pieces: style } = useStore(), wide = useWide()
   const p = profile!
-  const worn: Record<Gear, string> = { board: p.board, pieces: p.pieces || p.board, suit: p.suit || 'hitam', scene: p.scene || 'senja', frame: p.frame || 'polos', title: p.title ?? '' }
-  const [slot, setSlot] = useState<Gear>('suit')
+  const worn: Record<Gear, string> = { mascot: mascotOf(p).id, board: p.board, pieces: p.pieces || p.board, suit: p.suit || 'hitam', scene: p.scene || 'senja', frame: p.frame || 'polos', title: p.title ?? '' }
+  const [slot, setSlot] = useState<Gear>('mascot')
   const [tried, setTried] = useState<Partial<Record<Gear, string>>>({})
   const look = { ...worn, ...tried }, [cheer, setCheer] = useState(false)
-  // Jaka senang dan api membesar sebentar saat barang baru dipasang.
+  // Maskot senang dan api membesar sebentar saat barang baru dipasang.
   useEffect(() => { if (!cheer) return; const t = setTimeout(() => setCheer(false), 2600); return () => clearTimeout(t) }, [cheer])
   const items: Record<Gear, Item[]> = {
+    mascot: MASCOTS.map((m) => ({ ...m, need: '', have: [0, 0] })),
     suit: SUITS.map((s) => ({ id: s.id, name: s.name, need: `Level ${s.level}`, have: [0, 0] })),
     board: TIERS.map((t) => ({ id: t.skin.id, name: t.skin.name, blurb: t.skin.blurb, need: `Tingkat ${t.name}, ${t.cp} CP`, have: [p.cp, t.cp] })),
     pieces: TIERS.map((t) => ({ id: t.skin.id, name: t.skin.name, need: `Tingkat ${t.name}, ${t.cp} CP`, have: [p.cp, t.cp] })),
@@ -30,7 +31,8 @@ export function Wardrobe() {
     title: [{ id: '', name: 'Tanpa gelar', need: '', have: [0, 0] }, ...ACHIEVEMENTS.map((a) => ({ id: a.id, name: a.name, need: a.blurb, have: a.goal?.(p) ?? [0, 0] } as Item))],
   }
   const art = (kind: Gear, id: string) => (
-    kind === 'board' ? <MiniBoard skin={id} />
+    kind === 'mascot' ? <img className="bust" alt="" src={artUrl(`${id}-santai`)} />
+      : kind === 'board' ? <MiniBoard skin={id} />
       : kind === 'pieces' ? <span className="duo"><img alt="" loading="lazy" src={hdPiece('n', 'w', id)} /><img alt="" loading="lazy" src={hdPiece('k', 'b', id)} /></span>
         : kind === 'suit' ? <Swatch color={SUITS.find((s) => s.id === id)!.color} />
           : kind === 'scene' ? <img className="view" alt="" loading="lazy" src={artUrl(`latar-${id}`)} />
@@ -39,8 +41,12 @@ export function Wardrobe() {
   )
   const list = items[slot], cur = list.find((i) => i.id === look[slot])!, mine = owns(p, slot, look[slot]), on = worn[slot] === look[slot], rare = rarity(slot, cur.id)
   const suit = SUITS.find((s) => s.id === look.suit)!, shot = SLOTS.find((s) => s[0] === slot)![2]
-  useStage({ shot, board: look.board, pieces: look.pieces, scene: look.scene, mood: cheer ? 'senang' : slot === 'suit' ? 'halo' : 'santai', heat: cheer ? 2 : 1, ...(wide ? { x: shot === 'bidak' ? -.1 : -.11, ...(shot === 'utuh' || shot === 'lobi' ? { far: 1.12, y: .035 } : shot === 'dekat' ? { far: 1.1 } : {}) } : { far: shot === 'dekat' ? 1.7 : shot === 'papan' ? 1.8 : 1.95, y: -.235 }) })
-  // Jas yang dicoba dipakai Jaka selama halaman ini terbuka, lalu kembali ke jas yang terpasang.
+  useStage({ shot, board: look.board, pieces: look.pieces, scene: look.scene, mood: cheer ? 'senang' : slot === 'suit' || slot === 'mascot' ? 'halo' : 'santai', heat: cheer ? 2 : 1, ...(wide ? { x: shot === 'bidak' ? -.1 : -.11, ...(shot === 'utuh' || shot === 'lobi' ? { far: 1.12, y: .035 } : shot === 'dekat' ? { far: 1.1 } : {}) } : { far: shot === 'dekat' ? 1.7 : shot === 'papan' ? 1.8 : 1.95, y: -.235 }) })
+  // Maskot dan jas yang dicoba tampil selama halaman ini terbuka, lalu kembali ke yang terpasang.
+  useEffect(() => {
+    void import('./jaka/stage').then((s) => s.choose(mascotOf(look).id))
+    return () => { void import('./jaka/stage').then((s) => s.choose(mascotOf(worn).id)) }
+  }, [look.mascot, worn.mascot])
   useEffect(() => {
     void import('./jaka/stage').then((s) => s.wear(suit.id === 'hitam' ? null : suit.color))
     return () => { const w = SUITS.find((s) => s.id === worn.suit)!; void import('./jaka/stage').then((s) => s.wear(w.id === 'hitam' ? null : w.color)) }

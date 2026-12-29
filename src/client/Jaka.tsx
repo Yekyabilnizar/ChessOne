@@ -2,6 +2,8 @@ import { useEffect, useRef, useState } from 'react'
 import { artUrl } from './art'
 import type { Motion } from './jaka/motion'
 import type { Frame } from './jaka/stage'
+import { mascotOf } from '../shared/progress'
+import { useStore } from './store'
 
 export type Mood = 'santai' | 'pikir' | 'senang' | 'sedih' | 'kaget' | 'halo'
 
@@ -16,10 +18,11 @@ interface Props {
 export const calm = () => matchMedia('(prefers-reduced-motion: reduce)').matches
 
 /**
- * Jaka, maskot ChessOne: pecatur berjas hitam yang digambar langsung sebagai model 3D dan selalu bergerak.
+ * Maskot ChessOne, Jaka atau Rara sesuai pilihan pemain: pecatur berjas hitam yang digambar langsung sebagai model 3D dan selalu bergerak.
  * Gambar diam dipakai selama model dimuat, saat perangkat tidak punya WebGL, atau saat pemain meminta gerakan dikurangi.
  */
 export function Jaka({ mood = 'santai', frame = 'dada', say, look }: Props) {
+  const who = mascotOf(useStore().profile).id
   const canvas = useRef<HTMLCanvasElement>(null), motion = useRef<Motion | null>(null)
   const first = useRef(mood); first.current = mood
   const [live, setLive] = useState(false)
@@ -44,7 +47,7 @@ export function Jaka({ mood = 'santai', frame = 'dada', say, look }: Props) {
 
   return (
     <div className={`jaka ${frame} ${live ? 'live' : ''}`} aria-hidden="true">
-      <img src={artUrl(`jaka-${mood === 'halo' ? 'santai' : mood}`)} alt="" draggable={false} />
+      <img src={artUrl(`${who}-${mood === 'halo' ? 'santai' : mood}`)} alt="" draggable={false} />
       <canvas ref={canvas} />
     </div>
   )

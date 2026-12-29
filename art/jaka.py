@@ -1,7 +1,7 @@
-"""Membangun model 3D Jaka (tubuh, setelan, rambut, kerangka, ekspresi) dari data manusia CC0 MakeHuman.
+"""Membangun model 3D maskot, Jaka atau Rara (tubuh, setelan, rambut, kerangka, ekspresi) dari data manusia CC0 MakeHuman.
 
 Data: paket npm `ara3d-data` (CC0 1.0). Perlu numpy, pillow, dan mathutils (ikut bpy).
-Pakai: python jaka.py folder-ara3d-data/assets keluaran.bin rambut-wajah.png
+Pakai: python jaka.py folder-ara3d-data/assets keluaran.bin rambut-wajah.png [jaka|rara]
 Keluaran dibaca oleh src/client/jaka/model.ts. Satuan meter, y ke atas, Jaka menghadap +z.
 """
 import gzip, json, struct, sys
@@ -12,6 +12,7 @@ from mathutils.bvhtree import BVHTree
 from PIL import Image, ImageDraw, ImageFilter
 
 DATA, OUT = sys.argv[1], sys.argv[2]
+WHO = sys.argv[4] if len(sys.argv) > 4 else 'jaka'; RARA = WHO == 'rara'
 TYPES = {'Uint32Array': 'u4', 'Float32Array': 'f4', 'Uint8Array': 'u1', 'Uint16Array': 'u2', 'Int16Array': 'i2'}
 
 def load(name):
@@ -51,6 +52,24 @@ SHAPE = {
     **{f'cheek/{s}-cheek-volume-incr': .28 for s in 'lr'}, **{f'cheek/{s}-cheek-bones-incr': .2 for s in 'lr'},
     **{f'ears/{s}-ear-wing-incr': .3 for s in 'lr'},
 }
+if RARA:
+    # Rara: wajah oval lembut, mata agak besar, hidung kecil, dan tubuh ramping dengan pundak santai.
+    SHAPE = {
+        'macrodetails/asian-female-young': .72, 'macrodetails/caucasian-female-young': .28,
+        'macrodetails/universal-female-young-averagemuscle-averageweight': .5, 'macrodetails/universal-female-young-averagemuscle-minweight': .5,
+        'macrodetails/proportions/female-young-averagemuscle-averageweight-idealproportions': .3, 'hip/hip-scale-horiz-decr': .45, 'hip/hip-scale-depth-decr': .2,
+        'macrodetails/height/female-young-averagemuscle-averageweight-maxheight': .18,
+        'torso/torso-scale-horiz-decr': .75, **{f'armslegs/{s}-upperarm-fat-decr': .8 for s in 'lr'}, **{f'armslegs/{s}-upperarm-muscle-decr': .8 for s in 'lr'},
+        'neck/neck-scale-vert-incr': .1, 'neck/neck-scale-horiz-decr': .15,
+        'head/head-oval': .35, 'head/head-scale-horiz-decr': .15, 'head/head-fat-decr': .3, 'chin/chin-width-decr': .5, 'chin/chin-bones-decr': .3, 'chin/chin-jaw-drop-decr': .25, 'chin/chin-prominent-incr': .1,
+        'forehead/forehead-nubian-decr': .1,
+        'nose/nose-scale-horiz-decr': .4, 'nose/nose-scale-vert-decr': .15, 'nose/nose-point-width-decr': .2, 'nose/nose-width2-decr': .2, 'nose/nose-flaring-decr': .25, 'nose/nose-scale-depth-decr': .15, 'nose/nose-point-up': .15,
+        'mouth/mouth-lowerlip-volume-incr': .4, 'mouth/mouth-upperlip-volume-incr': .4, 'mouth/mouth-cupidsbow-incr': .25, 'mouth/mouth-angles-up': .3, 'mouth/mouth-scale-horiz-incr': .1,
+        'eyebrows/eyebrows-trans-up': .2, 'eyebrows/eyebrows-angle-up': .8,
+        **{f'eyes/{s}-eye-{k}': v for s in 'lr' for k, v in {'scale-incr': .6, 'height2-incr': .2, 'bag-decr': .5, 'corner2-up': .12}.items()},
+        **{f'cheek/{s}-cheek-bones-incr': .25 for s in 'lr'},
+        **{f'ears/{s}-ear-scale-decr': .3 for s in 'lr'},
+    }
 V = BASE.copy()
 for k, w in SHAPE.items(): V += w * delta(k)
 
@@ -137,7 +156,7 @@ def proxy(file, name, cut=None):
 
 FLOOR = joint('spine05____head')[1] - 1.2
 above = lambda p: p[:, 1].min() > FLOOR
-SUIT = 'outfit_toigo_suit_with_dinner_jacket'
+SUIT = 'outfit_toigo_female_double-breasted_suit' if RARA else 'outfit_toigo_suit_with_dinner_jacket'
 sm, sa = load(f'proxies/{SUIT}')
 hidden = set(sa['deleteVerts'].tolist())
 n = len(base['faceVerts']) // 4
@@ -155,11 +174,40 @@ for _ in range(9):
     skin = .4 * skin + .6 * mean / np.maximum(near, 1)
 corners = tris(sa['faceSizes'], sa['faceVerts'], sa['faceUVs'])
 tri = [corners[i:i + 3] for i in range(0, len(corners), 3)]
+if RARA:
+    # Bagian blus yang tertutup jas dibuang, supaya tidak menembus kerah saat badan bergerak.
+    pic = np.asarray(Image.open(f'{DATA}/textures/{SUIT}.jpg').convert('L'), float); suv = sa['uvs'].reshape(-1, 2)
+    white = np.array([pic[int((1 - y) * 1023), int(x * 1023)] > 150 for x, y in (suv[[c[1] for c in t]].mean(0) for t in tri)])
+    ids = np.array([[c[0] for c in t] for t in tri])
+    jacket = BVHTree.FromPolygons((pos / 10).tolist(), ids[~white].tolist())
+    def covered(q):
+        r = jacket.ray_cast(Vector(q), Vector((0, 0, 1)), .05)
+        return r[0] is not None and r[3] > -1
+    cover = [w and pos[t, 1].max() / 10 < .56 and pos[t, 2].min() > .3 and all(covered(q) for q in [*(pos[t] / 10), pos[t].mean(0) / 10]) for t, w in zip(ids, white)]
+    # Pinggul jas dirampingkan supaya siluetnya lurus. Lengan (jauh dari sumbu badan) tidak ikut.
+    hem = pos[ids[~white]].reshape(-1, 3); y, x = pos[:, 1] / 10, np.abs(pos[:, 0]) / 10
+    legs = np.array([not any(k in b for k in ('arm', 'wrist', 'finger', 'metacarpal', 'hand')) for b in KEEP]); body = skin[:, legs].sum(1)
+    ease = lambda a, b, v: np.clip((v - a) / (b - a), 0, 1) ** 2 * (3 - 2 * np.clip((v - a) / (b - a), 0, 1))
+    slim = ease(-.42, -.14, y) * (1 - ease(.06, .2, y)) * body
+    pos[:, 0] *= 1 - .15 * slim; pos[:, 2] = pos[:, 2] - (pos[:, 2] - .25) * .06 * slim
+    waist = ease(.08, .18, y) * (1 - ease(.2, .36, y)) * body; pos[:, 0] *= 1 + .1 * waist
+    # Kancing adalah potongan kecil yang terpisah; dimajukan sedikit supaya tidak tenggelam di kain.
+    root = np.arange(len(pos))
+    for _ in range(60):
+        low = np.minimum(root[pair[:, 0]], root[pair[:, 1]]); new = root.copy(); np.minimum.at(new, pair[:, 0], low)
+        if (new == root).all(): break
+        root = new
+    for g in np.unique(root):
+        at = root == g; q = pos[at] / 10
+        if np.ptp(q, 0).max() < .035 and q[:, 2].min() > .05 and np.abs(q[:, 0]).max() < .1 and q[:, 1].max() < .4: pos[at, 2] += .045; print('kancing', q.mean(0).round(3))
+    print('blus dibuang', sum(cover), 'dari', int(white.sum()))
+    tri = [t for t, c in zip(tri, cover) if not c]
 upper = [above(pos[[c[0] for c in t]]) for t in tri]
 emit('suit', [c for keep in (True, False) for t, u in zip(tri, upper) if u == keep for c in t], sa['uvs'].reshape(-1, 2), pos, skin, mo)
 parts[-1]['upper'] = int(sum(upper)) * 3
-proxy('shoes_shoes04', 'shoes')
-proxy('eyebrows_eyebrow008', 'brows'); proxy('eyelashes_eyelashes01', 'lashes'); proxy('teeth_teeth_base', 'teeth')
+SHOES, BROWS, LASHES = ('shoes_shoes03', 'eyebrows_eyebrow004', 'eyelashes_eyelashes02') if RARA else ('shoes_shoes04', 'eyebrows_eyebrow008', 'eyelashes_eyelashes01')
+proxy(SHOES, 'shoes')
+proxy(BROWS, 'brows'); proxy(LASHES, 'lashes'); proxy('teeth_teeth_base', 'teeth')
 em, ea, ep = proxy('eyes_high-poly', 'eyes')
 # Mata: setengah pertama titik kiri/kanan dipisah menurut sumbu x; pusatnya dipakai untuk melirik.
 eye = {s: (ep[(ep[:, 0] > 0) == (s == 'L')].max(0) + ep[(ep[:, 0] > 0) == (s == 'L')].min(0)) / 20 for s in 'LR'}
@@ -188,7 +236,7 @@ for part, v, pos, t in shade:
 
 # ---------- Rambut: helai pemandu yang disisir ke samping ----------
 tex = lambda f: Image.open(f'{DATA}/textures/{f}.jpg').convert('RGB')
-A, B = (np.asarray(tex(f).filter(ImageFilter.GaussianBlur(5)), float) for f in ('skin_young_asian_male', 'skin_young_asian_male_bare'))
+A, B = (np.asarray(tex(f).filter(ImageFilter.GaussianBlur(5)), float) for f in (('skin_young_asian_female', 'skin_young_asian_female_bare') if RARA else ('skin_young_asian_male', 'skin_young_asian_male_bare')))
 mask = np.clip(np.abs(A - B).max(2) / 34, 0, 1)
 skin_part, sv, spos, scorn = shade[0]
 P = V / 10
@@ -200,7 +248,7 @@ T, TU = T[hd], TU[hd]
 scalp = BVHTree.FromPolygons(P.tolist(), T.tolist())
 area = np.linalg.norm(np.cross(P[T[:, 1]] - P[T[:, 0]], P[T[:, 2]] - P[T[:, 0]]), axis=1)
 top_y = P[T].reshape(-1, 3)[:, 1].max(); ear_y = eye['L'][1]
-GUIDES, STEPS = 3600, 8
+GUIDES, STEPS = (2600, 14) if RARA else (3600, 8)
 unit = lambda x: x / max(np.linalg.norm(x), 1e-9)
 step = lambda a, b, x: (lambda t: t * t * (3 - 2 * t))(min(1, max(0, (x - a) / (b - a))))
 def comb(p, n):
@@ -211,6 +259,40 @@ def comb(p, n):
     d = up * side + (1 - up) * low
     return unit(d - n * d.dot(n))
 guides, roots = [], []
+# ---------- Rambut Rara: belah samping, jatuh membingkai wajah sampai di atas bahu ----------
+if RARA:
+    H = P[T].reshape(-1, 3)
+    ear = H[np.abs(H[:, 0]) > np.abs(H[:, 0]).max() - .006]; ear_c = np.array([np.abs(ear[:, 0]).mean(), ear[:, 1].mean(), ear[:, 2].mean()])
+    lobe = {s: H[(H[:, 0] * k > ear_c[0] - .016) & (np.abs(H[:, 2] - ear_c[2]) < .022) & (H[:, 1] > ear_c[1] - .05)] for s, k in (('L', 1), ('R', -1))}
+    near_skin = (P[quads].max(1)[:, 1] > .5) & (np.abs(P[quads][:, :, 0]).max(1) < .14)
+    skull = BVHTree.FromPolygons(P.tolist(), np.concatenate([quads[near_skin][:, [0, 1, 2]], quads[near_skin][:, [0, 2, 3]]]).tolist())
+    PART, DOWN = .026, np.array([0, -1., 0])
+    def flow(p, n, ds=.004):
+        side = 1 if p[0] > PART + rng.normal(0, .0015) else -1
+        thick = .004 + .013 * rng.random() ** .8          # letak helai di dalam ketebalan rambut
+        front = step(.03, .1, p[2]); end = .592 + .014 * rng.random() - .012 * front
+        q, path, d = p.copy(), [p - n * .001], unit(n + np.array([side * .6, .2, 0]))
+        for i in range(140):
+            if q[1] < end: break
+            loc, nn, _, _ = skull.find_nearest(Vector(q)); loc, nn = np.array(loc), np.array(nn)
+            high = step(ear_y - .005, top_y - .012, q[1]); grow = step(0, 5, i)
+            if q[1] > ear_y + .008:
+                # Di kepala: menyusuri permukaan, dari belahan ke samping lalu turun. Rambut depan menyapu dahi dulu.
+                want = DOWN + np.array([side * 1.6 * high, 0, -.55 * high * (1 - front) - .12])
+                if front > .2 and abs(q[0]) < .066 and q[2] > .045: want = want + np.array([side * 2.4 * front, -.1 * front, -.05])
+                want = want - nn * want.dot(nn)
+                d = unit(.55 * d + .45 * unit(want)); q = q + d * ds
+                loc, nn, _, _ = skull.find_nearest(Vector(q)); loc, nn = np.array(loc), np.array(nn)
+                q = loc + nn * (thick * (.55 + .3 * high) + .003) * max(.15, grow)
+            else:
+                # Di bawah telinga: jatuh lurus, ujungnya melengkung ke dalam.
+                tip = step(end + .055, end, q[1]); want = DOWN + np.array([-q[0] * 7, 0, -(q[2] - .03) * 6]) * tip
+                d = unit(.6 * d + .4 * unit(want)); q = q + d * ds
+                loc, nn, _, _ = skull.find_nearest(Vector(q)); loc, nn = np.array(loc), np.array(nn); out = (q - loc).dot(nn)
+                if out < thick * .5 + .003: q = q + nn * (thick * .5 + .003 - out) * .5
+            path.append(q.copy())
+        path = np.array(path); s = np.r_[0, np.cumsum(np.linalg.norm(np.diff(path, axis=0), axis=1))]
+        return [np.array([np.interp(x, s, path[:, k]) for k in range(3)]) for x in np.linspace(0, s[-1], STEPS)]
 pick = rng.choice(len(T), 40000, p=area / area.sum())
 for t in pick:
     if len(guides) == GUIDES: break
@@ -219,13 +301,14 @@ for t in pick:
     m = mask[min(2047, int((1 - uv[1]) * 2048)), min(2047, int(uv[0] * 2048))]
     p, n = w @ P[T[t]], unit(w @ N[T[t]])
     # Garis rambut dahi diturunkan sedikit dari yang ada di tekstur, telinga dibiarkan bersih.
-    line = ear_y + .057 - 4 * max(0, abs(p[0]) - .022) ** 1.5
+    line = ear_y + (.06 if RARA else .057) - 4 * max(0, abs(p[0]) - .022) ** 1.5
     if p[2] > .03: m = max(m, step(line - .004, line + .006, p[1]))
     if m < .3 + .5 * rng.random(): continue
     if p[1] < ear_y - .055 or (abs(p[0]) > .066 and p[1] < ear_y + .016 and p[2] > -.014): continue
     high = step(ear_y + .035, top_y - .022, p[1]); front = step(.09, .15, p[2]) * high
     length = (.013 + .036 * high) * (.94 + .12 * rng.random())
     lift = .003 + .011 * high + .006 * front
+    if RARA: guides.append(flow(p, n)); roots.append(uv); continue
     q, pts = p.copy(), [p - n * .001]
     for s in range(1, STEPS):
         u = s / (STEPS - 1)
@@ -239,6 +322,7 @@ for t in pick:
 print('garis rambut', ear_y, top_y, max(g[0][2] for g in guides))
 G = np.array(guides); lo, size = G.reshape(-1, 3).min(0), float(np.ptp(G.reshape(-1, 3), 0).max())
 hair = {'count': len(G), 'steps': STEPS, 'lo': lo.tolist(), 'size': size, 'pos': put(np.round((G - lo) / size * 65535), 'u2'), 'center': [0, float(ear_y) + .02, float((lo + G.reshape(-1, 3).max(0))[2] / 2)]}
+if RARA: hair['long'] = True
 print('rambut', len(G))
 
 # ---------- Kumis: goresan halus pada tekstur kulit ----------
@@ -265,7 +349,7 @@ def uv_at(q):
     a, b, c = P[FT[t]]; m = np.linalg.lstsq(np.stack([a, b, c], 1), np.array(loc), rcond=None)[0]
     u = m @ UV[FU[t]]
     return np.array(loc), (u[0] * SIZE, (1 - u[1]) * SIZE)
-for t in rng.choice(len(FT), 140000, p=share):
+for t in [] if RARA else rng.choice(len(FT), 140000, p=share):
     r = rng.random(2); r = 1 - r if r.sum() > 1 else r
     q = np.array([1 - r.sum(), *r]) @ P[FT[t]]; k = beard(q)
     if rng.random() > k * .62: continue
@@ -281,7 +365,17 @@ for u in roots:
 Image.merge('RGB', (ink.resize((2048, 2048), Image.LANCZOS), under.filter(ImageFilter.GaussianBlur(5)), Image.new('L', (2048, 2048)))).save(sys.argv[3])
 
 bones = [{'name': b, 'parent': KEEP.index(kept(parents[b])) if parents[b] else -1, 'at': (joint(heads[b]) / 10).round(5).tolist(), 'to': (joint(tails[b]) / 10).round(5).tolist()} for b in KEEP]
-head = json.dumps({'bones': bones, 'eyes': {k: v.tolist() for k, v in eye.items()}, 'parts': parts, 'hair': hair}, separators=(',', ':')).encode()
+extra = {}
+if RARA:
+    # Lencana di dada kiri dan anting di cuping, dicari dengan menembakkan garis ke kain dan telinga.
+    cloth = BVHTree.FromPolygons((shade[1][1 + 1] / 10).tolist(), shade[1][3].reshape(-1, 3).tolist())
+    y = float(joint('spine01____head')[1] / 10) if 'spine01____head' in base_meta['joints'] else .42
+    for px, py in ((.075, y + .01),):
+        loc, nn, _, _ = cloth.ray_cast(Vector((px, py, .5)), Vector((0, 0, -1))); nn = np.array(nn); nn *= np.sign(nn[2])
+        extra['pin'] = [*(np.array(loc) + nn * .002).tolist(), *nn.tolist()]
+    extra['studs'] = [(lambda a: (a[a[:, 1].argmin()] + [k * .001, .004, .003]).tolist())(lobe[s]) for s, k in (('L', 1), ('R', -1))]
+    print(extra)
+head = json.dumps({**extra, 'bones': bones, 'eyes': {k: v.tolist() for k, v in eye.items()}, 'parts': parts, 'hair': hair}, separators=(',', ':')).encode()
 head += b' ' * (-len(head) % 4)
 open(OUT, 'wb').write(struct.pack('<I', len(head)) + head + blob)
 print(len(head), len(blob), {b['name']: b['at'] for b in bones if b['name'] in ('head', 'wrist.L', 'upperarm01.L', 'spine05')}, eye)

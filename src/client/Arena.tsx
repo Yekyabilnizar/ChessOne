@@ -4,6 +4,8 @@ import { calm, type Mood } from './Jaka'
 import type { Rig, Setup } from './jaka/arena'
 import type { Motion } from './jaka/motion'
 import { play } from './sound'
+import { useStore } from './store'
+import { mascotOf } from '../shared/progress'
 
 /** Panggung 3D di belakang lobi, garasi, dan profil. Satu panggung untuk semuanya, jadi kamera terbang halus saat pindah halaman. */
 export interface Show extends Setup { mood?: Mood; /** Kalimat yang sedang diucapkan Jaka. */ say?: string }
@@ -26,6 +28,7 @@ export function useWide() {
 
 const GREET: Mood[] = ['halo', 'senang', 'kaget', 'pikir']
 export function Arena() {
+  const who = mascotOf(useStore().profile).id
   const s = useShow(), canvas = useRef<HTMLCanvasElement>(null)
   const live = useRef<{ motion: Motion; rig: Rig; stage: typeof import('./jaka/stage') } | null>(null)
   const [on, setOn] = useState(false), taps = useRef(0), back = useRef(0)
@@ -77,7 +80,7 @@ export function Arena() {
         play('tap'); tapped.run?.(); l.motion.setMood(GREET[taps.current++ % GREET.length])
         clearTimeout(back.current); back.current = window.setTimeout(() => live.current?.motion.setMood(show.mood ?? 'santai'), 2800)
       }}>
-      <img src={artUrl(`lobi-${s.scene}`)} alt="" draggable={false} />
+      <img src={artUrl(`lobi-${who === 'jaka' ? '' : `${who}-`}${s.scene}`)} alt="" draggable={false} />
       <canvas ref={canvas} />
     </div>
   )

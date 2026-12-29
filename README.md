@@ -17,7 +17,8 @@ Main di https://chessone.getcomput.com
 - **Teka-teki**: satu soal skakmat setiap hari dengan hitungan hari beruntun, dan ratusan soal latihan.
 - **Putar ulang**: setiap pertandingan bisa diputar ulang, dianalisis, dibagikan lewat tautan, dan disalin sebagai PGN.
 - **Lobi 3D**: Jaka berdiri di papan raksasa dengan bidak dan latar yang sedang dipakai; geser untuk memutarnya.
-- **Lemari**: jas Jaka, papan, set bidak, latar lobi, bingkai profil, dan gelar, dengan empat tingkat kelangkaan. Semuanya langsung dicoba di panggung 3D.
+- **Maskot pilihan**: Jaka atau Rara, dipilih di Lemari, menemani di lobi, papan, dan teka-teki.
+- **Lemari**: maskot, jas, papan, set bidak, latar lobi, bingkai profil, dan gelar, dengan empat tingkat kelangkaan. Semuanya langsung dicoba di panggung 3D.
 - **Profil**: statistik, grafik CP, 20 pencapaian, dan riwayat pertandingan.
 - **Offline**: hasil main offline disimpan di perangkat dan dikirim saat tersambung lagi.
 
@@ -94,11 +95,13 @@ python art/latar.py render/model.blend render-latar
 npm run art:latar render-latar
 ```
 
-Jaka dibangun dari data manusia MakeHuman berlisensi CC0 (bebas dipakai, juga untuk komersial), yang diambil dari paket npm `ara3d-data`:
+Jaka dan Rara dibangun dari data manusia MakeHuman berlisensi CC0 (bebas dipakai, juga untuk komersial), yang diambil dari paket npm `ara3d-data`:
 
 ```bash
 npm pack ara3d-data && tar xzf ara3d-data-*.tgz
 python art/jaka.py package/assets src/client/jaka/jaka.bin rambut-wajah.png
 node scripts/jaka-tex.mjs package/assets/textures rambut-wajah.png
-node scripts/jaka-poster.mjs
+python art/jaka.py package/assets src/client/jaka/rara/rara.bin rambut-rara.png rara
+node scripts/jaka-tex.mjs package/assets/textures rambut-rara.png rara
+node scripts/jaka-poster.mjs        # atau: node scripts/jaka-poster.mjs rara
 ```

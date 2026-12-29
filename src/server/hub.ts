@@ -4,7 +4,7 @@ import type { WebSocket } from 'ws'
 import type { Bot } from './bot'
 import type { Store } from './db'
 import { CLASSIC_MINUTES, EMOTES, RANKED_MINUTES, type ClientMsg, type GameView, type Seat, type Seek, type ServerMsg, type Status } from '../shared/protocol'
-import { levelOf, naturalEnd, uciToMove, type Color, type EndReason, type Mode, type Profile } from '../shared/progress'
+import { levelOf, mascotOf, naturalEnd, uciToMove, type Color, type EndReason, type Mode, type Profile } from '../shared/progress'
 
 interface Client { ws: WebSocket; id: string; seat: Seat; game: Game | null; queue: Mode | null; /** Waktu yang dicari; 0 berarti berapa pun. */ minutes: number; /** Berganti setiap kali pencarian dimulai atau dibatalkan. */ search: object | null; queuedAt: number; room: string | null; /** Pembuat room yang sedang ditunggu. */ wait: string | null; dare: { to: string; minutes: number } | null }
 interface Player { id: string | null; seat: Seat; away: NodeJS.Timeout | null; isAway: boolean }
@@ -111,7 +111,7 @@ export function createHub(store: Store, bot: Bot, opts: HubOptions = {}) {
     }
     for (const c of [a, b]) if (c) leaveLobby(c)
     const botLevel = b ? 0 : botLevelFor(a.seat.cp)
-    const botSeat: Seat = { name: 'Bot Jaka', level: botLevel, cp: a.seat.cp, bot: true }
+    const botSeat: Seat = { name: `Bot ${mascotOf(pa).name}`, level: botLevel, cp: a.seat.cp, bot: true }
     const mk = (c: Client | null): Player => ({ id: c?.id ?? null, seat: c?.seat ?? botSeat, away: null, isAway: false })
     const ca: Color = colors?.a ?? (randomInt(2) ? 'w' : 'b')
     const ms = minutes * 60000

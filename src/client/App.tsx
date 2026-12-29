@@ -1,6 +1,6 @@
 import { useEffect, useState } from 'react'
 import { BOT_LEVELS } from '../shared/engine'
-import { cleanName, SUITS, type Color, type Mode } from '../shared/progress'
+import { cleanName, mascotOf, SUITS, type Color, type Mode } from '../shared/progress'
 import { CLASSIC_MINUTES, RANKED_MINUTES } from '../shared/protocol'
 import { native, serverUrl } from './env'
 import { setPlaying } from './fresh'
@@ -168,7 +168,8 @@ export function App() {
   // Koneksi tanding hanya dibuka saat masuk; server akan mengirim ulang pertandingan yang belum selesai.
   useEffect(() => { if (token && net === 'online') connect(); if (!token) disconnect() }, [token, net])
   useEffect(() => { if (!invited || !token || net !== 'online') return; sessionStorage.removeItem(INVITED); setInvited(null); connect(); send({ t: 'join', code: invited }) }, [invited, token, net])
-  // Jas Jaka mengikuti pilihan di Lemari.
+  // Maskot dan jasnya mengikuti pilihan di Lemari.
+  useEffect(() => { void import('./jaka/stage').then((x) => x.choose(mascotOf(profile).id)) }, [profile?.mascot])
   useEffect(() => { const w = SUITS.find((x) => x.id === profile?.suit); void import('./jaka/stage').then((x) => x.wear(w && w.id !== 'hitam' ? w.color : null)) }, [profile?.suit])
   useEffect(() => { if (lobby.game) { setSheet(null); setLocal(null) } }, [lobby.game?.id])
 

@@ -3,18 +3,20 @@
 <script type="module">
 import { Motion } from '/src/client/jaka/motion.ts'
 import { Rig } from '/src/client/jaka/arena.ts'
-import { still } from '/src/client/jaka/stage.ts'
+import { still, choose, wear } from '/src/client/jaka/stage.ts'
 /** Menjalankan gerak selama `t` detik lalu menggambarnya; kedip dan lirikan dimatikan supaya hasilnya tetap. */
 window.shot = async (mood, t, frame, size, setup, height = size, spin = 0) => {
   const c = document.createElement('canvas'); c.width = size; c.height = height
   const m = new Motion(); m.step(.001); m.setMood(mood); m.t = 3; m.blinkAt = m.nextEye = 99
   m.eye = [0, 0, 0]
   if (mood === 'pikir' || mood === 'sedih') m.eye = [0, -.5, 0]
-  const rig = setup && new Rig(setup); if (rig) { m.stand = 'tumpu'; rig.spin = spin }
+  const rig = setup && new Rig(setup); if (rig) { m.stand = 'tumpu'; rig.spin = spin; rig.grab() }
   for (let k = 0; k < t * 60; k++) m.step(1 / 60)
   await still(c, frame, m, rig); return c
 }
-const q = new URLSearchParams(location.search), S = Number(q.get('s') ?? 375)
+const q = new URLSearchParams(location.search)
+await choose(q.get('w') ?? 'jaka'); if (q.get('jas')) wear('#' + q.get('jas'))
+const S = Number(q.get('s') ?? 375)
 document.body.style.cssText += 'display:flex;flex-wrap:wrap'
 for (const v of (q.get('v') ?? 'santai:3,pikir:3,senang:1.2,senang:4,sedih:3,kaget:2,halo:1.2,halo:1.5').split(',').filter(Boolean)) document.body.append(await shot(v.split(':')[0], Number(v.split(':')[1]), q.get('f') ?? 'dada', S))
 window.ready = true

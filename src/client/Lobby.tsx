@@ -26,6 +26,7 @@ export function Lobby({ onPlay, onResume, room, onRoom }: { /** Kode room yang m
     here.length > 0 && `${here[0].name} sedang online. Tantang saja.`,
     mode === 'ranked' ? 'Ranked? Aku suka nyalimu.' : 'Papan sudah siap. Kamu jalan dulu?',
     next && `${next.cp - p.cp} CP lagi, papan ${next.skin.name} jadi milikmu.`,
+    !p.mascot && 'Mau ditemani Rara? Pilih maskotmu di Lemari.',
     streak > 1 && `${streak} hari beruntun. Jangan sampai putus.`,
   ].filter((x) => !!x) as string[]
   const [turn, setTurn] = useState(0), [talk, setTalk] = useState(false), line = lines[turn % lines.length]

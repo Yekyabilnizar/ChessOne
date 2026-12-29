@@ -1,10 +1,11 @@
-/** Satu panggung WebGL untuk semua tampilan Jaka: model dan kartu grafis dipakai bersama, tiap tampilan punya geraknya sendiri. */
+/** Satu panggung WebGL untuk semua tampilan maskot: model dan kartu grafis dipakai bersama, tiap tampilan punya geraknya sendiri. */
 import * as THREE from 'three'
 import { RoomEnvironment } from 'three/addons/environments/RoomEnvironment.js'
 import { loadModel, type Model } from './model'
 import { buildArena, type Arena, type Rig } from './arena'
 import { Motion } from './motion'
 import { hushed } from './hush'
+import type { Mascot } from '../../shared/progress'
 
 /** Bingkai kamera: titik tengah dan tinggi bidang (meter). `panggung` diatur oleh arena.ts. */
 const FRAMES = { wajah: { y: .735, h: .37 }, dada: { y: .628, h: .66 } } as const
@@ -18,6 +19,22 @@ let arena: Arena | null = null, making: Promise<Arena> | null = null, rim: THREE
 
 let key: THREE.DirectionalLight
 
+/** Maskot yang sedang tampil. Tiap model dimuat sekali, saat pertama kali dipilih. */
+let who: Mascot = 'jaka'
+const cast = new Map<Mascot, Promise<Model>>()
+async function bring(): Promise<void> {
+  const want = who
+  if (!cast.has(want)) cast.set(want, loadModel(want).catch((e) => { cast.delete(want); throw e }))
+  const m = await cast.get(want)!
+  if (want !== who) return bring()
+  if (m === model) return
+  if (model) scene.remove(model.root)
+  model = m; scene.add(m.root); m.suit(suit); if (level > 0) m.light()
+  for (const v of views) dirty.add(v.canvas)
+  measure()
+}
+export async function choose(next: Mascot) { if (next === who) return; who = next; if (ready) { await ready; await bring() } }
+
 async function build(full = false) {
   gl = new THREE.WebGLRenderer({ antialias: true, alpha: true, powerPreference: 'low-power' })
   gl.autoClear = true; gl.toneMapping = THREE.NeutralToneMapping; gl.toneMappingExposure = 1.06
@@ -30,8 +47,7 @@ async function build(full = false) {
   rim = new THREE.DirectionalLight('#b9d2ff', 3.6); rim.position.set(1.7, 1.5, -1.5); rim.target.position.set(0, .6, 0)
   warm = new THREE.DirectionalLight('#ffd9a8', 2.2); warm.position.set(-1.8, 1, -1.2); warm.target.position.set(0, .6, 0)
   scene.add(key, key.target, rim, rim.target, warm, warm.target)
-  model = await loadModel()
-  scene.add(model.root); model.suit(suit)
+  await bring()
   // Browser tanpa akselerasi grafis menggambar dengan prosesor: langsung pakai versi ringan tanpa menunggu pengukuran.
   const ctx = gl.getContext(), info = ctx.getExtension('WEBGL_debug_renderer_info')
   if (!full && /swiftshader|llvmpipe|software|basic render/i.test(String(ctx.getParameter(info ? info.UNMASKED_RENDERER_WEBGL : ctx.RENDERER)))) { lighten(); level = 3 }
@@ -74,7 +90,8 @@ function draw(v: View & { ctx: CanvasRenderingContext2D }) {
   } else {
     const f = FRAMES[v.frame as keyof typeof FRAMES]
     camera.near = .5; camera.far = 12; camera.clearViewOffset(); camera.fov = 16; camera.aspect = w / h
-    camera.position.set(.1, f.y + .05, f.h / 2 / Math.tan(THREE.MathUtils.degToRad(8)) + .06); camera.lookAt(0, f.y, .06)
+    const y = f.y + model.fit.eye
+    camera.position.set(.1, y + .05, f.h / 2 / Math.tan(THREE.MathUtils.degToRad(8)) + .06); camera.lookAt(0, y, .06)
   }
   camera.updateProjectionMatrix()
   const H = gl.getDrawingBufferSize(size).y
