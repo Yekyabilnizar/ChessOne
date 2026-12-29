@@ -8,6 +8,10 @@ import { getState, setServerProfile, toast } from './store'
 export interface Lobby {
   link: 'off' | 'connecting' | 'on'
   online: number
+  /** Waktu bolak-balik ke server (ms) selama bertanding. */
+  ping: number | null
+  /** Bertambah setiap kali tersambung ulang. */
+  epoch: number
   queue: { mode: Mode; since: number; botAt: number } | null
   room: { code: string; minutes: number } | null
   /** Menunggu pembuat room tersambung lagi. */
@@ -24,7 +28,7 @@ export interface Lobby {
   /** Sama, untuk turnamen yang kamu ikuti. */
   cups: number
 }
-const idle: Lobby = { link: 'off', online: 0, queue: null, room: null, wait: null, game: null, gain: null, emote: null, dare: null, invite: null, social: 0, cups: 0 }
+const idle: Lobby = { link: 'off', online: 0, ping: null, epoch: 0, queue: null, room: null, wait: null, game: null, gain: null, emote: null, dare: null, invite: null, social: 0, cups: 0 }
 let lobby = idle
 const subs = new Set<() => void>()
 const set = (n: Partial<Lobby>) => { lobby = { ...lobby, ...n }; subs.forEach((f) => f()) }
@@ -39,8 +43,35 @@ let joining = ''
 export function send(m: ClientMsg) {
   if (m.t === 'join') joining = m.code
   if (ws?.readyState === 1 && lobby.link === 'on') ws.send(JSON.stringify(m))
-  else outbox.push(m)
+  // Langkah tidak diantre: papan mengirimnya lagi sendiri setelah tersambung.
+  else if (m.t !== 'move' && m.t !== 'ping') outbox.push(m)
 }
+
+/** Mengganti sambungan yang diam-diam sudah mati tanpa menunggu browser menyadarinya. */
+function renew() {
+  const old = ws
+  if (old) {
+    old.onclose = old.onmessage = old.onopen = null; ws = null; old.close()
+    if (lobby.wait) outbox.push({ t: 'join', code: lobby.wait.code })
+    set({ link: 'off', queue: null })
+  }
+  connect()
+}
+let probing: { done: (ok: boolean) => void; at: number; all: Promise<boolean> } | null = null
+/** Menanyakan apakah server masih menjawab; bila tidak, langsung menyambung ulang. */
+export function probe(ms = 3000): Promise<boolean> {
+  if (probing) return probing.all
+  if (!ws || lobby.link !== 'on') return Promise.resolve(false)
+  const sock = ws
+  let done!: (ok: boolean) => void
+  const all = new Promise<boolean>((r) => { done = r })
+  const t = setTimeout(() => { finish(false); if (ws === sock) renew() }, ms)
+  const finish = (ok: boolean) => { clearTimeout(t); probing = null; done(ok) }
+  probing = { done: finish, at: performance.now(), all }
+  send({ t: 'ping' })
+  return all
+}
+setInterval(() => { if (lobby.game && !lobby.game.over && !document.hidden) void probe(5000) }, 5000)
 
 /** Membuka koneksi tanding. Tetap dijaga hidup (sambung ulang otomatis) sampai disconnect(). */
 export function connect() {
@@ -68,13 +99,8 @@ document.addEventListener('visibilitychange', () => {
   if (document.hidden) { hid = Date.now(); return }
   if (!wanted) return
   tries = 0
-  if (ws && Date.now() - hid > 20000 && !lobby.game?.over && !lobby.queue) {
-    const old = ws
-    old.onclose = old.onmessage = old.onopen = null; ws = null; old.close()
-    if (lobby.wait) outbox.push({ t: 'join', code: lobby.wait.code })
-    set({ link: 'off' })
-  }
   if (!ws) connect()
+  else if (Date.now() - hid > 5000) void probe(2000)
 })
 export function disconnect() { wanted = false; outbox = []; ws?.close(); ws = null; set(idle) }
 
@@ -82,9 +108,10 @@ function receive(m: ServerMsg) {
   switch (m.t) {
     case 'ready':
       tries = 0; checkNow()
-      set({ link: 'on', online: m.online })
+      set({ link: 'on', online: m.online, epoch: lobby.epoch + 1 })
       for (const x of outbox.splice(0)) send(x)
       return
+    case 'pong': if (probing) { set({ ping: Math.round(performance.now() - probing.at) }); probing.done(true) } return
     case 'queued': return set({ queue: { mode: m.mode, since: Date.now(), botAt: Date.now() + m.botAfterMs }, room: null, dare: null })
     case 'room': return set({ room: { code: m.code, minutes: m.minutes }, queue: null, wait: null, dare: null })
     case 'waiting': return set({ wait: { name: m.name, minutes: m.minutes, code: joining }, queue: null, room: null, dare: null })

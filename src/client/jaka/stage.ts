@@ -4,6 +4,7 @@ import { RoomEnvironment } from 'three/addons/environments/RoomEnvironment.js'
 import { loadModel, type Model } from './model'
 import { buildArena, type Arena, type Rig } from './arena'
 import { Motion } from './motion'
+import { hushed } from './hush'
 
 /** Bingkai kamera: titik tengah dan tinggi bidang (meter). `panggung` diatur oleh arena.ts. */
 const FRAMES = { wajah: { y: .735, h: .37 }, dada: { y: .628, h: .66 } } as const
@@ -103,13 +104,14 @@ function lighten() {
 function pace(now: number) {
   const d = now - before; before = now
   // Setelah tiap gambar, beri jeda selama waktu menggambarnya, supaya tombol dan papan tetap cepat ditekan.
-  if (level > 2 && drew) hold = now + Math.min(d, 800) * 1.2
+  if (level > 2 && drew) hold = now + Math.min(d, 800) * ([...views].some((v) => v.seen && v.rig) ? 1.2 : 3.5)
   drew = false
   if (now < since || d > 4000 || level > 2) return
   gaps.push(d)
   if (gaps.length < 30 && (gaps.length < 6 || now - since < 3000)) return
   const usual = gaps.sort((a, b) => a - b)[gaps.length >> 1]
-  if (usual < 38) return measure(0)
+  // Di bawah sekitar 45 gambar per detik gerakan sudah terasa patah; tahap terakhir hanya untuk perangkat yang benar-benar berat.
+  if (usual < (level < 2 ? 22 : 38)) return measure(0)
   level++; measure(500)
   if (level === 1) lighten()
 }
@@ -118,12 +120,12 @@ function loop(now: number) {
   raf = requestAnimationFrame(loop)
   if (document.hidden) return
   pace(now)
-  if (now < hold) return
+  if (now < hold || hushed(now)) return
   for (const v of views) {
     if (!v.seen) continue
-    // Tampilan kecil cukup 30 gambar per detik; ini menghemat baterai.
+    // Hanya panggung penuh yang digambar 60 kali per detik; Jaka di samping papan cukup 30 supaya papan tetap ringan.
     if (v.frozen && !dirty.has(v.canvas)) continue
-    if (now - v.last < (v.canvas.clientWidth > 250 ? 15 : 31)) continue
+    if (now - v.last < (v.frame === 'panggung' ? 15 : 31)) continue
     // Layar penuh dibatasi 2,6 juta titik supaya tetap lancar di monitor besar.
     const area = v.canvas.clientWidth * v.canvas.clientHeight, dpr = Math.min(sharp(), Math.sqrt((level > 1 ? 1.3e6 : 2.6e6) / Math.max(1, area))), w = Math.round(v.canvas.clientWidth * dpr), h = Math.round(v.canvas.clientHeight * dpr)
     if (!w || !h) continue

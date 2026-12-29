@@ -1,7 +1,8 @@
 import { Chess, type Move, type Square } from 'chess.js'
-import { useEffect, useMemo, useRef, useState, type CSSProperties, type PointerEvent } from 'react'
+import { useEffect, useLayoutEffect, useMemo, useRef, useState, type CSSProperties, type PointerEvent } from 'react'
 import type { Color } from '../shared/progress'
 import { boardUrl, hdPiece, pieceUri } from './art'
+import { hush } from './jaka/hush'
 
 const NAMES: Record<string, string> = { p: 'pion', n: 'kuda', b: 'gajah', r: 'benteng', q: 'menteri', k: 'raja' }
 interface Unit { id: string; type: string; color: Color; sq: string }
@@ -53,6 +54,7 @@ export function Board({ chess, moves, skin, pieces = skin, start, flip = false, 
   const active = movable && chess.turn() === movable ? movable : null
 
   useEffect(() => { setSel(null); setPromo(null) }, [moves, movable])
+  useLayoutEffect(() => hush(240), [moves])
   const targets = useMemo(() => new Set(sel && active ? chess.moves({ square: sel as Square, verbose: true }).map((m) => m.to as string) : []), [sel, active, chess, moves])
   const checked = chess.inCheck() ? units.find((u) => u.type === 'k' && u.color === chess.turn())?.sq : null
 
@@ -100,6 +102,7 @@ export function Board({ chess, moves, skin, pieces = skin, start, flip = false, 
     const d = drag.current
     if (!d || (!d.moved && Math.hypot(e.clientX - d.x, e.clientY - d.y) < 5)) return
     d.moved = true
+    hush(120)
     const b = ref.current!.getBoundingClientRect(), s = b.width / 8
     d.el.classList.add('drag')
     d.el.style.transform = `translate(${e.clientX - b.left - s / 2}px, ${e.clientY - b.top - s / 2 - (e.pointerType === 'touch' ? s * 0.45 : 0)}px)`

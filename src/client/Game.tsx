@@ -7,7 +7,7 @@ import { pieceUri } from './art'
 import { Board } from './Board'
 import { native, serverUrl, uuid } from './env'
 import { Jaka, type Mood } from './Jaka'
-import { cancelLobby, leaveGame, send, useLobby } from './net'
+import { cancelLobby, leaveGame, probe, send, useLobby } from './net'
 import { ResultCard } from './Result'
 import { play } from './sound'
 import { recordOffline, setOf, toast, toggleSound, useStore } from './store'
@@ -54,6 +54,8 @@ const fmt = (ms: number) => {
 }
 
 interface LayoutProps {
+  /** Waktu tanggap sambungan (ms) untuk pertandingan online. */
+  net?: number | null | 'putus'
   title: string
   chess: Chess; moves: Move[]; skin: string; pieces: string; bottom: SideInfo; top: SideInfo; movable: Color | null
   hint?: { from: string; to: string } | null
@@ -80,6 +82,7 @@ function Layout(p: LayoutProps) {
       <header className="game-top">
         <button type="button" className="round" aria-label="Keluar" onClick={p.onExit}><Icon n="left" /></button>
         <h1>{p.title}</h1>
+        {p.net != null && <small className={`signal ${p.net === 'putus' || p.net > 400 ? 'bad' : p.net > 180 ? 'mid' : ''}`}>{p.net === 'putus' ? 'Menyambung…' : `${p.net} ms`}</small>}
         <button type="button" className="round" aria-label={sound ? 'Matikan suara' : 'Nyalakan suara'} onClick={toggleSound}><Icon n={sound ? 'sound' : 'mute'} /></button>
       </header>
       <div className="table">
@@ -231,20 +234,31 @@ export function RoomPage({ onLeave }: { onLeave: () => void }) {
 /* ---------- Main online ---------- */
 export function OnlineGame({ onExit, onRequeue }: { onExit: () => void; onRequeue: () => void }) {
   const { profile } = useStore()
-  const { game, gain, emote, link } = useLobby()
+  const { game, gain, emote, link, epoch, ping } = useLobby()
   const g = game!
   /** Langkah sendiri yang belum dikonfirmasi server; hanya berlaku pada posisi saat dikirim. */
-  const [sent, setSent] = useState<{ uci: string; ply: number } | null>(null)
+  const [sent, setSent] = useState<{ id: string; uci: string; ply: number; epoch: number } | null>(null)
   const [ask, setAsk] = useState(false)
   const [card, setCard] = useState(false)
   const [talk, setTalk] = useState(false)
   const [bubble, setBubble] = useState<string | null>(null)
   const [, tick] = useState(0)
-  const list = useMemo(() => (sent && !g.over && sent.ply === g.moves.length ? [...g.moves, sent.uci] : g.moves), [g.moves, sent, g.over])
+  const list = useMemo(() => (sent && !g.over && sent.id === g.id && sent.ply === g.moves.length ? [...g.moves, sent.uci] : g.moves), [g.moves, sent, g.over])
   const { chess, moves } = useMemo(() => replay(list), [list])
   const you = g.you, me = you === 'w' ? g.white : g.black, foe = you === 'w' ? g.black : g.white
 
-  useEffect(() => { setSent(null) }, [game])
+  useEffect(() => {
+    if (!sent) return
+    if (g.over || sent.id !== g.id || g.moves.length !== sent.ply) return setSent(null)
+    // Tersambung ulang sebelum langkah ini sampai: kirim lagi.
+    if (link === 'on' && sent.epoch !== epoch) { setSent({ ...sent, epoch }); send({ t: 'move', id: g.id, uci: sent.uci }) }
+  }, [game])
+  useEffect(() => {
+    if (!sent) return
+    // Belum dikonfirmasi: bila server masih menjawab berarti langkahnya ditolak, bila tidak sambungan diperbarui dan langkah dikirim lagi.
+    const t = setTimeout(() => void probe(2500).then((ok) => { if (ok) setSent((s) => (s === sent ? null : s)) }), 1500)
+    return () => clearTimeout(t)
+  }, [sent])
   useEffect(() => { if (g.over) return; const t = setInterval(() => tick((n) => n + 1), 200); return () => clearInterval(t) }, [g.over])
   useEffect(() => { setCard(false); if (!g.over) return; play(g.over.winner === other(you) ? 'lose' : 'win'); const t = setTimeout(() => setCard(true), 900); return () => clearTimeout(t) }, [!!g.over, g.id])
   useEffect(() => { if (!emote) return; setBubble(EMOTES[emote.n]); const t = setTimeout(() => setBubble(null), 3500); return () => clearTimeout(t) }, [emote])
@@ -262,7 +276,7 @@ export function OnlineGame({ onExit, onRequeue }: { onExit: () => void; onRequeu
   const rematchLabel = g.rematch.offeredBy === you ? 'Menunggu lawan…' : g.rematch.offeredBy ? 'Terima tanding ulang' : 'Tanding ulang'
   return (
     <Layout title={g.cup ? g.cup.name : g.mode === 'ranked' ? 'Ranked' : 'Classic online'} chess={chess} moves={moves} skin={profile!.board} pieces={setOf(profile!)} bottom={seat(me, you)} top={seat(foe, other(you))}
-      movable={!g.over && link === 'on' && turn === you ? you : null} onMove={(u) => { setSent({ uci: u, ply: g.moves.length }); send({ t: 'move', id: g.id, uci: u }) }} mood={mood} say={say} over={!!g.over} onExit={exit}
+      movable={!g.over && turn === you ? you : null} net={g.over ? undefined : link === 'on' ? ping : 'putus'} onMove={(u) => { setSent({ id: g.id, uci: u, ply: g.moves.length, epoch }); send({ t: 'move', id: g.id, uci: u }) }} mood={mood} say={say} over={!!g.over} onExit={exit}
       below={<>
         {bubble && <p className="emote"><b>{foe.name}</b> {bubble}</p>}
         {g.drawOffer === other(you) && !g.over && <div className="offer"><span>{foe.name} menawarkan seri</span><button type="button" onClick={() => send({ t: 'draw' })}>Terima</button><button type="button" onClick={() => send({ t: 'nodraw' })}>Tolak</button></div>}

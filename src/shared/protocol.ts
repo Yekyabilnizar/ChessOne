@@ -27,6 +27,8 @@ export type ClientMsg =
   | { t: 'auth'; token: string }
   | { t: 'queue'; mode: Mode; minutes?: number }
   | { t: 'cancel' }
+  /** Mengukur kecepatan sambungan dan memastikan sambungannya masih hidup. */
+  | { t: 'ping' }
   | { t: 'botfill' }
   | { t: 'room'; minutes: number }
   | { t: 'join'; code: string }
@@ -41,6 +43,7 @@ export type ServerMsg =
   | { t: 'ready'; online: number }
   | { t: 'queued'; mode: Mode; botAfterMs: number }
   | { t: 'idle' }
+  | { t: 'pong' }
   | { t: 'room'; code: string; minutes: number }
   /** Kodenya benar, tetapi pembuat room sedang terputus. Papan terbuka begitu dia kembali. */
   | { t: 'waiting'; name: string; minutes: number }

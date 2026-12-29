@@ -219,6 +219,7 @@ export function createHub(store: Store, bot: Bot, opts: HubOptions = {}) {
         if (m.mode !== 'ranked' && !CLASSIC_MINUTES.includes(minutes as any)) return
         return enqueue(c, m.mode === 'ranked' ? 'ranked' : 'classic', minutes)
       }
+      case 'ping': return send(c, { t: 'pong' })
       case 'cancel': leaveLobby(c); return send(c, { t: 'idle' })
       case 'botfill':
         if (c.queue === 'ranked' && Date.now() - c.queuedAt >= botAfterMs - 500) void begin('ranked', RANKED_MINUTES, c, null)
