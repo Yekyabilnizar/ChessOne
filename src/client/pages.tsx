@@ -3,6 +3,7 @@ import { ACHIEVEMENTS, cleanName, games, levelProgress, rarity, TIERS, tierIndex
 import { useStage, useWide } from './Arena'
 import { serverUrl } from './env'
 import { REASONS } from './Result'
+import { EmailLogin } from './Email'
 import { loginGoogle, logout, probe, setOf, update, useStore } from './store'
 import { Bar, Confirm, Emblem, GoogleG, Icon, Medal, Modal, Segments } from './ui'
 
@@ -59,9 +60,9 @@ const day = new Intl.DateTimeFormat('id-ID', { day: 'numeric', month: 'short', h
 type Tab = 'ringkasan' | 'pencapaian' | 'riwayat'
 /** Kartu pemain: Jaka di panggung dengan papan nama, lalu tingkat, angka penting, dan pencapaian. */
 export function ProfilePage() {
-  const { profile, google, net, pending } = useStore(), wide = useWide()
+  const { profile, google, email, net, pending } = useStore(), wide = useWide()
   const p = profile!
-  const [tab, setTab] = useState<Tab>('ringkasan'), [edit, setEdit] = useState(false), [name, setName] = useState(p.name), [bye, setBye] = useState(false)
+  const [tab, setTab] = useState<Tab>('ringkasan'), [edit, setEdit] = useState(false), [name, setName] = useState(p.name), [bye, setBye] = useState(false), [mail, setMail] = useState(false)
   const lv = levelProgress(p.xp), won = Object.keys(p.achievements).length, ok = cleanName(name), tier = tierIndex(p.cp), next = TIERS[tier + 1]
   const sum = (['win', 'draw', 'loss'] as const).map((k) => p.stats.classic[k] + p.stats.ranked[k]), all = { win: sum[0], draw: sum[1], loss: sum[2] }
   useStage({ shot: 'dekat', board: p.board, pieces: setOf(p), scene: p.scene || 'senja', ...(wide ? { x: -.22, far: 1.12 } : { far: 1.75, y: -.225 }) })
@@ -90,8 +91,10 @@ export function ProfilePage() {
           </dl>
           <div className="slab"><h2>Hasil per mode</h2><Split name="Classic" t={p.stats.classic} /><Split name="Ranked" t={p.stats.ranked} /><p className="key"><i className="w" />Menang<i className="d" />Seri<i className="l" />Kalah</p></div>
           <div className="slab"><h2>Grafik Chess Point</h2><CpChart history={p.history} /></div>
-          {p.guest && <p className="note">{google ? 'Kamu masuk sebagai tamu. Hubungkan akun Google supaya kemajuanmu aman saat ganti perangkat.' : 'Kamu masuk sebagai tamu. Kemajuanmu tersimpan di perangkat ini.'}{pending.length > 0 && net !== 'online' && serverUrl ? ` ${pending.length} hasil offline akan dikirim saat tersambung.` : ''}</p>}
+          {p.guest && <p className="note">{google || email ? 'Kamu masuk sebagai tamu. Simpan ke email supaya kemajuanmu aman saat ganti perangkat.' : 'Kamu masuk sebagai tamu. Kemajuanmu tersimpan di perangkat ini.'}{pending.length > 0 && net !== 'online' && serverUrl ? ` ${pending.length} hasil offline akan dikirim saat tersambung.` : ''}</p>}
+          {p.email && <p className="note">Akun ini tersimpan di <b>{p.email}</b>. Masuk dengan email itu di perangkat lain untuk melanjutkan.</p>}
           <div className="acts">
+            {email && !p.email && <button type="button" className="btn gold" onClick={() => setMail(true)}><Icon n="mail" />Simpan ke email</button>}
             {p.guest && google && <button type="button" className="btn white" onClick={() => void loginGoogle()}><GoogleG />Simpan ke akun Google</button>}
             <button type="button" className="btn ghost" onClick={() => setBye(true)}><Icon n="exit" />Keluar</button>
           </div>
@@ -105,7 +108,8 @@ export function ProfilePage() {
         {tab === 'riwayat' && (p.history.length === 0 ? <p className="empty">Belum ada pertandingan. Mulai dari classic lawan komputer.</p> : <HistoryList list={p.history} user={p.id} />)}
       </section>
       {edit && <Modal title="Ganti nama" onClose={() => setEdit(false)} className="small"><form onSubmit={(e) => { e.preventDefault(); if (ok) { update({ name: ok }); setEdit(false) } }}><label htmlFor="rename">Nama, 3 sampai 16 karakter</label><input id="rename" value={name} maxLength={16} autoFocus onChange={(e) => setName(e.target.value)} /><button type="submit" className="btn gold wide" disabled={!ok}>Simpan</button></form></Modal>}
-      {bye && <Confirm title="Keluar dari akun?" text={p.guest ? 'Akun tamu tidak bisa dibuka lagi setelah keluar. Level, Chess Point, dan papanmu akan hilang.' : 'Kemajuanmu aman di akun Google.'} yes={p.guest ? 'Hapus dan keluar' : 'Keluar'} onNo={() => setBye(false)} onYes={logout} />}
+      {mail && <Modal title="Simpan ke email" onClose={() => setMail(false)} className="small"><p>Level, Chess Point, dan isi Lemarimu ikut ke mana pun kamu masuk. Bila email ini sudah punya akun ChessOne, akun itu yang dibuka.</p><EmailLogin onDone={() => setMail(false)} /></Modal>}
+      {bye && <Confirm title="Keluar dari akun?" text={p.guest ? 'Akun tamu tidak bisa dibuka lagi setelah keluar. Level, Chess Point, dan papanmu akan hilang.' : p.email ? `Kemajuanmu aman. Masuk lagi kapan saja dengan ${p.email}.` : 'Kemajuanmu aman di akun Google.'} yes={p.guest ? 'Hapus dan keluar' : 'Keluar'} onNo={() => setBye(false)} onYes={logout} />}
     </div>
   )
 }

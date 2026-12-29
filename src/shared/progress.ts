@@ -34,6 +34,8 @@ export interface Profile {
   id: string
   name: string
   guest: boolean
+  /** Alamat untuk masuk; hanya dikirim ke pemiliknya. */
+  email?: string
   xp: number
   cp: number
   cpPeak: number

@@ -8,10 +8,11 @@ const publicUrl = env.PUBLIC_URL ?? env.RENDER_EXTERNAL_URL ?? `http://localhost
 const store = await openStore(env.DATABASE_URL, env.DATA_DIR ?? './data/pg')
 const google = env.GOOGLE_CLIENT_ID && env.GOOGLE_CLIENT_SECRET ? { clientId: env.GOOGLE_CLIENT_ID, clientSecret: env.GOOGLE_CLIENT_SECRET } : null
 
-const app = createApp({ store, google, publicUrl, trustProxy: !!env.RENDER || env.TRUST_PROXY === '1', webDir: fileURLToPath(new URL('../web', import.meta.url)) })
+const app = createApp({ store, google, emailUrl: env.EMAIL_AUTH_URL, publicUrl, trustProxy: !!env.RENDER || env.TRUST_PROXY === '1', webDir: fileURLToPath(new URL('../web', import.meta.url)) })
 app.server.listen(port, () => {
   console.log(`ChessOne berjalan di ${publicUrl}`)
   if (!google) console.log('Login Google nonaktif: isi GOOGLE_CLIENT_ID dan GOOGLE_CLIENT_SECRET untuk menyalakannya.')
+  if (!env.EMAIL_AUTH_URL) console.log('Login email nonaktif: isi EMAIL_AUTH_URL dengan alamat Neon Auth untuk menyalakannya.')
   if (!env.DATABASE_URL) console.log('Memakai database lokal di folder data. Isi DATABASE_URL untuk memakai Postgres.')
 })
 for (const s of ['SIGINT', 'SIGTERM'] as const) process.on(s, async () => { await app.close(); await store.close(); process.exit(0) })

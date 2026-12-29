@@ -7,7 +7,8 @@ import { setPlaying } from './fresh'
 import { LocalGame, OnlineGame, RoomPage, savedGame, type LocalSetup } from './Game'
 import { Arena, useStage, useWide } from './Arena'
 import { Jaka } from './Jaka'
-import { answer, cancelLobby, connect, disconnect, send, useLobby } from './net'
+import { answer, cancelLobby, connect, disconnect, search, send, useLobby } from './net'
+import { EmailLogin } from './Email'
 import { Community, PARTS, PlayerLayer, type Part } from './Community'
 import { Lobby } from './Lobby'
 import { Offline, ProfilePage } from './pages'
@@ -27,11 +28,12 @@ const routeNow = (): Route => {
   const [key, value] = location.hash.slice(1).split('='), part = PARTS.find((p) => p === key)
   return { tab: part ? 'komunitas' : TABS.find((t) => t[0] === key)?.[0] ?? 'main', part: part ?? 'turnamen', open: part === 'turnamen' && value ? value : null, replay: key === 'putar' && value ? value : null }
 }
+const SEEK_MINUTES: [number, string][] = [[0, 'Bebas'], ...CLASSIC_MINUTES.map((m): [number, string] => [m, `${m} menit`])]
 const MINUTES: [number, string][] = CLASSIC_MINUTES.map((m) => [m, `${m} menit`])
 
 function Login() {
-  const { google, net } = useStore()
-  const [name, setName] = useState(''), [busy, setBusy] = useState(false)
+  const { google, email, net } = useStore()
+  const [name, setName] = useState(''), [busy, setBusy] = useState(false), [step, setStep] = useState('email')
   const ok = cleanName(name), wide = useWide()
   useStage({ shot: 'lobi', board: 'jati', pieces: 'jati', scene: 'senja', mood: 'halo', ...(wide ? { x: .17, y: 0, far: 1.05 } : { far: 1.7, y: -.19 }) })
   return (
@@ -39,12 +41,13 @@ function Login() {
       <div className="login-box">
         <h1 className="logo">ChessOne</h1>
         <p>Catur klasik dan ranked, online maupun offline.</p>
-        {google ? <button type="button" className="btn white wide" onClick={() => void loginGoogle()}><GoogleG />Masuk dengan Google</button>
-          : <p className="fine">{!serverUrl ? 'Versi ini berjalan offline. Masuk sebagai tamu untuk mulai main.' : net === 'connecting' ? 'Menghubungi server untuk login Google…' : net === 'offline' ? 'Kamu sedang offline. Login Google tersedia saat tersambung.' : 'Login Google belum dinyalakan di server ini.'}</p>}
-        <form onSubmit={(e) => { e.preventDefault(); if (ok) { setBusy(true); void loginGuest(ok) } }}>
-          <label htmlFor="guest">Atau masuk sebagai tamu</label>
-          <div className="join"><input id="guest" placeholder="Nama panggilanmu" value={name} maxLength={16} autoComplete="nickname" onChange={(e) => setName(e.target.value)} /><button type="submit" className="btn gold" disabled={!ok || busy}>Mulai</button></div>
-        </form>
+        {email && <EmailLogin onStep={setStep} />}
+        {step === 'email' && google && <button type="button" className="btn white wide" onClick={() => void loginGoogle()}><GoogleG />Masuk dengan Google</button>}
+        {!google && !email && <p className="fine">{!serverUrl ? 'Versi ini berjalan offline. Masuk sebagai tamu untuk mulai main.' : net === 'connecting' ? 'Menghubungi server untuk login email…' : net === 'offline' ? 'Kamu sedang offline. Login email tersedia saat tersambung.' : 'Login email belum dinyalakan di server ini.'}</p>}
+        {step === 'email' && <form className="asguest" onSubmit={(e) => { e.preventDefault(); if (ok) { setBusy(true); void loginGuest(ok) } }}>
+          <label htmlFor="guest">Atau main sebagai tamu</label>
+          <div className="join"><input id="guest" placeholder="Nama panggilanmu" value={name} maxLength={16} autoComplete="nickname" onChange={(e) => setName(e.target.value)} /><button type="submit" className={`btn ${email ? 'plain' : 'gold'}`} disabled={!ok || busy}>Mulai</button></div>
+        </form>}
       </div>
     </main>
   )
@@ -55,10 +58,10 @@ const tidy = (v: string) => (/gabung=(\w{5})/i.exec(v)?.[1] ?? v.replace(/[^a-z0
 const INVITED = 'chessone.undangan'
 function ClassicSheet({ onClose, onLocal }: { onClose: () => void; onLocal: (s: LocalSetup) => void }) {
   const { net } = useStore()
-  const [way, setWay] = useState<'bot' | 'duo' | 'online' | 'friend'>('bot')
-  const [level, setLevel] = useState(2), [color, setColor] = useState<Color | 'acak'>('acak'), [minutes, setMinutes] = useState<number>(10), [code, setCode] = useState('')
+  const [way, setWay] = useState<'bot' | 'duo' | 'online' | 'friend'>(net === 'online' ? 'online' : 'bot')
+  const [level, setLevel] = useState(2), [color, setColor] = useState<Color | 'acak'>('acak'), [minutes, setMinutes] = useState<number>(10), [seek, setSeek] = useState<number>(0), [code, setCode] = useState('')
   const lvl = BOT_LEVELS[level - 1]
-  const ways = [['bot', 'board', 'Lawan komputer', 'Offline'], ['duo', 'shake', 'Dua pemain', 'Satu perangkat'], ['online', 'globe', 'Cari lawan', 'Online'], ['friend', 'user', 'Undang teman', 'Pakai kode']] as const
+  const ways = [['online', 'globe', 'Cari lawan', 'Online'], ['friend', 'user', 'Undang teman', 'Pakai kode'], ['bot', 'board', 'Lawan komputer', 'Offline'], ['duo', 'shake', 'Dua pemain', 'Satu perangkat']] as const
   return (
     <Modal title="Classic" onClose={onClose}>
       <div className="ways">{ways.map(([id, icon, name, sub]) => <button key={id} type="button" aria-pressed={way === id} onClick={() => setWay(id)}><Icon n={icon} /><b>{name}</b><small>{sub}</small></button>)}</div>
@@ -71,8 +74,12 @@ function ClassicSheet({ onClose, onLocal }: { onClose: () => void; onLocal: (s: 
       </>}
       {way === 'duo' && <><p>Bergantian di layar yang sama, tanpa internet. Mode ini tidak menambah XP.</p><button type="button" className="btn gold wide" onClick={() => onLocal({ kind: 'duo', level: 1, color: 'w' })}>Mulai</button></>}
       {(way === 'online' || way === 'friend') && (net !== 'online' ? <Offline what="Main online" /> : <>
-        <Segments label="Waktu tiap pemain" value={minutes} options={MINUTES} onChange={setMinutes} />
-        {way === 'online' ? <button type="button" className="btn gold wide" onClick={() => { connect(); send({ t: 'queue', mode: 'classic', minutes }); onClose() }}>Cari lawan</button> : <>
+        {way === 'online' ? <>
+          <Segments label="Waktu tiap pemain" value={seek} options={SEEK_MINUTES} onChange={setSeek} />
+          <p>{seek ? `Kamu dipasangkan dengan pemain yang juga mau main ${seek} menit.` : 'Kamu dipasangkan dengan siapa pun yang sedang mencari. Paling cepat dapat lawan.'}</p>
+          <button type="button" className="btn gold wide" onClick={() => { search('classic', seek); onClose() }}>Cari lawan</button>
+        </> : <>
+          <Segments label="Waktu tiap pemain" value={minutes} options={MINUTES} onChange={setMinutes} />
           <button type="button" className="btn gold wide" onClick={() => { connect(); send({ t: 'room', minutes }); onClose() }}>Buat kode baru</button>
           <form onSubmit={(e) => { e.preventDefault(); connect(); send({ t: 'join', code }) }}>
             <label htmlFor="code">Punya kode dari teman?</label>
@@ -89,7 +96,7 @@ function RankedSheet({ onClose }: { onClose: () => void }) {
     <Modal title="Ranked" onClose={onClose}>
       <div className="foe red"><Jaka mood="pikir" /><div><b>{profile!.cp} Chess Point</b><p>Menang menambah CP, kalah menguranginya. Mengalahkan lawan yang lebih kuat memberi lebih banyak.</p></div></div>
       <ul className="facts"><li><Icon n="bolt" />{RANKED_MINUTES} menit untuk tiap pemain</li><li><Icon n="star" />Menang 100 XP, seri 50, kalah 30</li><li><Icon n="board" />Papan baru terbuka di tiap tingkat dan tidak akan hilang</li></ul>
-      {net !== 'online' ? <Offline what="Ranked" /> : <button type="button" className="btn red wide" onClick={() => { connect(); send({ t: 'queue', mode: 'ranked' }); onClose() }}>Cari lawan</button>}
+      {net !== 'online' ? <Offline what="Ranked" /> : <button type="button" className="btn red wide" onClick={() => { search('ranked'); onClose() }}>Cari lawan</button>}
     </Modal>
   )
 }
@@ -108,7 +115,7 @@ function Waiting() {
   const s = Math.max(0, Math.floor((now - queue.since) / 1000))
   return (
     <Modal title="Mencari lawan" onClose={cancelLobby} className="small wait">
-      <Jaka mood="pikir" /><p>{link === 'on' ? `Sudah ${s} detik. ${online > 1 ? `${online} pemain sedang online.` : 'Belum ada pemain lain yang online.'}` : 'Menyambungkan…'}</p>
+      <Jaka mood="pikir" /><p>{link === 'on' ? `Sudah ${s} detik. ${online > 1 ? `${online - 1} pemain lain sedang online dan melihat bahwa kamu mencari lawan.` : 'Belum ada pemain lain yang online. Kamu langsung dipasangkan begitu ada yang mencari.'}` : 'Menyambungkan…'}</p>
       {queue.mode === 'ranked' && now >= queue.botAt && <><p>Tidak mau menunggu? Lawan bot dengan setengah Chess Point.</p><button type="button" className="btn red wide" onClick={() => send({ t: 'botfill' })}>Lawan bot sekarang</button></>}
       <button type="button" className="btn plain wide" onClick={cancelLobby}>Batal</button>
     </Modal>

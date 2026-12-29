@@ -10,7 +10,8 @@ Main di https://chessone.getcomput.com
 
 - **Classic**: lawan komputer (5 tingkat) dan dua pemain satu perangkat, semuanya tanpa internet. Secara online bisa mencari lawan atau main bareng teman lewat kode. Classic menaikkan level saja.
 - **Ranked**: 10 menit per pemain, lawan dipilih dari yang Chess Point-nya terdekat. Menaikkan level dan Chess Point (CP). Bila 15 detik belum ada lawan, pemain bisa memilih bot dengan perubahan CP setengahnya.
-- **Akun**: tamu atau Google. Akun tamu bisa dinaikkan menjadi akun Google tanpa kehilangan kemajuan.
+- **Akun**: email (kode 6 angka), tamu, atau Google. Akun tamu bisa disimpan ke email atau Google tanpa kehilangan kemajuan.
+- **Cari lawan**: dipasangkan otomatis dengan pemain yang sedang mencari; pencarian juga tampil di lobi pemain lain.
 - **Turnamen custom**: siapa pun bisa mengadakan turnamen gugur, liga, atau Swiss untuk 3 sampai 32 pemain, dengan waktu, batas ronde, jadwal, dan undangan sendiri. Undian, papan, dan klasemen berjalan otomatis.
 - **Teman dan klub**: tambah teman lewat kode, lihat siapa yang online, tantang langsung, dan bandingkan poin pekanan antaranggota klub.
 - **Teka-teki**: satu soal skakmat setiap hari dengan hitungan hari beruntun, dan ratusan soal latihan.
@@ -59,7 +60,8 @@ Untuk mengembangkan, jalankan `npm run dev`. Pengujian: `npm test`.
 
 1. **Database.** Buat database Postgres, misalnya di [Neon](https://neon.com), lalu salin alamat koneksinya. Postgres gratis dari Render dihapus setelah 30 hari, jadi jangan dipakai untuk data pemain.
 2. **Server.** Di [Render](https://dashboard.render.com/blueprints), pilih New Blueprint Instance dan repository ini. Isi `DATABASE_URL`. Kosongkan dulu kedua isian Google. Alamat website (`chessone.getcomput.com`) diatur di `render.yaml`; di pengelola DNS domainnya, buat CNAME `chessone` ke alamat `onrender.com` layanan ini. Paket gratis tidur setelah 15 menit sepi dan butuh sekitar satu menit untuk bangun. Pertandingan yang sedang berjalan hilang bila server dimulai ulang.
-3. **Login Google.** Di [Google Auth Platform](https://console.developers.google.com/auth/clients), buat client bertipe Web application. Isi Authorized redirect URI dengan `https://chessone.getcomput.com/auth/google/callback`. Salin Client ID dan Client secret ke `GOOGLE_CLIENT_ID` dan `GOOGLE_CLIENT_SECRET` di Render. Secret hanya ditampilkan sekali. Jangan pernah menyimpannya di repository.
+3. **Login email.** Nyalakan Neon Auth di project Neon, lalu isi `EMAIL_AUTH_URL` dengan Auth URL-nya. Untuk banyak pemain, pasang SMTP sendiri di pengaturan Neon Auth karena pengirim bawaannya dibatasi.
+4. **Login Google.** Di [Google Auth Platform](https://console.developers.google.com/auth/clients), buat client bertipe Web application. Isi Authorized redirect URI dengan `https://chessone.getcomput.com/auth/google/callback`. Salin Client ID dan Client secret ke `GOOGLE_CLIENT_ID` dan `GOOGLE_CLIENT_SECRET` di Render. Secret hanya ditampilkan sekali. Jangan pernah menyimpannya di repository.
 4. **Aplikasi Android.** APK dari workflow "Aplikasi Android" memakai server `https://chessone.getcomput.com` dan muncul di halaman Releases. Untuk server lain, isi variabel `SERVER_URL` di GitHub (Settings, Secrets and variables, Actions, Variables), lalu jalankan ulang workflow itu.
 
 APK dari workflow ditandatangani dengan kunci uji coba yang berganti tiap kali dibangun, jadi versi lama perlu dihapus sebelum memasang yang baru. Untuk Google Play, bangun versi release dengan kunci milik sendiri.

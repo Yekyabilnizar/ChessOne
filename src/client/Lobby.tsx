@@ -6,13 +6,14 @@ import { MiniBoard, Still } from './Board'
 import { Person } from './Community'
 import { savedGame } from './Game'
 import { useCups, useFriends } from './social'
+import { search, useLobby } from './net'
 import { setOf, useStore } from './store'
 import { Bar, Emblem, Icon, Medal } from './ui'
 
 const KEY = 'chessone.mode'
 /** Lobi: Jaka di panggung, kartu pemain, misi, dan tombol Mulai. */
 export function Lobby({ onPlay, onResume, room, onRoom }: { /** Kode room yang masih terbuka. */ room?: string; onRoom: () => void; onPlay: (m: Mode) => void; onResume: () => void }) {
-  const { profile, net } = useStore(), friends = useFriends(), cups = useCups(), wide = useWide()
+  const { profile, net } = useStore(), friends = useFriends(), cups = useCups(), wide = useWide(), { seeks } = useLobby()
   const p = profile!, lv = levelProgress(p.xp), next = TIERS.find((t) => t.cp > p.cpPeak)
   const [mode, setMode] = useState<Mode>(() => (localStorage.getItem(KEY) === 'ranked' ? 'ranked' : 'classic'))
   const [saved] = useState(savedGame), [today] = useState(dayNumber)
@@ -68,6 +69,7 @@ export function Lobby({ onPlay, onResume, room, onRoom }: { /** Kode room yang m
       </a>}
 
       <section className="launch" aria-label="Main">
+        {seeks.slice(0, wide ? 3 : 1).map((s) => <button key={s.id} type="button" className="hud seek" onClick={() => search(s.mode, s.mode === 'ranked' ? 0 : s.minutes)}><i /><span><b>{s.mode === 'ranked' ? 'Ada yang mencari lawan ranked' : `${s.name} mencari lawan`}</b><small>{s.mode === 'ranked' ? `${s.minutes} menit, memperebutkan CP` : `Classic ${s.minutes ? `${s.minutes} menit` : 'waktu bebas'}, level ${s.level}`}</small></span><em>Lawan</em></button>)}
         {room && <button type="button" className="hud resume" onClick={onRoom}><Icon n="users" />Kembali ke room {room}</button>}
         {saved && <button type="button" className="hud resume" onClick={onResume}><Icon n="undo" />Lanjutkan pertandingan</button>}
         <div className="modes" role="group" aria-label="Pilih mode">

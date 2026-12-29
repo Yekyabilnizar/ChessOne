@@ -24,6 +24,8 @@ const SCHEMA = [
   `create index if not exists games_user on games (user_id, created_at desc)`,
   `create index if not exists games_time on games (created_at) where not offline`,
   `alter table users add column if not exists code text`,
+  `alter table users add column if not exists email text`,
+  `create unique index if not exists users_email on users (email)`,
   `create unique index if not exists users_code on users (code)`,
   `create table if not exists friends (
      a text not null references users(id) on delete cascade, b text not null references users(id) on delete cascade,
@@ -124,6 +126,26 @@ export async function openStore(url: string | undefined, dir: string) {
         profile = claimed.length ? await edit(current.id, (p) => ({ ...p, guest: false })) : await create(name, sub)
       } else profile = await create(name, sub)
       return { profile, token: await session(profile.id) }
+    },
+    /** Masuk dengan email yang sudah terbukti. Akun yang sedang dipakai diikat ke email itu bila emailnya belum punya akun. */
+    async email(email: string, current: Profile | null) {
+      const own = async () => (await db.query('select profile from users where email = $1', [email]))[0]?.profile as Profile | undefined
+      const known = await own()
+      if (known) return { profile: known, token: await session(known.id), fresh: false }
+      try {
+        if (current && !current.email) {
+          const claimed = await db.query('update users set email = $2 where id = $1 and email is null returning id', [current.id, email])
+          if (claimed.length) { const profile = await edit(current.id, (p) => ({ ...p, guest: false, email })); return { profile, token: await session(profile.id), fresh: false } }
+        }
+        const p = { ...newProfile(randomUUID(), 'Pecatur', false), email }
+        await db.query('insert into users (id, email, profile) values ($1, $2, $3)', [p.id, email, JSON.stringify(p)])
+        return { profile: p, token: await session(p.id), fresh: true }
+      } catch (e) {
+        // Dua perangkat mendaftar dengan email yang sama pada saat bersamaan: pakai akun yang lebih dulu jadi.
+        const first = await own()
+        if (!first) throw e
+        return { profile: first, token: await session(first.id), fresh: false }
+      }
     },
     logout: (token: string) => db.query('delete from sessions where token_hash = $1', [hash(token)]),
     edit,

@@ -1,5 +1,5 @@
 import { useSyncExternalStore } from 'react'
-import type { ClientMsg, GameView, Seat, ServerMsg } from '../shared/protocol'
+import type { ClientMsg, GameView, Seat, Seek, ServerMsg } from '../shared/protocol'
 import type { Gain, Mode } from '../shared/progress'
 import { serverUrl } from './env'
 import { checkNow } from './fresh'
@@ -13,6 +13,8 @@ export interface Lobby {
   /** Bertambah setiap kali tersambung ulang. */
   epoch: number
   queue: { mode: Mode; since: number; botAt: number } | null
+  /** Pemain lain yang sedang mencari lawan. */
+  seeks: Seek[]
   room: { code: string; minutes: number } | null
   /** Menunggu pembuat room tersambung lagi. */
   wait: { name: string; minutes: number; code: string } | null
@@ -28,7 +30,7 @@ export interface Lobby {
   /** Sama, untuk turnamen yang kamu ikuti. */
   cups: number
 }
-const idle: Lobby = { link: 'off', online: 0, ping: null, epoch: 0, queue: null, room: null, wait: null, game: null, gain: null, emote: null, dare: null, invite: null, social: 0, cups: 0 }
+const idle: Lobby = { link: 'off', online: 0, ping: null, epoch: 0, queue: null, seeks: [], room: null, wait: null, game: null, gain: null, emote: null, dare: null, invite: null, social: 0, cups: 0 }
 let lobby = idle
 const subs = new Set<() => void>()
 const set = (n: Partial<Lobby>) => { lobby = { ...lobby, ...n }; subs.forEach((f) => f()) }
@@ -36,6 +38,7 @@ export const useLobby = () => useSyncExternalStore((f) => { subs.add(f); return 
 
 let ws: WebSocket | null = null
 let wanted = false
+let used: string | null = null
 let tries = 0
 let outbox: ClientMsg[] = []
 let joining = ''
@@ -77,7 +80,10 @@ setInterval(() => { if (lobby.game && !lobby.game.over && !document.hidden) void
 export function connect() {
   wanted = true
   const { token } = getState()
+  // Pindah akun, misalnya dari tamu ke akun email: sambungan lama milik akun sebelumnya.
+  if (ws && token !== used) { ws.onclose = ws.onmessage = ws.onopen = null; ws.close(); ws = null; outbox = []; set(idle) }
   if (ws || !token || !serverUrl) return
+  used = token
   set({ link: 'connecting' })
   const sock = (ws = new WebSocket(serverUrl.replace(/^http/, 'ws') + '/ws'))
   sock.onopen = () => sock.send(JSON.stringify({ t: 'auth', token }))
@@ -87,7 +93,7 @@ export function connect() {
     const stay = e.code !== 4000 && e.code !== 4001
     // Room tetap terbuka di server; kode dan yang menunggu dipulihkan setelah tersambung lagi.
     if (stay && lobby.wait) outbox.push({ t: 'join', code: lobby.wait.code })
-    set({ link: 'off', queue: null, dare: null, invite: null, ...(!stay && { room: null, wait: null }) })
+    set({ link: 'off', queue: null, seeks: [], dare: null, invite: null, ...(!stay && { room: null, wait: null }) })
     if (e.code === 4000) { wanted = false; outbox = []; set({ game: null }); return toast('ChessOne dibuka di perangkat atau tab lain.') }
     if (e.code === 4001) { wanted = false; outbox = []; return }
     if (wanted) setTimeout(() => { if (wanted) connect() }, Math.min(8000, 500 * 2 ** tries++))
@@ -111,6 +117,7 @@ function receive(m: ServerMsg) {
       set({ link: 'on', online: m.online, epoch: lobby.epoch + 1 })
       for (const x of outbox.splice(0)) send(x)
       return
+    case 'seeks': return set({ online: m.online, seeks: m.list.filter((s) => s.id !== getState().base?.id) })
     case 'pong': if (probing) { set({ ping: Math.round(performance.now() - probing.at) }); probing.done(true) } return
     case 'queued': return set({ queue: { mode: m.mode, since: Date.now(), botAt: Date.now() + m.botAfterMs }, room: null, dare: null })
     case 'room': return set({ room: { code: m.code, minutes: m.minutes }, queue: null, wait: null, dare: null })
@@ -127,6 +134,7 @@ function receive(m: ServerMsg) {
     case 'error': if (lobby.wait) set({ wait: null }); return toast(m.text)
   }
 }
+export function search(mode: Mode, minutes = 0) { connect(); send({ t: 'queue', mode, minutes }) }
 export const cancelLobby = () => { outbox = []; send({ t: 'cancel' }); set({ queue: null, room: null, wait: null, dare: null }) }
 export const answer = (ok: boolean) => { const i = lobby.invite; if (i) { send({ t: 'answer', from: i.from, ok }); set({ invite: null }) } }
 export const leaveGame = () => { if (lobby.game?.over) send({ t: 'leave' }); set({ game: null, gain: null, emote: null }) }

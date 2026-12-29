@@ -13,7 +13,15 @@ let store: Store, app: ReturnType<typeof createApp>, fake: Server, base = '', su
 
 /** Google tiruan: menukar kode apa pun dengan id_token untuk `sub`. */
 beforeAll(async () => {
-  fake = createServer((_q, r) => {
+  fake = createServer((q, r) => {
+    if (q.url?.startsWith('/mail/')) {
+      let raw = ''
+      q.on('data', (d) => { raw += d }).on('end', () => {
+        const b = JSON.parse(raw), ok = q.url === '/mail/email-otp/send-verification-otp' || b.otp === '123456'
+        r.writeHead(ok ? 200 : 400, { 'content-type': 'application/json' }).end(JSON.stringify(ok ? { user: { email: b.email } } : { code: 'INVALID_OTP' }))
+      })
+      return
+    }
     const claims = { iss: 'https://accounts.google.com', aud: 'cid', exp: Date.now() / 1000 + 600, sub, given_name: 'Sari' }
     r.setHeader('content-type', 'application/json')
     r.end(JSON.stringify({ id_token: `x.${Buffer.from(JSON.stringify(claims)).toString('base64url')}.x` }))
@@ -21,7 +29,7 @@ beforeAll(async () => {
   await new Promise<void>((r) => fake.listen(0, r))
   store = await openStore(undefined, 'memory://')
   app = createApp({
-    store, webDir: '/nonexistent', publicUrl: 'http://web.test', hub: { botAfterMs: 400, awayMs: 300 },
+    store, webDir: '/nonexistent', emailUrl: `http://localhost:${(fake.address() as AddressInfo).port}/mail`, publicUrl: 'http://web.test', hub: { botAfterMs: 400, awayMs: 300 },
     google: { clientId: 'cid', clientSecret: 's', tokenUrl: `http://localhost:${(fake.address() as AddressInfo).port}/` },
   })
   await new Promise<void>((r) => app.server.listen(0, r))
@@ -85,6 +93,33 @@ describe('akun', () => {
     expect(once.xp).toBe(50)
     const again = (await api('POST', '/api/games', { games: [g, { ...g, id: 'offline-0002', color: 'w' }] }, token)).body
     expect(again.xp).toBe(50)
+  })
+  it('login email menyimpan kemajuan tamu dan membukanya lagi di perangkat lain', async () => {
+    const g = await guest('Fajar'), email = 'Fajar@Contoh.id'
+    const verify = (code: string, token?: string, to = email) => api('POST', '/api/auth/email/verify', { email: to, code }, token)
+    expect((await api('POST', '/api/auth/email', { email: 'bukan email' })).status).toBe(400)
+    expect((await api('POST', '/api/auth/email', { email })).status).toBe(200)
+    expect((await verify('000000', g.token)).status).toBe(400)
+    const up = (await verify('123456', g.token)).body
+    expect(up).toMatchObject({ fresh: false, profile: { id: g.profile.id, name: 'Fajar', guest: false, email: 'fajar@contoh.id' } })
+    expect((await verify('123456')).body.profile.id).toBe(g.profile.id)
+    // Alamat email tidak pernah terlihat pemain lain.
+    expect(JSON.stringify((await api('GET', `/api/player?id=${g.profile.id}`)).body)).not.toContain('contoh.id')
+    const baru = (await verify('123456', undefined, 'lain@contoh.id')).body
+    expect(baru.fresh).toBe(true)
+    // Akun yang sudah punya email tidak berpindah ke email lain.
+    expect((await verify('123456', up.token, 'ketiga@contoh.id')).body.profile.id).not.toBe(g.profile.id)
+  })
+  it('pencarian classic: waktu bebas cocok dengan waktu apa pun, dan pemain lain melihatnya', async () => {
+    const [a, b, c] = [await seat('Cari A'), await seat('Cari B'), await seat('Cari C')]
+    a.send({ t: 'queue', mode: 'classic', minutes: 3 }); await a.until('queued')
+    await c.until('seeks', (m) => m.list.some((s) => s.name === 'Cari A' && s.minutes === 3))
+    b.send({ t: 'queue', mode: 'classic', minutes: 30 }); await c.until('seeks', (m) => m.list.length === 2)
+    expect(b.log.some((m) => m.t === 'game')).toBe(false)
+    c.send({ t: 'queue', mode: 'classic', minutes: 0 })
+    expect((await c.game(() => true)).minutes).toBe(3)
+    b.send({ t: 'cancel' }); await b.until('seeks', (m) => m.list.length === 0)
+    for (const p of [a, b, c]) p.ws.close()
   })
   it('login Google menaikkan akun tamu dan hanya bisa ditukar pemilik verifier', async () => {
     const login = async (token?: string, verifier = 'rahasia-perangkat', use = verifier) => {

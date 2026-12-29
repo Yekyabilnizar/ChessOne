@@ -23,8 +23,11 @@ export const EMOTES = ['Selamat bertanding', 'Langkah bagus', 'Menarik', 'Hampir
 export const CLASSIC_MINUTES = [3, 10, 30] as const
 export const RANKED_MINUTES = 10
 
+export interface Seek { id: string; mode: Mode; minutes: number; name: string; level: number }
+
 export type ClientMsg =
   | { t: 'auth'; token: string }
+  /** `minutes` 0 berarti waktu berapa pun. */
   | { t: 'queue'; mode: Mode; minutes?: number }
   | { t: 'cancel' }
   /** Mengukur kecepatan sambungan dan memastikan sambungannya masih hidup. */
@@ -42,6 +45,8 @@ export type ClientMsg =
 export type ServerMsg =
   | { t: 'ready'; online: number }
   | { t: 'queued'; mode: Mode; botAfterMs: number }
+  /** Jumlah pemain online dan siapa saja yang sedang mencari lawan. */
+  | { t: 'seeks'; online: number; list: Seek[] }
   | { t: 'idle' }
   | { t: 'pong' }
   | { t: 'room'; code: string; minutes: number }

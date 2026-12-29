@@ -10,6 +10,7 @@ import { ACCESS, CUP_MINUTES, CUP_SIZES, CUP_WINDOWS, FORMATS, type Access, type
 import { createBot } from './bot'
 import { createCups, CupError } from './cups'
 import type { Store } from './db'
+import { cleanEmail, createEmail, EmailError } from './email'
 import { createGoogle, type GoogleConfig } from './google'
 import { createHub, type HubOptions } from './hub'
 
@@ -19,7 +20,7 @@ const MIME: Record<string, string> = {
 }
 const APP_SCHEME = 'chessone://auth'
 
-export interface AppOptions { store: Store; webDir: string; publicUrl: string; google: GoogleConfig | null; trustProxy?: boolean; hub?: HubOptions }
+export interface AppOptions { store: Store; webDir: string; publicUrl: string; google: GoogleConfig | null; /** Alamat layanan pengirim kode email. */ emailUrl?: string; trustProxy?: boolean; hub?: HubOptions }
 
 class HttpError extends Error { constructor(readonly status: number, message: string) { super(message) } }
 
@@ -27,6 +28,7 @@ export function createApp(o: AppOptions) {
   const { store } = o
   const publicUrl = o.publicUrl.replace(/\/$/, '')
   const google = o.google ? createGoogle(o.google, `${publicUrl}/auth/google/callback`) : null
+  const mail = o.emailUrl ? createEmail(o.emailUrl, publicUrl) : null
   const bot = createBot()
   const cups = createCups(store, () => hub)
   const hub = createHub(store, bot, { ...o.hub, onCup: cups.done })
@@ -97,12 +99,28 @@ export function createApp(o: AppOptions) {
   const idOf = (v: unknown) => { if (typeof v !== 'string' || !/^[\w-]{8,64}$/.test(v)) throw new HttpError(400, 'Data tidak terbaca'); return v }
 
   const routes: Record<string, (req: IncomingMessage, q: URLSearchParams) => Promise<unknown>> = {
-    'GET /api/config': async () => ({ google: !!google, online: hub.online() }),
+    'GET /api/config': async () => ({ google: !!google, email: !!mail, online: hub.online() }),
     'POST /api/auth/guest': async (req) => {
       limit(`guest:${ipOf(req)}`, 30, 3600e3)
       const name = cleanName((await body(req)).name)
       if (!name) throw new HttpError(400, 'Nama harus 3 sampai 16 karakter')
       return store.guest(name)
+    },
+    'POST /api/auth/email': async (req) => {
+      if (!mail) throw new HttpError(404, 'Login email belum dinyalakan di server ini')
+      const email = cleanEmail((await body(req)).email)
+      if (!email) throw new HttpError(400, 'Alamat emailnya belum benar')
+      limit(`mail:${ipOf(req)}`, 12, 3600e3); limit(`mail:${email}`, 5, 1800e3); limit('mail', 200, 3600e3)
+      await mail.send(email)
+      return {}
+    },
+    'POST /api/auth/email/verify': async (req) => {
+      if (!mail) throw new HttpError(404, 'Login email belum dinyalakan di server ini')
+      const b = await body(req), email = cleanEmail(b.email), code = String(b.code ?? '').replace(/\D/g, '')
+      if (!email || code.length !== 6) throw new HttpError(400, 'Kodenya terdiri dari 6 angka')
+      limit(`otp:${ipOf(req)}`, 40, 1800e3); limit(`otp:${email}`, 15, 1800e3)
+      const t = tokenOf(req)
+      return store.email(await mail.check(email, code), t ? await store.byToken(t) : null)
     },
     'POST /api/auth/exchange': async (req) => {
       limit(`exchange:${ipOf(req)}`, 30, 600e3)
@@ -297,7 +315,7 @@ export function createApp(o: AppOptions) {
       try { path = decodeURIComponent(url.pathname) } catch { res.writeHead(400); return res.end() }
       serveFile(path === '/' ? '/index.html' : path, res, req.method === 'HEAD')
     } catch (e) {
-      const known = e instanceof HttpError || e instanceof CupError, status = e instanceof HttpError ? e.status : known ? 400 : 500
+      const known = e instanceof HttpError || e instanceof EmailError || e instanceof CupError, status = e instanceof HttpError || e instanceof EmailError ? e.status : known ? 400 : 500
       if (!known) console.error(e)
       if (res.headersSent) return res.destroy()
       res.writeHead(status, { 'content-type': 'application/json' })

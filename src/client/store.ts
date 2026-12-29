@@ -21,6 +21,8 @@ export interface State extends Saved {
   profile: Profile | null
   net: 'connecting' | 'online' | 'offline'
   google: boolean
+  /** Login dengan kode lewat email tersedia di server. */
+  email: boolean
   toast: string | null
 }
 
@@ -36,7 +38,7 @@ const derive = (s: Saved): Profile | null => {
 }
 
 const saved = load()
-let state: State = { ...saved, profile: derive(saved), net: serverUrl ? 'connecting' : 'offline', google: false, toast: null }
+let state: State = { ...saved, profile: derive(saved), net: serverUrl ? 'connecting' : 'offline', google: false, email: false, toast: null }
 const subs = new Set<() => void>()
 export const getState = () => state
 export const useStore = () => useSyncExternalStore((f) => { subs.add(f); return () => subs.delete(f) }, getState)
@@ -77,8 +79,8 @@ export function probe(): Promise<void> {
   if (!serverUrl) return Promise.resolve()
   return (probing ??= (async () => {
     try {
-      const c = await api<{ google: boolean }>('GET', '/api/config', undefined, 70000)
-      set({ net: 'online', google: c.google })
+      const c = await api<{ google: boolean; email?: boolean }>('GET', '/api/config', undefined, 70000)
+      set({ net: 'online', google: c.google, email: !!c.email })
       await sync()
     } catch { set({ net: 'offline' }) } finally { probing = null }
   })())
@@ -142,6 +144,11 @@ export async function finishGoogle(code: string) {
     toast(`Selamat datang, ${r.profile.name}!`)
   } catch (e) { toast(e instanceof ApiError ? e.message : 'Tidak bisa menghubungi server.') }
 }
+export interface Session { token: string; profile: Profile; fresh?: boolean }
+export const sendCode = (email: string) => api('POST', '/api/auth/email', { email }, 70000)
+export const verifyCode = (email: string, code: string) => api<Session>('POST', '/api/auth/email/verify', { email, code }, 70000)
+/** Memakai akun yang baru dibuktikan di perangkat ini. */
+export function enter(r: Session, name?: string) { set({ token: r.token, base: r.profile, patch: name ? { name } : {}, net: 'online' }); void sync() }
 function signOutLocal() { set({ token: null, base: null, pending: [], patch: {}, puzzles: [], recent: [] }) }
 export function logout() { if (state.token) void api('POST', '/api/auth/logout').catch(() => {}); signOutLocal() }
 
