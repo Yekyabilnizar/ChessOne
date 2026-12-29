@@ -6,11 +6,14 @@ import type { Motion } from './jaka/motion'
 import { play } from './sound'
 
 /** Panggung 3D di belakang lobi, garasi, dan profil. Satu panggung untuk semuanya, jadi kamera terbang halus saat pindah halaman. */
-export interface Show extends Setup { mood?: Mood }
+export interface Show extends Setup { mood?: Mood; /** Kalimat yang sedang diucapkan Jaka. */ say?: string }
+/** Halaman bisa menanggapi ketukan pada Jaka. */
+export const tapped: { run: (() => void) | null } = { run: null }
+let arrived = false
 let show: Show = { shot: 'lobi', board: 'jati', pieces: 'jati', scene: 'senja' }
 const subs = new Set<() => void>()
 const useShow = () => useSyncExternalStore((f) => { subs.add(f); return () => subs.delete(f) }, () => show)
-const same = (a: Show, b: Show) => (['shot', 'board', 'pieces', 'scene', 'x', 'y', 'far', 'mood'] as const).every((k) => a[k] === b[k])
+const same = (a: Show, b: Show) => (['shot', 'board', 'pieces', 'scene', 'x', 'y', 'far', 'mood', 'heat', 'say'] as const).every((k) => a[k] === b[k])
 /** Halaman memanggil ini untuk mengatur bingkai kamera dan isi panggung. */
 export function useStage(next: Show) {
   useEffect(() => { if (!same(show, next)) { show = next; subs.forEach((f) => f()) } })
@@ -31,7 +34,7 @@ export function Arena() {
     let off = false, release: (() => void) | undefined
     void Promise.all([import('./jaka/stage'), import('./jaka/motion'), import('./jaka/arena')]).then(async ([stage, { Motion }, { Rig }]) => {
       if (off || !canvas.current) return
-      const motion = new Motion('tumpu'), rig = new Rig(show), frozen = calm()
+      const motion = new Motion('tumpu'), frozen = calm(), rig = new Rig(show, !frozen && !arrived); arrived = true
       motion.setMood(frozen ? 'santai' : show.mood ?? 'halo')
       const stop = await stage.mount({ canvas: canvas.current, frame: 'panggung', motion, rig, frozen, onDraw: () => setOn(true) })
       if (off) return stop()
@@ -47,6 +50,12 @@ export function Arena() {
     l.stage.redraw(canvas.current!)
     l.motion.setMood(s.mood ?? 'santai')
   }, [s])
+  useEffect(() => { if (s.say) live.current?.motion.say(s.say) }, [s.say])
+  // Gerak kursor di mana pun ikut menggeser kamera, juga saat kursor ada di atas tombol.
+  useEffect(() => {
+    const on = (e: PointerEvent) => { const r = live.current?.rig; if (r && e.pointerType === 'mouse') r.aim = [(e.clientX / innerWidth - .5) * 2, (e.clientY / innerHeight - .5) * 2] }
+    addEventListener('pointermove', on); return () => removeEventListener('pointermove', on)
+  }, [])
 
   // Geser untuk memutar Jaka, ketuk untuk menyapanya, dan mata Jaka mengikuti kursor.
   const from = useRef<{ x: number; far: number } | null>(null)
@@ -65,7 +74,7 @@ export function Arena() {
         const tap = from.current && from.current.far < 6, l = live.current
         from.current = null; l?.rig.drop()
         if (!tap || !l || calm()) return
-        play('tap'); l.motion.setMood(GREET[taps.current++ % GREET.length])
+        play('tap'); tapped.run?.(); l.motion.setMood(GREET[taps.current++ % GREET.length])
         clearTimeout(back.current); back.current = window.setTimeout(() => live.current?.motion.setMood(show.mood ?? 'santai'), 2800)
       }}>
       <img src={artUrl(`lobi-${s.scene}`)} alt="" draggable={false} />

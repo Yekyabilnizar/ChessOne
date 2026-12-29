@@ -4,6 +4,7 @@ import { useStage, useWide } from './Arena'
 import { artUrl, hdPiece } from './art'
 import { MiniBoard } from './Board'
 import type { Shot } from './jaka/arena'
+import { play } from './sound'
 import { setPieces, update, useStore } from './store'
 import { Bar, Emblem, Icon, Medal, Segments } from './ui'
 
@@ -17,7 +18,9 @@ export function Wardrobe() {
   const worn: Record<Gear, string> = { board: p.board, pieces: p.pieces || p.board, suit: p.suit || 'hitam', scene: p.scene || 'senja', frame: p.frame || 'polos', title: p.title ?? '' }
   const [slot, setSlot] = useState<Gear>('suit')
   const [tried, setTried] = useState<Partial<Record<Gear, string>>>({})
-  const look = { ...worn, ...tried }
+  const look = { ...worn, ...tried }, [cheer, setCheer] = useState(false)
+  // Jaka senang dan api membesar sebentar saat barang baru dipasang.
+  useEffect(() => { if (!cheer) return; const t = setTimeout(() => setCheer(false), 2600); return () => clearTimeout(t) }, [cheer])
   const items: Record<Gear, Item[]> = {
     suit: SUITS.map((s) => ({ id: s.id, name: s.name, need: `Level ${s.level}`, have: [0, 0] })),
     board: TIERS.map((t) => ({ id: t.skin.id, name: t.skin.name, blurb: t.skin.blurb, need: `Tingkat ${t.name}, ${t.cp} CP`, have: [p.cp, t.cp] })),
@@ -36,7 +39,7 @@ export function Wardrobe() {
   )
   const list = items[slot], cur = list.find((i) => i.id === look[slot])!, mine = owns(p, slot, look[slot]), on = worn[slot] === look[slot], rare = rarity(slot, cur.id)
   const suit = SUITS.find((s) => s.id === look.suit)!, shot = SLOTS.find((s) => s[0] === slot)![2]
-  useStage({ shot, board: look.board, pieces: look.pieces, scene: look.scene, mood: slot === 'suit' ? 'halo' : 'santai', ...(wide ? { x: shot === 'bidak' ? -.1 : -.11, ...(shot === 'utuh' || shot === 'lobi' ? { far: 1.12, y: .035 } : shot === 'dekat' ? { far: 1.1 } : {}) } : { far: shot === 'dekat' ? 1.7 : shot === 'papan' ? 1.8 : 1.95, y: -.235 }) })
+  useStage({ shot, board: look.board, pieces: look.pieces, scene: look.scene, mood: cheer ? 'senang' : slot === 'suit' ? 'halo' : 'santai', heat: cheer ? 2 : 1, ...(wide ? { x: shot === 'bidak' ? -.1 : -.11, ...(shot === 'utuh' || shot === 'lobi' ? { far: 1.12, y: .035 } : shot === 'dekat' ? { far: 1.1 } : {}) } : { far: shot === 'dekat' ? 1.7 : shot === 'papan' ? 1.8 : 1.95, y: -.235 }) })
   // Jas yang dicoba dipakai Jaka selama halaman ini terbuka, lalu kembali ke jas yang terpasang.
   useEffect(() => {
     void import('./jaka/stage').then((s) => s.wear(suit.id === 'hitam' ? null : suit.color))
@@ -66,7 +69,7 @@ export function Wardrobe() {
         </div>
         <footer className={`wear r${rare}`}>
           <div><em>{RARITIES[rare]}</em><b>{cur.name}</b>{mine ? <small>{on ? 'Sedang dipakai' : cur.blurb ?? 'Sudah jadi milikmu'}</small> : <><small>Terbuka dengan: {cur.need}</small>{cur.have[1] > 1 && <Bar v={cur.have[0] / cur.have[1]} />}</>}</div>
-          <button type="button" className="btn gilt" disabled={!mine || on} onClick={() => update({ [slot]: look[slot] })}>{on ? 'Terpasang' : mine ? 'Pasang' : 'Terkunci'}</button>
+          <button type="button" className="btn gilt" disabled={!mine || on} onClick={() => { update({ [slot]: look[slot] }); setCheer(true); play('win') }}>{on ? 'Terpasang' : mine ? 'Pasang' : 'Terkunci'}</button>
         </footer>
       </section>
     </div>

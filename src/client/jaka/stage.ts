@@ -68,7 +68,7 @@ function draw(v: View & { ctx: CanvasRenderingContext2D }) {
   if (arena) arena.group.visible = !!rig
   relight(rig ? rig.setup.scene : '')
   if (rig) {
-    rig.apply(camera, w / h); arena!.animate(performance.now() / 1000, camera, rig.target)
+    rig.apply(camera, w / h); arena!.animate(performance.now() / 1000, camera, rig.target, rig.setup.heat)
     if (arena!.mirrored) arena!.reflect(gl, scene, camera, rig.target, w, h)
   } else {
     const f = FRAMES[v.frame as keyof typeof FRAMES]

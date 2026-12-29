@@ -1,7 +1,7 @@
-import { useState } from 'react'
+import { useEffect, useState, type CSSProperties } from 'react'
 import { dayNumber, levelProgress, puzzleStreak, TIERS, tierIndex, titleName, type Mode } from '../shared/progress'
 import { dailyPuzzle } from '../shared/puzzles'
-import { useStage, useWide } from './Arena'
+import { tapped, useStage, useWide } from './Arena'
 import { MiniBoard, Still } from './Board'
 import { Person } from './Community'
 import { savedGame } from './Game'
@@ -18,8 +18,24 @@ export function Lobby({ onPlay, onResume }: { onPlay: (m: Mode) => void; onResum
   const [saved] = useState(savedGame), [today] = useState(dayNumber)
   const daily = dailyPuzzle(today), solved = (p.puzzle?.last ?? 0) >= today, streak = puzzleStreak(p, today)
   const here = friends?.friends.filter((f) => f.status !== 'offline') ?? [], open = cups?.filter((c) => c.status !== 'selesai') ?? [], online = net === 'online'
-  useStage({ shot: 'lobi', board: p.board, pieces: setOf(p), scene: p.scene || 'senja', ...(wide ? { far: 1.1, y: .035 } : { far: 1.42, y: -.075 }) })
-  const pick = (m: Mode) => { setMode(m); localStorage.setItem(KEY, m) }
+  // Jaka mengajak bicara sesuai keadaan pemain. Ketuk dia untuk kalimat berikutnya.
+  const lines = [
+    saved && 'Pertandingan kita kemarin belum selesai.',
+    !solved && `Ada teka-teki mat dalam ${daily.mate}. Berani coba?`,
+    here.length > 0 && `${here[0].name} sedang online. Tantang saja.`,
+    mode === 'ranked' ? 'Ranked? Aku suka nyalimu.' : 'Papan sudah siap. Kamu jalan dulu?',
+    next && `${next.cp - p.cp} CP lagi, papan ${next.skin.name} jadi milikmu.`,
+    streak > 1 && `${streak} hari beruntun. Jangan sampai putus.`,
+  ].filter((x) => !!x) as string[]
+  const [turn, setTurn] = useState(0), [talk, setTalk] = useState(false), line = lines[turn % lines.length]
+  useEffect(() => {
+    if (talk) { const t = setTimeout(() => { setTalk(false); setTurn((n) => n + 1) }, 6000); return () => clearTimeout(t) }
+    const t = setTimeout(() => setTalk(true), turn ? 9000 : 2600); return () => clearTimeout(t)
+  }, [talk, turn])
+  useEffect(() => { tapped.run = () => { setTurn((n) => n + (talk ? 1 : 0)); setTalk(true) }; return () => { tapped.run = null } }, [talk])
+  const tier = tierIndex(p.cp), above = TIERS[tier + 1]
+  useStage({ shot: 'lobi', heat: mode === 'ranked' ? 1.7 : 1, say: talk ? line : undefined, board: p.board, pieces: setOf(p), scene: p.scene || 'senja', ...(wide ? { far: 1.1, y: .035 } : { far: 1.42, y: -.075 }) })
+  const pick = (m: Mode) => { if (m !== mode) { setTurn(lines.findIndex((l) => l.startsWith('Ranked?') || l.startsWith('Papan sudah'))); setTalk(true) } setMode(m); localStorage.setItem(KEY, m) }
   return (
     <div className="lobby">
       <a className="callcard" href="#profil">
@@ -40,8 +56,16 @@ export function Lobby({ onPlay, onResume }: { onPlay: (m: Mode) => void; onResum
           <Icon n="users" /><span><b>Teman</b><small>{!online ? 'Butuh koneksi internet' : here.length ? `${here.length} online` : friends?.friends.length ? 'Belum ada yang online' : 'Tambah teman'}</small></span>{here.length > 0 && <i className="ping on">{here.length}</i>}
         </a>
         {wide && here.length > 0 && <ul className="people hud">{here.slice(0, 3).map((f) => <Person key={f.id} c={f} status={f.status} />)}</ul>}
-        {next && <a className="hud mission reward" href="#lemari"><MiniBoard skin={next.skin.id} /><span><b>{next.skin.name}</b><small>{next.cp - p.cp} CP lagi</small><Bar v={p.cp / next.cp} /></span></a>}
+        {!wide && next && <a className="hud mission reward" href="#lemari"><MiniBoard skin={next.skin.id} /><span><b>{next.skin.name}</b><small>{next.cp - p.cp} CP lagi</small><Bar v={p.cp / next.cp} /></span></a>}
       </aside>
+
+      {talk && <p className="says" key={line}>{line}</p>}
+
+      {wide && <a className="hud path" href="#profil">
+        <span className="path-head"><b>{TIERS[tier].name}</b><small>{above ? `${above.cp - p.cp} CP lagi ke ${above.name}` : 'Tingkat tertinggi'}</small></span>
+        <ol>{TIERS.map((t, i) => <li key={t.name} className={i < tier ? 'past' : i === tier ? 'now' : ''} style={{ '--v': i < tier ? 1 : i === tier && above ? (p.cp - t.cp) / (above.cp - t.cp) : 0 } as CSSProperties}><Medal cp={t.cp} /></li>)}</ol>
+        {next && <span className="path-next"><MiniBoard skin={next.skin.id} /><span><b>Papan {next.skin.name}</b><small>Hadiah tingkat berikutnya</small></span></span>}
+      </a>}
 
       <section className="launch" aria-label="Main">
         {saved && <button type="button" className="hud resume" onClick={onResume}><Icon n="undo" />Lanjutkan pertandingan</button>}

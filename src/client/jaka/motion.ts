@@ -53,6 +53,16 @@ function pose(mood: Mood, t: number, stand: Stand): Pose {
   }
 }
 
+/** Kebiasaan kecil Jaka saat menunggu, supaya dia tidak berdiri diam: merapikan dasi, menarik manset, dan melihat bidak di sekitarnya. */
+const ACTS = {
+  dasi: { long: 2.6, pose: (t: number): Partial<Pose> => ({ face: { smile: .4, press: .2, browUp: .2 }, head: [-.05, .05 * Math.sin(t * 3), .05],
+    right: { at: [-.105, .455, .2], dir: [.55, .8, -.2], palm: [.35, .1, -.93], curl: .95, index: .6, elbow: [-1, -.7, .1] }, left: { at: [.105, .45, .2], dir: [-.55, .8, -.2], palm: [-.35, .1, -.93], curl: .95, index: .6, elbow: [1, -.7, .1] } }) },
+  manset: { long: 2.8, pose: (t: number): Partial<Pose> => ({ face: { smile: .35, press: .3 }, head: [.16, .1, .03],
+    left: { at: [.05, .235, .23], dir: [-.92, .12, .2], palm: [0, -.5, -.85], curl: .45, elbow: [1, -.6, -.3] }, right: { at: [-.055 + .012 * Math.sin(t * 5), .245, .285], dir: [.95, -.05, -.12], palm: [0, -.35, -.93], curl: 1, index: .8, elbow: [-1, -.6, -.2] } }) },
+  toleh: { long: 3.4, pose: (t: number): Partial<Pose> => ({ face: { smile: .45, squint: .15, browUp: .25 }, head: [.03, t < 1.7 ? .42 : -.42, .03], torso: [0, t < 1.7 ? .1 : -.1, 0] }) },
+} as const
+type Act = keyof typeof ACTS
+
 const v = (a: V3) => new Vector3(...a)
 const basis = (dir: Vector3, side: Vector3) => { const y = dir.clone().normalize(), z = side.clone().addScaledVector(y, -side.dot(y)).normalize(); return new Quaternion().setFromRotationMatrix(new Matrix4().makeBasis(new Vector3().crossVectors(y, z), y, z)) }
 
@@ -94,11 +104,12 @@ export class Motion {
   private x: number[] = []; private vel: number[] = []
   private t = Math.random() * 20; private since = 0; private mood: Mood = 'santai'
   private blinkAt = 1 + Math.random() * 2; private eye: V3 = [0, 0, 0]; private eyeNow: V3 = [0, 0, 0]; private nextEye = 0
+  private act: Act | null = null; private actAt = 5; private did = 0
   private talk = 0; private glanceFor = 0
 
   constructor(public stand: Stand = 'duduk') {}
 
-  setMood(m: Mood) { if (m !== this.mood) { this.mood = m; this.since = 0 } }
+  setMood(m: Mood) { if (m !== this.mood) { this.mood = m; this.since = 0; this.act = null; this.actAt = 4 + Math.random() * 3 } }
   say(text: string) { this.talk = Math.min(4, .4 + text.length * .045) }
   /** Melirik ke suatu arah layar, -1 sampai 1. */
   glance(x: number, y: number, seconds = 1.3) { this.eye = [x, y, 0]; this.glanceFor = seconds; this.nextEye = seconds }
@@ -115,7 +126,12 @@ export class Motion {
     if (this.blinkAt < -.17) this.blinkAt = Math.random() < .14 ? .1 : 1.8 + Math.random() * 3.4
     for (let k = 0; k < 2; k++) this.eyeNow[k] += (this.eye[k] - this.eyeNow[k]) * Math.min(1, dt * 26) // mata bergerak cepat
 
-    const p = pose(this.mood, this.since, this.stand), goal: number[] = FACE.map((k) => p.face[k] ?? 0)
+    this.actAt -= dt
+    const free = this.stand !== 'duduk' && (this.mood === 'santai' || (this.mood === 'halo' && this.since > 3))
+    if (!free) this.act = null
+    else if (!this.act && this.actAt <= 0) { this.act = (['dasi', 'toleh', 'manset'] as const)[this.did++ % 3]; this.actAt = ACTS[this.act].long; if (this.act === 'toleh') this.glance(.8, 0, 1.7) }
+    else if (this.act && this.actAt <= 0) { this.act = null; this.actAt = 5 + Math.random() * 5 }
+    const p = { ...pose(this.mood, this.since, this.stand), ...(this.act && ACTS[this.act].pose(ACTS[this.act].long - this.actAt)) }, goal: number[] = FACE.map((k) => p.face[k] ?? 0)
     goal.push(...p.head, ...p.torso, p.shrug, this.eye[0], this.eye[1])
     for (const h of [p.right, p.left]) goal.push(...h.at, ...v(h.dir).normalize().toArray(), ...v(h.palm).normalize().toArray(), h.curl, h.index ?? h.curl, ...(h.elbow ?? [h === p.right ? -.5 : .5, -.9, -.35]))
     if (!this.x.length) { this.x = goal.slice(); this.vel = goal.map(() => 0) }
