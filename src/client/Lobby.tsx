@@ -24,7 +24,7 @@ export function Lobby({ onPlay, onResume }: { onPlay: (m: Mode) => void; onResum
     <div className="lobby">
       <a className="callcard" href="#profil">
         <Medal cp={p.cp} frame={p.frame} />
-        <span className="callcard-main"><b>{p.name}</b>{p.title && <small className="gilt">{titleName(p.title)}</small>}<span className="who-level"><i>{lv.level}</i><Bar v={lv.ratio} /></span></span>
+        <span className="callcard-main"><b>{p.name}</b>{p.title && <small className="gilt">{titleName(p.title)}</small>}<span className="who-level"><i>Level {lv.level}</i><Bar v={lv.ratio} /></span></span>
         <span className="callcard-cp"><b>{p.cp}</b><small>{TIERS[tierIndex(p.cp)].name}</small></span>
       </a>
 

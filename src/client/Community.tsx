@@ -36,7 +36,7 @@ export const Person = ({ c, status, children }: { c: Card; status?: Status; chil
     {children}
   </li>
 )
-const dare = (c: { id: string; name: string }) => <button type="button" className="btn gold slim" onClick={() => challenge(c)}>Tantang</button>
+const dare = (c: { id: string; name: string }) => <button type="button" className="btn plain slim" onClick={() => challenge(c)}>Tantang</button>
 let challenge: (c: { id: string; name: string }) => void = () => {}
 
 /* ---------- Teman ---------- */
@@ -59,12 +59,12 @@ function FriendsTab() {
         {list.length ? <ul className="people">{list.map((c) => <Person key={c.id} c={c} status={c.status}>{c.status === 'online' && dare(c)}</Person>)}</ul> : <p className="empty">Belum ada teman di sini. Bagikan kodemu, atau buka profil pemain dari Peringkat.</p>}
         {data.outgoing.length > 0 && <><h2>Menunggu jawaban</h2><ul className="people">{data.outgoing.map((c) => <Person key={c.id} c={c}><button type="button" className="btn ghost slim" onClick={() => void removeFriend(c.id)}>Batalkan</button></Person>)}</ul></>}
       </section>
-      <aside className="tile ivory">
+      <aside className="tile">
         <h2>Kode temanmu</h2><output>{data.code}</output>
-        <button type="button" className="btn ink wide" onClick={invite}><Icon n="share" />Bagikan ajakan</button>
+        <button type="button" className="btn gold wide" onClick={invite}><Icon n="share" />Bagikan ajakan</button>
         <form onSubmit={(e) => { e.preventDefault(); setBusy(true); void addFriend({ code }).then((ok) => { setBusy(false); if (ok) { setCode(''); toast('Permintaan terkirim') } }) }}>
           <label htmlFor="fcode">Punya kode dari teman?</label>
-          <div className="join"><input id="fcode" className="code" placeholder="ABC234" maxLength={6} autoCapitalize="characters" autoComplete="off" value={code} onChange={(e) => setCode(e.target.value.toUpperCase())} /><button type="submit" className="btn ink" disabled={busy || code.trim().length !== 6}>Tambah</button></div>
+          <div className="join"><input id="fcode" className="code" placeholder="ABC234" maxLength={6} autoCapitalize="characters" autoComplete="off" value={code} onChange={(e) => setCode(e.target.value.toUpperCase())} /><button type="submit" className="btn plain" disabled={busy || code.trim().length !== 6}>Tambah</button></div>
         </form>
       </aside>
     </div>

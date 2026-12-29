@@ -1,6 +1,7 @@
 import { useEffect, useState } from 'react'
 import type { CupView } from '../shared/protocol'
 import { ACCESS, CUP_MIN, CUP_MINUTES, CUP_SIZES, CUP_WINDOWS, findMatch, FORMATS, roundsOf, sides, type Access, type CupMatch, type CupState, type Format } from '../shared/tourney'
+import { artUrl } from './art'
 import { Person, showPlayer } from './Community'
 import { native, serverUrl } from './env'
 import { connect, useLobby } from './net'
@@ -22,7 +23,7 @@ export function CupsTab({ open }: { open: string | null }) {
   return (
     <section className="stack-lg">
       <div className="cup-start">
-        <div className="tile cup-new"><h2>Adakan turnamenmu sendiri</h2><p>Pilih format, waktu, jumlah pemain, dan jadwalnya. Undian, papan, dan klasemen berjalan otomatis.</p><button type="button" className="btn gilt" onClick={() => setMake(true)}><Icon n="plus" />Buat turnamen</button></div>
+        <div className="tile cup-new"><img className="cup-view" alt="" src={artUrl('latar-senja')} /><h2>Adakan turnamenmu sendiri</h2><p>Pilih format, waktu, jumlah pemain, dan jadwalnya. Undian, papan, dan klasemen berjalan otomatis.</p><button type="button" className="btn gilt" onClick={() => setMake(true)}><Icon n="plus" />Buat turnamen</button></div>
         <form className="tile" onSubmit={(e) => { e.preventDefault(); go(code.trim().toUpperCase()) }}>
           <h2>Punya undangan?</h2><label htmlFor="ccode">Kode turnamen</label>
           <div className="join"><input id="ccode" className="code" placeholder="ABC234" maxLength={6} autoCapitalize="characters" autoComplete="off" value={code} onChange={(e) => setCode(e.target.value.toUpperCase())} /><button type="submit" className="btn plain" disabled={code.trim().length !== 6}>Buka</button></div>

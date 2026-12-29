@@ -76,7 +76,7 @@ const MEDAL = ['p', 'p', 'n', 'b', 'r', 'q', 'k', 'k']
 /** Lencana tingkatan: bidak di atas warna skin tingkat itu. */
 export function Medal({ cp, color = 'w', frame }: { cp: number; color?: Color; frame?: string | null }) {
   const i = tierIndex(cp), t = TIERS[i]
-  return <span className={`medal t${i} ${frame ? `f-${frame}` : ''}`} title={t.name}><img src={hdPiece(MEDAL[i], color, t.skin.id)} alt={`Tingkat ${t.name}`} /></span>
+  return <span className={`medal ${frame ? `f-${frame}` : ''}`} title={t.name}><img src={hdPiece(MEDAL[i], color, t.skin.id)} alt={`Tingkat ${t.name}`} /></span>
 }
 export const Bar = ({ v, className = '' }: { v: number; className?: string }) => <span className={`bar ${className}`}><i style={{ width: `${Math.max(0, Math.min(1, v)) * 100}%` }} /></span>
 export const Segments = <T extends string | number>({ value, options, onChange, label }: { value: T; options: [T, string][]; onChange: (v: T) => void; label: string }) => (

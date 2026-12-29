@@ -17,7 +17,7 @@ export default defineConfig({
       includeAssets: ['icon-192.png'],
       manifest: {
         name: 'ChessOne', short_name: 'ChessOne', lang: 'id', description: 'Main catur online dan offline bareng Jaka.',
-        start_url: '/', display: 'standalone', background_color: '#101215', theme_color: '#101215', categories: ['games'],
+        start_url: '/', display: 'standalone', background_color: '#0f0d0b', theme_color: '#0f0d0b', categories: ['games'],
         icons: [
           { src: '/icon-192.png', sizes: '192x192', type: 'image/png' },
           { src: '/icon-512.png', sizes: '512x512', type: 'image/png' },

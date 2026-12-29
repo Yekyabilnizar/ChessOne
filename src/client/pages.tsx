@@ -72,7 +72,7 @@ export function ProfilePage() {
         <div>
           {p.title && <span className="title">{titleName(p.title)}</span>}
           <h1>{p.name}<button type="button" className="round" aria-label="Ganti nama" onClick={() => { setName(p.name); setEdit(true) }}><Icon n="edit" /></button></h1>
-          <span className="who-level"><i>{lv.level}</i><Bar v={lv.ratio} /><small>{lv.need - lv.into} XP lagi</small></span>
+          <span className="who-level"><i>Level {lv.level}</i><Bar v={lv.ratio} /><small>{lv.need - lv.into} XP lagi</small></span>
         </div>
         <a className="btn slim" href="#lemari"><Icon n="hanger" />Ubah penampilan</a>
       </header>
