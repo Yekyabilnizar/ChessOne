@@ -74,7 +74,7 @@ export function Lobby({ onPlay, onResume, room, onRoom }: { /** Kode room yang m
         {room && <button type="button" className="hud resume" onClick={onRoom}><Icon n="users" />Kembali ke room {room}</button>}
         {saved && <button type="button" className="hud resume" onClick={onResume}><Icon n="undo" />Lanjutkan pertandingan</button>}
         <div className="modes" role="group" aria-label="Pilih mode">
-          <button type="button" aria-pressed={mode === 'classic'} onClick={() => pick('classic')}><Big n="jati-wn" /><span><b>Classic</b><small>Santai, dapat XP</small></span></button>
+          <button type="button" aria-pressed={mode === 'classic'} onClick={() => pick('classic')}><Big n="jati-wn" /><span><b>Classic</b><small>Dapat XP</small></span></button>
           <button type="button" aria-pressed={mode === 'ranked'} onClick={() => pick('ranked')}><Big n="majapahit-wk" /><span><b>Ranked</b><small>Rebut CP</small></span></button>
         </div>
         <button type="button" className={`go ${mode}`} onClick={() => onPlay(mode)}>Mulai</button>
