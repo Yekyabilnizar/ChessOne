@@ -128,13 +128,14 @@ export function Board({ chess, moves, skin, pieces = skin, start, flip = false, 
         <div className="cells">
           {cells.map((sq) => {
             const p = chess.get(sq as Square)
-            const cls = [last && (sq === last.from || sq === last.to) && 'last', sq === sel && 'sel', sq === checked && 'check', targets.has(sq) && (p ? 'take' : 'dot'), hint && (sq === hint.from || sq === hint.to) && 'hint'].filter(Boolean).join(' ')
+            const cls = [last && (sq === last.from || sq === last.to) && 'last', sq === last?.to && last.captured && 'boom', sq === sel && 'sel', sq === checked && 'check', targets.has(sq) && (p ? 'take' : 'dot'), hint && (sq === hint.from || sq === hint.to) && 'hint'].filter(Boolean).join(' ')
             return <button key={sq} type="button" className={cls} aria-label={`${sq}${p ? `, ${NAMES[p.type]} ${p.color === 'w' ? 'putih' : 'hitam'}` : ''}`} onClick={(e) => { if (e.detail === 0) choose(sq) }} />
           })}
         </div>
         {units.map((u) => (
           <img key={u.id} data-sq={u.sq} className="piece" alt="" draggable={false} src={pieceUri(u.type, u.color, pieces)} style={place(u.sq)} />
         ))}
+        {last && checked && <b key={moves.length} className="shout" aria-hidden>{chess.isCheckmate() ? 'Skakmat!' : 'Skak!'}</b>}
         {promo && (
           <div className="promo" role="dialog" aria-label="Pilih promosi">
             {(['q', 'r', 'b', 'n'] as const).map((t) => (

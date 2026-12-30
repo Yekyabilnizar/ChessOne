@@ -8,7 +8,7 @@ import { savedGame } from './Game'
 import { useCups, useFriends } from './social'
 import { search, useLobby } from './net'
 import { setOf, useStore } from './store'
-import { Bar, Emblem, Icon, Medal } from './ui'
+import { Bar, Big, Icon, Medal, tierTint } from './ui'
 
 const KEY = 'chessone.mode'
 /** Lobi: Jaka di panggung, kartu pemain, misi, dan tombol Mulai. */
@@ -40,21 +40,21 @@ export function Lobby({ onPlay, onResume, room, onRoom }: { /** Kode room yang m
   const pick = (m: Mode) => { if (m !== mode) { setTurn(lines.findIndex((l) => l.startsWith('Ranked?') || l.startsWith('Papan sudah'))); setTalk(true) } setMode(m); localStorage.setItem(KEY, m) }
   return (
     <div className="lobby">
-      <a className="callcard" href="#profil">
+      <a className="callcard" href="#profil" style={tierTint(p.cp)}>
         <Medal cp={p.cp} frame={p.frame} />
         <span className="callcard-main"><b>{p.name}</b>{p.title && <small className="gilt">{titleName(p.title)}</small>}<span className="who-level"><i>Level {lv.level}</i><Bar v={lv.ratio} /></span></span>
         <span className="callcard-cp"><b>{p.cp}</b><small>{TIERS[tierIndex(p.cp)].name}</small></span>
       </a>
 
       <aside className="missions">
-        <a className="hud mission" href="#tekateki">
+        <a className="hud mission m-teka" href="#tekateki">
           <Still fen={daily.fen} skin={p.board} pieces={setOf(p)} flip={daily.you === 'b'} /><Icon n="puzzle" />
           <span><b>Teka-teki harian</b><small>{solved ? 'Terjawab' : `Mat dalam ${daily.mate}`}{streak > 0 ? `, ${streak} hari beruntun` : ''}</small></span>{!solved && <i className="ping">1</i>}
         </a>
-        <a className="hud mission" href="#turnamen">
+        <a className="hud mission m-piala" href="#turnamen">
           <Icon n="cup" /><span><b>Turnamen</b><small>{!online ? 'Butuh koneksi internet' : open.length ? `${open[0].name}, ${open[0].status === 'jalan' ? 'berjalan' : `${open[0].joined}/${open[0].size} pemain`}` : 'Buat turnamen sendiri'}</small></span>{open.length > 0 && <i className="ping">{open.length}</i>}
         </a>
-        <a className="hud mission" href="#teman">
+        <a className="hud mission m-teman" href="#teman">
           <Icon n="users" /><span><b>Teman</b><small>{!online ? 'Butuh koneksi internet' : here.length ? `${here.length} online` : friends?.friends.length ? 'Belum ada yang online' : 'Tambah teman'}</small></span>{here.length > 0 && <i className="ping on">{here.length}</i>}
         </a>
         {wide && here.length > 0 && <ul className="people hud">{here.slice(0, 3).map((f) => <Person key={f.id} c={f} status={f.status} />)}</ul>}
@@ -74,10 +74,10 @@ export function Lobby({ onPlay, onResume, room, onRoom }: { /** Kode room yang m
         {room && <button type="button" className="hud resume" onClick={onRoom}><Icon n="users" />Kembali ke room {room}</button>}
         {saved && <button type="button" className="hud resume" onClick={onResume}><Icon n="undo" />Lanjutkan pertandingan</button>}
         <div className="modes" role="group" aria-label="Pilih mode">
-          <button type="button" aria-pressed={mode === 'classic'} onClick={() => pick('classic')}><Emblem n="knight" skin="jati" /><span><b>Classic</b><small>Tanpa risiko poin</small></span></button>
-          <button type="button" aria-pressed={mode === 'ranked'} onClick={() => pick('ranked')}><Emblem n="king" skin="majapahit" /><span><b>Ranked</b><small>Kejar poin</small></span></button>
+          <button type="button" aria-pressed={mode === 'classic'} onClick={() => pick('classic')}><Big n="jati-wn" /><span><b>Classic</b><small>Santai, dapat XP</small></span></button>
+          <button type="button" aria-pressed={mode === 'ranked'} onClick={() => pick('ranked')}><Big n="majapahit-wk" /><span><b>Ranked</b><small>Rebut CP</small></span></button>
         </div>
-        <button type="button" className="go" onClick={() => onPlay(mode)}>Mulai</button>
+        <button type="button" className={`go ${mode}`} onClick={() => onPlay(mode)}>Mulai</button>
       </section>
     </div>
   )

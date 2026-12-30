@@ -1,0 +1,22 @@
+<!doctype html><meta charset="utf-8"><title>Bidak besar</title><body style="margin:0;background:#17463a">
+<script type="module">
+import * as THREE from 'three'
+import { RoomEnvironment } from 'three/addons/environments/RoomEnvironment.js'
+import { loadPieces } from '/src/client/jaka/pieces.ts'
+const kit = await loadPieces(), gl = new THREE.WebGLRenderer({ antialias: true, alpha: true, preserveDrawingBuffer: true })
+gl.setClearColor(0, 0); gl.toneMapping = THREE.NeutralToneMapping; gl.toneMappingExposure = 1.08
+const scene = new THREE.Scene(), pm = new THREE.PMREMGenerator(gl); scene.environment = pm.fromScene(new RoomEnvironment(), .03).texture; scene.environmentIntensity = .7
+const lamp = (c, p, x, y, z) => { const l = new THREE.DirectionalLight(c, p); l.position.set(x, y, z); scene.add(l) }
+lamp('#fff1dc', 2.6, -2, 3, 3); lamp('#ffffff', 5, 3, 2, -2.4); lamp('#ffd08a', 2.4, -3, 1, -2)
+const cam = new THREE.PerspectiveCamera(22, 1, .1, 50)
+/** Satu bidak besar dengan latar tembus pandang, dilihat sedikit dari bawah supaya terasa megah. */
+window.piece = (kind, color, skin, S, turn = 0, eye = -.1) => {
+  // Bidak putih polos perlu cahaya lebih redup supaya lekuknya terlihat.
+  gl.toneMappingExposure = color === 'w' && /pandan|banda|candi|bima/.test(skin) ? .62 : color === 'w' && skin === 'jati' ? .9 : 1.08
+  const m = new THREE.Mesh(kit.shape[kind], kit.look(skin, color)); m.rotation.y = turn; scene.add(m)
+  const b = new THREE.Box3().setFromObject(m), c = b.getCenter(new THREE.Vector3()), s = b.getSize(new THREE.Vector3()), d = Math.max(s.y, s.x) * 1.1 / 2 / Math.tan(THREE.MathUtils.degToRad(11)) + s.z / 2
+  gl.setSize(S, S, false); cam.position.set(c.x, c.y + s.y * eye, c.z + d); cam.lookAt(c); gl.render(scene, cam)
+  const url = gl.domElement.toDataURL('image/png'); scene.remove(m); return url
+}
+window.ready = true
+</script>

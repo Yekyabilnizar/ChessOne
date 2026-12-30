@@ -7,7 +7,7 @@ import { native, serverUrl } from './env'
 import { connect, useLobby } from './net'
 import { attempt, loadCups, useCups } from './social'
 import { api, toast, useStore } from './store'
-import { Confirm, Icon, Modal, Segments } from './ui'
+import { Big, Confirm, Icon, Modal, Segments } from './ui'
 
 const when = new Intl.DateTimeFormat('id-ID', { weekday: 'short', day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit' })
 export const cupTime = (iso: string) => when.format(new Date(iso))
@@ -90,7 +90,7 @@ function CupPage({ id }: { id: string }) {
   const shownRound = Math.min(round ?? v.rounds.length - 1, v.rounds.length - 1)
   return (
     <section className="stack-lg cup">
-      <header className="tile cup-head">
+      <header className="tile cup-head"><Big n="majapahit-wk" />
         <a className="back" href="#turnamen"><Icon n="left" />Semua turnamen</a>
         <div><span className={`state ${v.status}`}>{STATE[v.status]}</span><h2>{v.rules.name}</h2><p>{v.rules.blurb || FORMATS[v.rules.format].blurb}</p></div>
         <ul className="rules"><li>{FORMATS[v.rules.format].name}</li><li>{v.rules.minutes} menit</li><li>{v.players.length}{v.status === 'buka' ? `/${v.rules.size}` : ''} pemain</li><li>Ronde {CUP_WINDOWS.find((w) => w[0] === v.rules.window)?.[1]}</li>{v.club && <li>Klub {v.club.name}</li>}<li>Panitia {name(v.owner)}</li>{v.status === 'buka' && v.rules.startAt && <li>Mulai {cupTime(v.rules.startAt)}</li>}</ul>

@@ -7,7 +7,7 @@ import { useMoveSound } from './Game'
 import { Jaka, type Mood } from './Jaka'
 import { play } from './sound'
 import { setOf, solveDaily, useStore } from './store'
-import { Icon, Segments } from './ui'
+import { Hero, Icon, Segments } from './ui'
 
 const KEY = 'chessone.latihan'
 const loadDone = (): Set<string> => { try { return new Set(JSON.parse(localStorage.getItem(KEY) ?? '[]')) } catch { return new Set() } }
@@ -31,7 +31,7 @@ export function PuzzlePage() {
   const streak = puzzleStreak(p, today), week = today - ((today + 3) % 7)
   return (
     <div className="page puzzles">
-      <header className="bar-head"><h1>Teka-teki</h1><Segments label="Jenis teka-teki" value={mode} options={[['daily', 'Hari ini'], ['train', 'Latihan']]} onChange={setMode} /></header>
+      <Hero title="Teka-teki" text={mode === 'daily' ? `Satu soal baru setiap hari. Jawab untuk mendapat ${PUZZLE_XP} XP.` : 'Asah hitunganmu, dari mat 1 sampai mat 3 langkah.'} look="teka" piece="bima-bn"><Segments label="Jenis teka-teki" value={mode} options={[['daily', 'Hari ini'], ['train', 'Latihan']]} onChange={setMode} /></Hero>
       <Solver key={puzzle.fen} puzzle={puzzle} already={mode === 'daily' && solvedToday} onSolved={solved}
         next={mode === 'train' ? () => setAt(at + 1) : () => setMode('train')} nextLabel={mode === 'train' ? 'Soal berikutnya' : 'Lanjut latihan'}>
         {mode === 'daily' ? <section className="streak">

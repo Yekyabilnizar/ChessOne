@@ -104,4 +104,5 @@ node scripts/jaka-tex.mjs package/assets/textures rambut-wajah.png
 python art/jaka.py package/assets src/client/jaka/rara/rara.bin rambut-rara.png rara
 node scripts/jaka-tex.mjs package/assets/textures rambut-rara.png rara
 node scripts/jaka-poster.mjs        # atau: node scripts/jaka-poster.mjs rara
+node scripts/bidak-poster.mjs             # bidak besar untuk judul halaman dan kartu tingkat
 ```

@@ -8,7 +8,7 @@ import { connect, send } from './net'
 import { HistoryList, Offline } from './pages'
 import { addFriend, attempt, removeFriend, useFriends } from './social'
 import { api, toast, useStore } from './store'
-import { Confirm, Emblem, Icon, Medal, Modal, Segments } from './ui'
+import { Confirm, Emblem, Hero, Icon, Medal, Modal, Segments, tierTint, tint } from './ui'
 
 const STATUS: Record<Status, string> = { online: 'Online', playing: 'Sedang bertanding', offline: 'Tidak online' }
 export const PARTS = ['turnamen', 'teman', 'klub', 'peringkat'] as const
@@ -17,11 +17,17 @@ export type Part = (typeof PARTS)[number]
 let openPlayer: (id: string) => void = () => {}
 export const showPlayer = (id: string) => openPlayer(id)
 
+const FACE: Record<Part, { title: string; text: string; look: string; piece: string }> = {
+  turnamen: { title: 'Turnamen', text: 'Adakan sendiri atau ikut punya orang lain. Undian dan klasemennya berjalan otomatis.', look: 'piala', piece: 'majapahit-wk' },
+  teman: { title: 'Teman', text: 'Lihat siapa yang sedang online, lalu tantang langsung.', look: 'teman', piece: 'banda-wn' },
+  klub: { title: 'Klub', text: 'Kumpulkan poin bersama anggota klubmu setiap pekan.', look: 'klub', piece: 'candi-wr' },
+  peringkat: { title: 'Peringkat', text: 'Pemain dengan Chess Point tertinggi di ChessOne.', look: 'puncak', piece: 'jati-bk' },
+}
 export function Community({ part, open, onRanked }: { part: Part; open: string | null; onRanked: () => void }) {
   const { net } = useStore(), incoming = useFriends()?.incoming.length ?? 0
   return (
-    <div className="page community">
-      <header className="bar-head"><h1>Komunitas</h1><Segments label="Bagian komunitas" value={part} options={[['turnamen', 'Turnamen'], ['teman', incoming ? `Teman (${incoming})` : 'Teman'], ['klub', 'Klub'], ['peringkat', 'Peringkat']]} onChange={(p) => { location.hash = p }} /></header>
+    <div className={`page community ${open ? 'inside' : ''}`}>
+      {!open && <Hero {...FACE[part]}><Segments label="Bagian komunitas" value={part} options={[['turnamen', 'Turnamen'], ['teman', incoming ? `Teman (${incoming})` : 'Teman'], ['klub', 'Klub'], ['peringkat', 'Peringkat']]} onChange={(p) => { location.hash = p }} /></Hero>}
       {net !== 'online' ? <Offline what="Komunitas" /> : part === 'turnamen' ? <CupsTab open={open} /> : part === 'teman' ? <FriendsTab /> : part === 'klub' ? <ClubsTab /> : <RanksTab onRanked={onRanked} />}
     </div>
   )
@@ -72,7 +78,7 @@ function FriendsTab() {
 }
 
 /* ---------- Klub ---------- */
-const Crest = ({ n }: { n: string }) => <span className="crest"><img src={artUrl(CRESTS.includes(n as any) ? n : CRESTS[0])} alt="" /></span>
+const Crest = ({ n }: { n: string }) => <span className="crest" style={tint(n.split('-')[0])}><img src={artUrl(CRESTS.includes(n as any) ? n : CRESTS[0])} alt="" /></span>
 function ClubsTab() {
   const [data, setData] = useState<Clubs | null>(null), [open, setOpen] = useState<string | null>(null), [q, setQ] = useState(''), [make, setMake] = useState(false)
   const load = () => attempt(() => api<Clubs>('GET', `/api/clubs?q=${encodeURIComponent(q)}`)).then((d) => { if (d) setData(d) })
@@ -99,7 +105,7 @@ function ClubView({ id, mine, onBack, onChange }: { id: string; mine: string | n
   const roster = [...c.roster].sort((a, b) => (by === 'cp' ? b.cp - a.cp : b.week - a.week)), inside = mine === c.id
   return (
     <section>
-      <div className="club-head tile">
+      <div className="club-head tile" style={tint(c.crest.split('-')[0])}>
         <Crest n={c.crest} /><div><h2>{c.name}</h2><p>{c.blurb || 'Klub catur'}</p><ClubFigures c={c} /></div>
         <div className="club-acts">
           {inside ? <button type="button" className="btn ghost" onClick={() => setBye(true)}>Keluar klub</button> : !mine && <button type="button" className="btn gold" disabled={c.members >= CLUB_LIMIT} onClick={() => void attempt(() => api<Club>('POST', '/api/clubs/join', { id })).then((d) => { if (d) { setC(d); onChange(d.id); toast(`Kamu bergabung dengan ${d.name}`) } })}>Gabung</button>}
@@ -144,7 +150,7 @@ function RanksTab({ onRanked }: { onRanked: () => void }) {
       <header className="bar-head"><p>{week ? 'Menang online 3 poin, seri 1 poin. Mulai lagi setiap Senin.' : 'Berdasarkan Chess Point dari ranked.'}{data?.rank ? ` Kamu di peringkat ${data.rank}.` : ''}</p><Segments label="Jenis peringkat" value={kind} options={[['all', 'Chess Point'], ['week', 'Pekan ini']]} onChange={setKind} /></header>
       {!data ? <p className="empty">Memuat peringkat…</p> : !data.top.length ? <div className="empty"><p>{week ? 'Belum ada kemenangan online pekan ini.' : 'Belum ada yang punya Chess Point.'} Jadilah yang pertama!</p><button type="button" className="btn gold" onClick={onRanked}>Main ranked</button></div>
         : <>
-          {data.top.length >= 3 && <ol className="podium">{[1, 0, 2].map((i) => { const r = data.top[i]; return <li key={r.id} className={`p${i + 1}`}><button type="button" onClick={() => showPlayer(r.id)}><Medal cp={r.cp} frame={r.frame} /><b>{r.name}</b><small>{r.points} {unit}</small><i>{i + 1}</i></button></li> })}</ol>}
+          {data.top.length >= 3 && <ol className="podium">{[1, 0, 2].map((i) => { const r = data.top[i]; return <li key={r.id} className={`p${i + 1}`}><button type="button" style={tierTint(r.cp)} onClick={() => showPlayer(r.id)}><Medal cp={r.cp} frame={r.frame} /><b>{r.name}</b><small>{r.points} {unit}</small><i>{i + 1}</i></button></li> })}</ol>}
           <ol className="people ranked-list" start={data.top.length >= 3 ? 4 : 1} style={{ counterReset: `n ${data.top.length >= 3 ? 3 : 0}` }}>{data.top.slice(data.top.length >= 3 ? 3 : 0).map((r) => <Person key={r.id} c={r}>{r.me && <span className="title">Kamu</span>}<strong>{r.points}<small> {unit}</small></strong></Person>)}</ol>
         </>}
     </section>

@@ -1,9 +1,9 @@
 import { Chess, type Move } from 'chess.js'
-import { useCallback, useEffect, useMemo, useRef, useState, type ReactNode } from 'react'
+import { useCallback, useEffect, useMemo, useRef, useState, type CSSProperties, type ReactNode } from 'react'
 import { BOT_LEVELS } from '../shared/engine'
 import { levelOf, mascotOf, naturalEnd, uciToMove, type Color, type EndReason, type Gain, type Mode, type Result } from '../shared/progress'
 import { EMOTES } from '../shared/protocol'
-import { pieceUri } from './art'
+import { artUrl, pieceUri } from './art'
 import { Board } from './Board'
 import { native, serverUrl, uuid } from './env'
 import { Jaka, type Mood } from './Jaka'
@@ -34,12 +34,12 @@ export function useMoveSound(moves: Move[]) {
 }
 
 interface SideInfo { color: Color; name: string; sub: string; avatar: ReactNode; clock?: number; busy?: boolean }
-function Side({ s, moves, turn, skin }: { s: SideInfo; moves: Move[]; turn: boolean; skin: string }) {
+function Side({ s, moves, turn, skin, at }: { at: 'foe-seat' | 'my-seat'; s: SideInfo; moves: Move[]; turn: boolean; skin: string }) {
   const taken = moves.filter((m) => m.color === s.color && m.captured).map((m) => m.captured!).sort((a, b) => WORTH[a] - WORTH[b])
   const total = (c: Color) => moves.reduce((n, m) => n + (m.color === c ? (m.captured ? WORTH[m.captured] : 0) + (m.promotion ? WORTH[m.promotion] - 1 : 0) : 0), 0)
   const lead = total(s.color) - total(other(s.color))
   return (
-    <div className={`side ${turn ? 'turn' : ''}`}>
+    <div className={`side ${at} ${turn ? 'turn' : ''}`}>
       <span className="face">{s.avatar}</span>
       <div className="who"><b>{s.name}</b><small>{s.sub}</small></div>
       <div className="taken">{taken.map((t, i) => <img key={i} alt="" src={pieceUri(t, other(s.color), skin)} />)}{lead > 0 && <em>+{lead}</em>}</div>
@@ -56,14 +56,14 @@ const fmt = (ms: number) => {
 interface LayoutProps {
   /** Waktu tanggap sambungan (ms) untuk pertandingan online. */
   net?: number | null | 'putus'
-  title: string
+  title: string; /** Warna ruang tanding. */ look: Mode
   chess: Chess; moves: Move[]; skin: string; pieces: string; bottom: SideInfo; top: SideInfo; movable: Color | null
   hint?: { from: string; to: string } | null
   onMove: (uci: string) => void
   mood: Mood; say: string; actions: ReactNode; over: boolean; onExit: () => void; children?: ReactNode; below?: ReactNode; /** Belum dimulai: daftar langkah disembunyikan. */ bare?: boolean
 }
 function Layout(p: LayoutProps) {
-  const { sound } = useStore()
+  const { sound, profile } = useStore()
   const [ply, setPly] = useState<number | null>(null)
   const list = useRef<HTMLOListElement>(null)
   useMoveSound(p.moves)
@@ -78,20 +78,18 @@ function Layout(p: LayoutProps) {
   const col = to ? flip * ('abcdefgh'.indexOf(to[0]) - 3.5) / 3.5 : 0, row = to ? flip * (Number(to[1]) - 4.5) / 3.5 : 0
   const look: [number, number] | undefined = !to ? undefined : matchMedia('(min-width: 940px)').matches ? [-.75 + col * .25, -.15 + row * .4] : [.2 + col * .5, .55 + row * .2]
   return (
-    <main className="game">
+    <main className={`game arena-of-${p.look}`} style={{ '--scene': `url("${artUrl(`latar-${profile?.scene || 'senja'}`)}")` } as CSSProperties}>
       <header className="game-top">
         <button type="button" className="round" aria-label="Keluar" onClick={p.onExit}><Icon n="left" /></button>
         <h1>{p.title}</h1>
         {p.net != null && <small className={`signal ${p.net === 'putus' || p.net > 400 ? 'bad' : p.net > 180 ? 'mid' : ''}`}>{p.net === 'putus' ? 'Menyambung…' : `${p.net} ms`}</small>}
         <button type="button" className="round" aria-label={sound ? 'Matikan suara' : 'Nyalakan suara'} onClick={toggleSound}><Icon n={sound ? 'sound' : 'mute'} /></button>
       </header>
-      <div className="table">
-        <Side s={p.top} moves={p.moves} turn={turn === p.top.color} skin={p.pieces} />
-        <Board chess={shown.chess} moves={shown.moves} skin={p.skin} pieces={p.pieces} flip={p.bottom.color === 'b'} movable={ply === null ? p.movable : null} hint={ply === null ? p.hint : null} onMove={p.onMove} />
-        <Side s={p.bottom} moves={p.moves} turn={turn === p.bottom.color} skin={p.pieces} />
-      </div>
+      <Side at="foe-seat" s={p.top} moves={p.moves} turn={turn === p.top.color} skin={p.pieces} />
+      <div className="table"><Board chess={shown.chess} moves={shown.moves} skin={p.skin} pieces={p.pieces} flip={p.bottom.color === 'b'} movable={ply === null ? p.movable : null} hint={ply === null ? p.hint : null} onMove={p.onMove} /></div>
+      <Side at="my-seat" s={p.bottom} moves={p.moves} turn={turn === p.bottom.color} skin={p.pieces} />
+      <div className="coach"><p aria-live="polite">{p.say}</p><Jaka mood={p.mood} say={p.say} look={look} /></div>
       <aside className="panel">
-        <div className="coach"><Jaka mood={p.mood} say={p.say} look={look} /><p aria-live="polite">{p.say}</p></div>
         {p.below}
         {!p.bare && <div className="moves">
           <ol ref={list}>
@@ -197,7 +195,7 @@ export function LocalGame({ setup, resume, onExit, onAgain }: { setup: LocalSetu
   const foe: SideInfo = { color: other(you), name: bot ? `${mascotOf(getState().profile).name} ${lvl.name}` : 'Hitam', sub: bot ? `Tingkat ${setup.level} dari 5` : 'Pemain 2', avatar: bot ? <Jaka frame="wajah" mood={mood} /> : <img src={pieceUri('k', other(you), setOf(me))} alt="" />, busy: thinking }
   const myTurn = !over && (!bot || chess.turn() === you)
   return (
-    <Layout title={bot ? 'Classic lawan komputer' : 'Dua pemain'} chess={chess} moves={moves} skin={me.board} pieces={setOf(me)} bottom={mine} top={foe} movable={myTurn ? chess.turn() : null} hint={hint}
+    <Layout look="classic" title={bot ? 'Classic lawan komputer' : 'Dua pemain'} chess={chess} moves={moves} skin={me.board} pieces={setOf(me)} bottom={mine} top={foe} movable={myTurn ? chess.turn() : null} hint={hint}
       onMove={push} mood={mood} say={say} over={!!over} onExit={onExit}
       actions={over ? <Act icon="cup" onClick={() => setCard(true)}>Lihat hasil</Act> : <>
         {!strict && <Act icon="undo" onClick={undo} disabled={!myTurn || ucis.length < (bot ? 2 : 1)}>Ulangi</Act>}
@@ -223,7 +221,7 @@ export function RoomPage({ onLeave }: { onLeave: () => void }) {
   }
   const say = link !== 'on' ? 'Menyambungkan lagi. Kodenya tetap berlaku.' : room ? 'Kita tunggu temanmu di sini. Papannya jalan sendiri begitu dia masuk.' : `Kodenya benar. ${wait!.name} sedang tidak membuka ChessOne, minta dia membukanya lagi.`
   return (
-    <Layout title={room ? 'Room kamu' : `Room ${wait!.name}`} chess={START} moves={[]} skin={me.board} pieces={setOf(me)} movable={null} onMove={() => {}} mood={room ? 'santai' : 'pikir'} say={say} over={false} bare onExit={onLeave}
+    <Layout look="classic" title={room ? 'Room kamu' : `Room ${wait!.name}`} chess={START} moves={[]} skin={me.board} pieces={setOf(me)} movable={null} onMove={() => {}} mood={room ? 'santai' : 'pikir'} say={say} over={false} bare onExit={onLeave}
       bottom={{ color: 'w', name: me.name, sub: `Level ${levelOf(me.xp)}`, avatar: <Medal cp={me.cp} frame={me.frame} />, clock: mins }}
       top={{ color: 'b', name: room ? 'Menunggu teman' : wait!.name, sub: room ? 'Kursi ini kosong' : 'Sedang tidak online', avatar: <Icon n="user" />, clock: mins }}
       below={room && <section className="invite"><h2>Undang temanmu</h2><output>{room.code}</output><button type="button" className="btn gold wide" onClick={share}><Icon n="share" />Bagikan undangan</button><p>Temanmu cukup membuka tautannya, atau memasukkan kode ini di Classic, Undang teman.</p></section>}
@@ -275,7 +273,7 @@ export function OnlineGame({ onExit, onRequeue }: { onExit: () => void; onRequeu
   const exit = () => (g.over ? (leaveGame(), onExit()) : setAsk(true))
   const rematchLabel = g.rematch.offeredBy === you ? 'Menunggu lawan…' : g.rematch.offeredBy ? 'Terima tanding ulang' : 'Tanding ulang'
   return (
-    <Layout title={g.cup ? g.cup.name : g.mode === 'ranked' ? 'Ranked' : 'Classic online'} chess={chess} moves={moves} skin={profile!.board} pieces={setOf(profile!)} bottom={seat(me, you)} top={seat(foe, other(you))}
+    <Layout look={g.cup ? 'ranked' : g.mode} title={g.cup ? g.cup.name : g.mode === 'ranked' ? 'Ranked' : 'Classic online'} chess={chess} moves={moves} skin={profile!.board} pieces={setOf(profile!)} bottom={seat(me, you)} top={seat(foe, other(you))}
       movable={!g.over && turn === you ? you : null} net={g.over ? undefined : link === 'on' ? ping : 'putus'} onMove={(u) => { setSent({ id: g.id, uci: u, ply: g.moves.length, epoch }); send({ t: 'move', id: g.id, uci: u }) }} mood={mood} say={say} over={!!g.over} onExit={exit}
       below={<>
         {bubble && <p className="emote"><b>{foe.name}</b> {bubble}</p>}

@@ -5,7 +5,7 @@ import { serverUrl } from './env'
 import { REASONS } from './Result'
 import { EmailLogin } from './Email'
 import { loginGoogle, logout, probe, setOf, update, useStore } from './store'
-import { Bar, Confirm, Emblem, GoogleG, Icon, Medal, Modal, Segments } from './ui'
+import { Bar, Big, bigTier, Confirm, Emblem, GoogleG, Icon, Medal, Modal, Segments, tierTint } from './ui'
 
 /** Riwayat yang bisa dibuka untuk diputar ulang. */
 export function HistoryList({ list, user, onOpen }: { list: HistoryEntry[]; user: string; onOpen?: () => void }) {
@@ -67,7 +67,7 @@ export function ProfilePage() {
   const sum = (['win', 'draw', 'loss'] as const).map((k) => p.stats.classic[k] + p.stats.ranked[k]), all = { win: sum[0], draw: sum[1], loss: sum[2] }
   useStage({ shot: 'dekat', board: p.board, pieces: setOf(p), scene: p.scene || 'senja', ...(wide ? { x: -.22, far: 1.12 } : { far: 1.75, y: -.225 }) })
   return (
-    <div className="career">
+    <div className="career" style={tierTint(p.cp)}>
       <header className="nameplate">
         <Medal cp={p.cp} frame={p.frame} />
         <div>
@@ -81,15 +81,15 @@ export function ProfilePage() {
         <Segments label="Bagian profil" value={tab} options={[['ringkasan', 'Ringkasan'], ['pencapaian', `Pencapaian ${won}/${ACHIEVEMENTS.length}`], ['riwayat', 'Riwayat']]} onChange={setTab} />
         {tab === 'ringkasan' && <>
           <div className="rank">
-            <Medal cp={p.cp} />
-            <div><small>Tingkat</small><b>{TIERS[tier].name}</b>{next ? <><Bar v={(p.cp - TIERS[tier].cp) / (next.cp - TIERS[tier].cp)} className="big" /><small>{next.cp - p.cp} CP lagi ke {next.name}</small></> : <small>Tingkat tertinggi</small>}</div>
-            <strong>{p.cp}<small>CP</small></strong>
+            <Big n={bigTier(p.cp)} />
+            <div><small>Tingkat</small><b>{TIERS[tier].name}</b><strong>{p.cp}<small>Chess Point</small></strong>{next ? <><Bar v={(p.cp - TIERS[tier].cp) / (next.cp - TIERS[tier].cp)} className="big" /><small>{next.cp - p.cp} CP lagi ke {next.name}</small></> : <small>Tingkat tertinggi</small>}</div>
           </div>
           <ol className="ladder" aria-label="Semua tingkat">{TIERS.map((t, i) => <li key={t.name} className={i === tier ? 'now' : p.cpPeak >= t.cp ? 'open' : ''}><Medal cp={t.cp} /><small>{t.name}</small></li>)}</ol>
           <dl className="stats">
-            {([['Menang', `${pct(all)}%`], ['Pertandingan', games(p)], ['Beruntun terbaik', p.bestStreak], ['Piala turnamen', p.cups ?? 0]] as const).map(([k, v]) => <div key={k}><dt>{k}</dt><dd>{v}</dd></div>)}
+            {([['Menang', `${pct(all)}%`], ['Pertandingan', games(p)], ['Beruntun terbaik', p.bestStreak], ['Piala turnamen', p.cups ?? 0], ['CP tertinggi', p.cpPeak], ['Teka-teki terjawab', p.puzzle?.solved ?? 0], ['Pencapaian', `${won}/${ACHIEVEMENTS.length}`], ['Level', lv.level]] as const).map(([k, v]) => <div key={k}><dt>{k}</dt><dd>{v}</dd></div>)}
           </dl>
-          <div className="slab"><h2>Hasil per mode</h2><Split name="Classic" t={p.stats.classic} /><Split name="Ranked" t={p.stats.ranked} /><p className="key"><i className="w" />Menang<i className="d" />Seri<i className="l" />Kalah</p></div>
+          {p.history.length > 0 && <div className="form"><h2>Performa terakhir</h2><ol>{p.history.slice(0, 10).reverse().map((h) => <li key={h.id} className={h.result} title={`${h.opponent}, ${day.format(new Date(h.at))}`}>{h.result === 'win' ? 'M' : h.result === 'draw' ? 'S' : 'K'}</li>)}</ol></div>}
+          <div className="slab paper"><h2>Hasil per mode</h2><Split name="Classic" t={p.stats.classic} /><Split name="Ranked" t={p.stats.ranked} /><p className="key"><i className="w" />Menang<i className="d" />Seri<i className="l" />Kalah</p></div>
           <div className="slab"><h2>Grafik Chess Point</h2><CpChart history={p.history} /></div>
           {p.guest && <p className="note">{google || email ? 'Kamu masuk sebagai tamu. Simpan ke email supaya kemajuanmu aman saat ganti perangkat.' : 'Kamu masuk sebagai tamu. Kemajuanmu tersimpan di perangkat ini.'}{pending.length > 0 && net !== 'online' && serverUrl ? ` ${pending.length} hasil offline akan dikirim saat tersambung.` : ''}</p>}
           {p.email && <p className="note">Akun ini tersimpan di <b>{p.email}</b>. Masuk dengan email itu di perangkat lain untuk melanjutkan.</p>}
