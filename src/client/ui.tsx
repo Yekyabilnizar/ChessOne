@@ -1,4 +1,4 @@
-import { useEffect, useRef, type CSSProperties, type ReactNode } from 'react'
+import { useEffect, useRef, type ReactNode } from 'react'
 import { TIERS, tierIndex, type Color } from '../shared/progress'
 import { artUrl, hdPiece } from './art'
 
@@ -73,11 +73,7 @@ export function Confirm({ title, text, yes, onYes, onNo }: { title: string; text
   )
 }
 
-/** Warna khas tiap papan dan tingkat; mewarnai medali, profil, dan lambang klub. */
-const TINT: Record<string, string> = { jati: '#9a5a26', pandan: '#2c8552', banda: '#1c6cab', parang: '#a03028', candi: '#5b7280', bromo: '#6a5797', bima: '#2a46b4', majapahit: '#0c7a5a' }
-export const tint = (skin: string) => ({ '--tint': TINT[skin] ?? TINT.jati }) as CSSProperties
-export const tierTint = (cp: number) => tint(TIERS[tierIndex(cp)].skin.id)
-/** Bidak 3D besar untuk judul dan kartu utama, misalnya `bima-bn`. */
+/** Bidak 3D besar untuk judul dan kartu utama, misalnya `jati-wn`. */
 export const Big = ({ n }: { n: string }) => <img className="big" src={artUrl(`besar-${n}`)} alt="" draggable={false} />
 export const bigTier = (cp: number) => { const i = tierIndex(cp); return `${TIERS[i].skin.id}-w${MEDAL[i]}` }
 /** Judul halaman: bidang warna selebar layar dengan bidak besar yang keluar dari tepinya. */
@@ -89,7 +85,7 @@ const MEDAL = ['p', 'p', 'n', 'b', 'r', 'q', 'k', 'k']
 /** Lencana tingkatan: bidak di atas warna skin tingkat itu. */
 export function Medal({ cp, color = 'w', frame }: { cp: number; color?: Color; frame?: string | null }) {
   const i = tierIndex(cp), t = TIERS[i]
-  return <span className={`medal ${frame ? `f-${frame}` : ''}`} style={tint(t.skin.id)} title={t.name}><img src={hdPiece(MEDAL[i], color, t.skin.id)} alt={`Tingkat ${t.name}`} /></span>
+  return <span className={`medal ${frame ? `f-${frame}` : ''}`} title={t.name}><img src={hdPiece(MEDAL[i], color, t.skin.id)} alt={`Tingkat ${t.name}`} /></span>
 }
 export const Bar = ({ v, className = '' }: { v: number; className?: string }) => <span className={`bar ${className}`}><i style={{ width: `${Math.max(0, Math.min(1, v)) * 100}%` }} /></span>
 export const Segments = <T extends string | number>({ value, options, onChange, label }: { value: T; options: [T, string][]; onChange: (v: T) => void; label: string }) => (

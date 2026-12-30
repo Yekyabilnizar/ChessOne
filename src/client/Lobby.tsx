@@ -8,7 +8,7 @@ import { savedGame } from './Game'
 import { useCups, useFriends } from './social'
 import { search, useLobby } from './net'
 import { setOf, useStore } from './store'
-import { Bar, Big, Icon, Medal, tierTint } from './ui'
+import { Bar, Big, Icon, Medal } from './ui'
 
 const KEY = 'chessone.mode'
 /** Lobi: Jaka di panggung, kartu pemain, misi, dan tombol Mulai. */
@@ -40,7 +40,7 @@ export function Lobby({ onPlay, onResume, room, onRoom }: { /** Kode room yang m
   const pick = (m: Mode) => { if (m !== mode) { setTurn(lines.findIndex((l) => l.startsWith('Ranked?') || l.startsWith('Papan sudah'))); setTalk(true) } setMode(m); localStorage.setItem(KEY, m) }
   return (
     <div className="lobby">
-      <a className="callcard" href="#profil" style={tierTint(p.cp)}>
+      <a className="callcard" href="#profil">
         <Medal cp={p.cp} frame={p.frame} />
         <span className="callcard-main"><b>{p.name}</b>{p.title && <small className="gilt">{titleName(p.title)}</small>}<span className="who-level"><i>Level {lv.level}</i><Bar v={lv.ratio} /></span></span>
         <span className="callcard-cp"><b>{p.cp}</b><small>{TIERS[tierIndex(p.cp)].name}</small></span>

@@ -5,7 +5,7 @@ import { serverUrl } from './env'
 import { REASONS } from './Result'
 import { EmailLogin } from './Email'
 import { loginGoogle, logout, probe, setOf, update, useStore } from './store'
-import { Bar, Big, bigTier, Confirm, Emblem, GoogleG, Icon, Medal, Modal, Segments, tierTint } from './ui'
+import { Bar, Big, bigTier, Confirm, Emblem, GoogleG, Icon, Medal, Modal, Segments } from './ui'
 
 /** Riwayat yang bisa dibuka untuk diputar ulang. */
 export function HistoryList({ list, user, onOpen }: { list: HistoryEntry[]; user: string; onOpen?: () => void }) {
@@ -67,7 +67,7 @@ export function ProfilePage() {
   const sum = (['win', 'draw', 'loss'] as const).map((k) => p.stats.classic[k] + p.stats.ranked[k]), all = { win: sum[0], draw: sum[1], loss: sum[2] }
   useStage({ shot: 'dekat', board: p.board, pieces: setOf(p), scene: p.scene || 'senja', ...(wide ? { x: -.22, far: 1.12 } : { far: 1.75, y: -.225 }) })
   return (
-    <div className="career" style={tierTint(p.cp)}>
+    <div className="career">
       <header className="nameplate">
         <Medal cp={p.cp} frame={p.frame} />
         <div>

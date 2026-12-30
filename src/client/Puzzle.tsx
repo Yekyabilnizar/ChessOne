@@ -31,7 +31,7 @@ export function PuzzlePage() {
   const streak = puzzleStreak(p, today), week = today - ((today + 3) % 7)
   return (
     <div className="page puzzles">
-      <Hero title="Teka-teki" text={mode === 'daily' ? `Satu soal baru setiap hari. Jawab untuk mendapat ${PUZZLE_XP} XP.` : 'Asah hitunganmu, dari mat 1 sampai mat 3 langkah.'} look="teka" piece="bima-bn"><Segments label="Jenis teka-teki" value={mode} options={[['daily', 'Hari ini'], ['train', 'Latihan']]} onChange={setMode} /></Hero>
+      <Hero title="Teka-teki" text={mode === 'daily' ? `Satu soal baru setiap hari. Jawab untuk mendapat ${PUZZLE_XP} XP.` : 'Asah hitunganmu, dari mat 1 sampai mat 3 langkah.'} look="teka" piece="jati-wn"><Segments label="Jenis teka-teki" value={mode} options={[['daily', 'Hari ini'], ['train', 'Latihan']]} onChange={setMode} /></Hero>
       <Solver key={puzzle.fen} puzzle={puzzle} already={mode === 'daily' && solvedToday} onSolved={solved}
         next={mode === 'train' ? () => setAt(at + 1) : () => setMode('train')} nextLabel={mode === 'train' ? 'Soal berikutnya' : 'Lanjut latihan'}>
         {mode === 'daily' ? <section className="streak">
