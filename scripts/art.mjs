@@ -1,5 +1,5 @@
 /** Mengubah hasil render (PNG) menjadi WebP di public/art dan membuat ikon aplikasi: node scripts/art.mjs FOLDER_RENDER */
-import { mkdirSync, readdirSync } from 'node:fs'
+import { existsSync, mkdirSync, readdirSync } from 'node:fs'
 import sharp from 'sharp'
 
 /** Tepi gelap tipis di belakang bidak, supaya bidak terang tetap jelas di petak terang. */
@@ -41,7 +41,10 @@ const icon = async (size, fill, radius, file) => {
   const flat = await sharp(Buffer.from(bg)).composite([{ input: horse }]).png().toBuffer()
   await sharp(flat).composite([{ input: Buffer.from(mask), blend: 'dest-in' }]).png().toFile(file)
 }
-await icon(192, 0.84, 0.22, 'public/icon-192.png')
-await icon(512, 0.84, 0.22, 'public/icon-512.png')
-await icon(512, 0.62, 0, 'public/icon-maskable.png')
-for (const [dpi, size] of [['mdpi', 108], ['hdpi', 162], ['xhdpi', 216], ['xxhdpi', 324], ['xxxhdpi', 432]]) await icon(size, 0.54, 0, `android/app/src/main/res/mipmap-${dpi}/ic_launcher_foreground.png`)
+// Ikon dibuat ulang hanya bila ikon.png ikut dirender.
+if (existsSync(`${dir}/ikon.png`)) {
+  await icon(192, 0.84, 0.22, 'public/icon-192.png')
+  await icon(512, 0.84, 0.22, 'public/icon-512.png')
+  await icon(512, 0.62, 0, 'public/icon-maskable.png')
+  for (const [dpi, size] of [['mdpi', 108], ['hdpi', 162], ['xhdpi', 216], ['xxhdpi', 324], ['xxxhdpi', 432]]) await icon(size, 0.54, 0, `android/app/src/main/res/mipmap-${dpi}/ic_launcher_foreground.png`)
+}

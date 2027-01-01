@@ -7,6 +7,8 @@ import { applyPuzzle, cleanName, cleanText, dayNumber, GEAR, owns, validOfflineG
 import { CRESTS, type Club, type Clubs, type Friends, type PlayerView, type Relation } from '../shared/protocol'
 import { dailyPuzzle, puzzleSolved } from '../shared/puzzles'
 import { ACCESS, CUP_MINUTES, CUP_SIZES, CUP_WINDOWS, FORMATS, type Access, type CupRules, type Format } from '../shared/tourney'
+import { eventNow } from '../shared/economy'
+import { BankError } from './bank'
 import { createBot } from './bot'
 import { createCups, CupError } from './cups'
 import type { Store } from './db'
@@ -140,7 +142,8 @@ export function createApp(o: AppOptions) {
       if (b.name !== undefined && !name) throw new HttpError(400, 'Nama harus 3 sampai 16 karakter')
       const gear = Object.fromEntries(GEAR.filter((k) => b[k] !== undefined).map((k) => [k, String(b[k])]))
       for (const k of GEAR) if (gear[k] !== undefined && !owns(me, k, gear[k])) throw new HttpError(403, 'Barang ini belum terbuka')
-      return store.edit(me.id, (p) => ({ ...p, ...(name && { name }), ...gear }))
+      // Diperiksa lagi di dalam transaksi: barangnya bisa saja baru dijual.
+      return store.edit(me.id, (p) => ({ ...p, ...(name && { name }), ...Object.fromEntries(Object.entries(gear).filter(([k, v]) => owns(p, k as (typeof GEAR)[number], v))) }))
     },
     'POST /api/games': async (req) => {
       const me = await auth(req)
@@ -259,6 +262,41 @@ export function createApp(o: AppOptions) {
   cupRoute('/ready', (me, b) => cups.ready(idOf(b.id), me.id, b.on === true))
   cupRoute('/settle', (me, b) => cups.settle(idOf(b.id), me.id, idOf(b.player), String(b.win)))
 
+  /* Saldo, Shop, Magic Roulette, dan Market. */
+  const { bank } = store
+  routes['GET /api/wallet'] = async (req) => bank.wallet(await auth(req))
+  routes['GET /api/ledger'] = async (req) => bank.ledger((await auth(req)).id)
+  routes['GET /api/roulette'] = async (req) => bank.roulette((await auth(req)).id)
+  routes['GET /api/market'] = async (req, q) => { const slot = q.get('slot') ?? ''; return bank.market((await auth(req)).id, /^[a-z]{0,10}$/.test(slot) ? slot : '') }
+  const bankRoute = (path: string, run: (me: Profile, b: Record<string, unknown>, ref: () => string) => Promise<unknown>) => {
+    routes[`POST /api/${path}`] = async (req) => {
+      const me = await auth(req)
+      limit(`bank:${me.id}`, 90, 60e3)
+      const b = await body(req)
+      return run(me, b, () => idOf(b.ref))
+    }
+  }
+  /** Coin yang dibeli dan barang dagangan harus bisa dibuka lagi, dan akun tamu sekali pakai tidak boleh menjadi pemasok token. */
+  const saved = (me: Profile) => { if (me.guest) throw new HttpError(403, 'Simpan akunmu ke email atau Google dulu di Profil') }
+  bankRoute('missions/claim', (me, b) => bank.claim(me.id, String(b.id)))
+  bankRoute('shop/topup', async (me, b) => {
+    saved(me)
+    // Di sinilah penyedia pembayaran nanti dipasang: buat pesanan, kirim tautan bayarnya, lalu panggil settleOrder dari webhook yang tanda tangannya sudah diperiksa.
+    if (!(await bank.wallet(me)).topup) throw new HttpError(503, 'Top up belum dibuka')
+    return bank.settleOrder(await bank.order(me.id, String(b.pack)))
+  })
+  bankRoute('shop/token', (me, b, ref) => bank.buyToken(me.id, String(b.pack), ref()))
+  bankRoute('shop/item', (me, b, ref) => bank.buyItem(me.id, String(b.item), ref()))
+  bankRoute('roulette/spin', (me, b, ref) => bank.spin(me.id, String(b.event ?? eventNow()?.id), b.n === 10 ? 10 : 1, ref()))
+  bankRoute('market/sell', (me, b, ref) => { saved(me); return bank.sell(me.id, String(b.item), Number(b.price), ref()) })
+  bankRoute('market/cancel', (me, b) => bank.cancel(me.id, idOf(b.id)))
+  bankRoute('market/buy', async (me, b, ref) => {
+    saved(me)
+    const { sold, ...deal } = await bank.buy(me.id, idOf(b.id), Number(b.price), ref())
+    hub.tell(sold.to, { t: 'wallet', text: `Itemmu di Market laku. Kamu menerima ${sold.net} Token One.` })
+    return deal
+  })
+
   const redirect = (res: ServerResponse, to: string) => { res.writeHead(302, { location: to, 'cache-control': 'no-store' }); res.end() }
 
   async function handleGoogle(url: URL, res: ServerResponse) {
@@ -315,7 +353,7 @@ export function createApp(o: AppOptions) {
       try { path = decodeURIComponent(url.pathname) } catch { res.writeHead(400); return res.end() }
       serveFile(path === '/' ? '/index.html' : path, res, req.method === 'HEAD')
     } catch (e) {
-      const known = e instanceof HttpError || e instanceof EmailError || e instanceof CupError, status = e instanceof HttpError || e instanceof EmailError ? e.status : known ? 400 : 500
+      const known = e instanceof HttpError || e instanceof EmailError || e instanceof CupError || e instanceof BankError, status = e instanceof HttpError || e instanceof EmailError ? e.status : known ? 400 : 500
       if (!known) console.error(e)
       if (res.headersSent) return res.destroy()
       res.writeHead(status, { 'content-type': 'application/json' })

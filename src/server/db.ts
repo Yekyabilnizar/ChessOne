@@ -4,11 +4,12 @@ import { applyGame, newProfile, type Card, type GameRecord, type Gain, type Prof
 import { CLUB_LIMIT, type ClubRow, type CupRow, type Ranks, type Relation, type SharedGame } from '../shared/protocol'
 
 import type { CupState } from '../shared/tourney'
+import { BANK_SCHEMA, createBank, type BankOptions } from './bank'
 
 export interface CupRecord { id: string; code: string; owner: string; club: { id: string; name: string } | null; state: CupState; at: string }
 type Row = Record<string, any>
-type Query = (sql: string, params?: unknown[]) => Promise<Row[]>
-interface Db { query: Query; tx: <T>(fn: (q: Query) => Promise<T>) => Promise<T>; close: () => Promise<void> }
+export type Query = (sql: string, params?: unknown[]) => Promise<Row[]>
+export interface Db { query: Query; tx: <T>(fn: (q: Query) => Promise<T>) => Promise<T>; close: () => Promise<void> }
 
 const SCHEMA = [
   `create table if not exists users (
@@ -44,6 +45,7 @@ const SCHEMA = [
   `create index if not exists club_members_club on club_members (club_id)`,
   `create table if not exists rooms (
      code text primary key, host text not null unique references users(id) on delete cascade, minutes int not null, created_at timestamptz not null default now())`,
+  ...BANK_SCHEMA,
 ]
 
 /** Postgres bila DATABASE_URL diisi; kalau tidak, PGlite (Postgres dalam proses) yang tersimpan di folder data. */
@@ -88,7 +90,7 @@ export const FRIEND_LIMIT = 200
 const hash = (token: string) => createHash('sha256').update(token).digest('hex')
 export const OFFLINE_DAILY_LIMIT = 200
 
-export async function openStore(url: string | undefined, dir: string) {
+export async function openStore(url: string | undefined, dir: string, bank: BankOptions = {}) {
   const db = await connect(url, dir)
   for (const s of SCHEMA) await db.query(s)
 
@@ -147,6 +149,7 @@ export async function openStore(url: string | undefined, dir: string) {
         return { profile: first, token: await session(first.id), fresh: false }
       }
     },
+    bank: createBank(db, bank),
     logout: (token: string) => db.query('delete from sessions where token_hash = $1', [hash(token)]),
     edit,
     get: async (id: string): Promise<Profile | null> => (await db.query('select profile from users where id = $1', [id]))[0]?.profile ?? null,

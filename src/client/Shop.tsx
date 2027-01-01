@@ -1,0 +1,94 @@
+import { locale, tr } from './lang'
+import { useEffect, useState } from 'react'
+import { COIN_PACKS, COLLECTION, collectible, keyOf, MISSIONS, TOKEN_PACKS, type LedgerRow, type TokenPack } from '../shared/economy'
+import { artUrl } from './art'
+import { After, GoodCard, GoodModal, num, Price, Purse } from './Goods'
+import { MarketPage } from './Market'
+import { Offline } from './pages'
+import { trade, useWallet } from './purse'
+import { RoulettePage } from './Roulette'
+import { play } from './sound'
+import { attempt } from './social'
+import { api, toast, useStore } from './store'
+import { Modal, Segments } from './ui'
+
+export const STALLS = ['shop', 'roulette', 'market'] as const
+export type Stall = (typeof STALLS)[number]
+const FACE: Record<Stall, { title: string; text: string; art: string }> = {
+  shop: { title: 'Shop', text: tr`Isi Coin One, tukar ke Token One, atau langsung pilih item.`, art: 'koin-5' },
+  roulette: { title: 'Magic Roulette', text: '', art: '' },
+  market: { title: 'Market', text: tr`Jual beli item dengan pemain lain memakai Token One.`, art: 'token-4' },
+}
+/** Tiga menu ekonomi dalam satu tab: Shop, Magic Roulette, dan Market. */
+export function ShopTab({ stall }: { stall: Stall }) {
+  const { net } = useStore(), f = FACE[stall]
+  const [log, setLog] = useState(false)
+  const nav = <div className="toko-nav"><Segments label={tr`Bagian toko`} value={stall} options={[['shop', 'Shop'], ['roulette', 'Magic Roulette'], ['market', 'Market']]} onChange={(s) => { location.hash = s }} /><div className="toko-purse"><Purse />{net === 'online' && <button type="button" className="round" aria-label={tr`Riwayat saldo`} onClick={() => setLog(true)}><HistoryGlyph /></button>}</div></div>
+  return (
+    <div className={`page toko at-${stall}`}>
+      {stall !== 'roulette' && <header className="hero"><div><h1>{f.title}</h1><p>{f.text}</p></div><img className="tumpuk" src={artUrl(f.art)} alt="" draggable={false} /></header>}
+      {stall === 'roulette' ? <RoulettePage nav={nav} /> : <>{nav}{net !== 'online' ? <Offline what={f.title} /> : stall === 'shop' ? <ShopPage /> : <MarketPage />}</>}
+      {log && <LedgerModal onClose={() => setLog(false)} />}
+    </div>
+  )
+}
+const HistoryGlyph = () => <svg className="icon" viewBox="0 0 24 24" aria-hidden><path fill="none" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round" d="M4.500 12a7.500 7.500 0 1 0 2.400-5.500M4.500 4v4h4M12 8v4.500l3 1.800" /></svg>
+
+const rupiah = (n: number) => `Rp${n.toLocaleString('id-ID')}`
+function ShopPage() {
+  const w = useWallet(), { profile } = useStore()
+  const [busy, setBusy] = useState(''), [swap, setSwap] = useState<TokenPack | null>(null), [item, setItem] = useState<string | null>(null)
+  const coin = w?.coin ?? 0, goods = COLLECTION.filter((c) => c.coin), cur = item ? collectible(item)! : null
+  const topup = (id: string) => { setBusy(id); void trade('shop/topup', { pack: id }).then((d) => { setBusy(''); if (d) { play('promote'); toast(tr`Coin One masuk ke saldomu`) } }) }
+  return <>
+    <section>
+      <header className="bar-head"><h2>{tr`Top up Coin One`}</h2><p>{tr`Untuk membeli item di Shop dan memutar Magic Roulette.`}</p></header>
+      {!w?.topup ? <p className="note">{tr`Pembayaran sedang disiapkan, jadi top up belum dibuka.`}</p> : profile!.guest && <p className="note">{tr`Simpan akunmu ke email atau Google di Profil sebelum top up, supaya Coin One tidak hilang.`}</p>}
+      <ul className="packs">{COIN_PACKS.map((p, i) => (
+        <li key={p.id}><button type="button" className="pack" disabled={!w?.topup || !!busy} onClick={() => topup(p.id)}>
+          <img src={artUrl(`koin-${i + 1}`)} alt="" loading="lazy" draggable={false} />
+          <b>{num(p.coin)}</b><small>{p.bonus ? tr`+${num(p.bonus)} bonus` : 'Coin One'}</small><span className="pack-price">{rupiah(p.price)}</span>
+        </button></li>
+      ))}</ul>
+    </section>
+    <section>
+      <header className="bar-head"><h2>{tr`Tukar ke Token One`}</h2><p>{tr`Untuk jual beli di Market. Token One tidak bisa ditukar kembali ke Coin One.`}</p></header>
+      <ul className="packs of-token">{TOKEN_PACKS.map((p, i) => (
+        <li key={p.id}><button type="button" className="pack" onClick={() => setSwap(p)}>
+          <img src={artUrl(`token-${i + 1}`)} alt="" loading="lazy" draggable={false} />
+          <b>{num(p.token)}</b><small>Token One</small><span className="pack-price"><Price kind="koin" n={p.coin} was={coin < p.coin} /></span>
+        </button></li>
+      ))}</ul>
+    </section>
+    <section>
+      <header className="bar-head"><h2>{tr`Item`}</h2><p>{tr`Langsung masuk ke Lemari, dan boleh kamu jual lagi di Market.`}</p></header>
+      <div className="goods">{goods.map((c) => <GoodCard key={keyOf(c)} c={c} onClick={() => setItem(keyOf(c))}><Price kind="koin" n={c.coin!} was={coin < c.coin!} /></GoodCard>)}</div>
+    </section>
+    <p className="fine">{tr`Coin One dan Token One hanya berlaku di ChessOne dan tidak bisa diuangkan.`}</p>
+
+    {cur && <GoodModal key={item} item={item!} title={tr`Beli item`} onClose={() => setItem(null)} act={{ label: coin < cur.coin! ? tr`Coin One belum cukup` : <>{tr`Beli`}<Price kind="koin" n={cur.coin!} /></>, disabled: coin < cur.coin!, run: () => trade('shop/item', { item }) }}>
+      <After kind="koin" have={coin} cost={cur.coin!} />
+    </GoodModal>}
+    {swap && <Modal title={tr`Tukar ke Token One`} onClose={() => setSwap(null)} className="small tukar">
+      <div className="tukar-row"><Price kind="koin" n={swap.coin} /><i aria-hidden /><Price kind="token" n={swap.token} /></div>
+      <p>{tr`Penukaran ini tidak bisa dibatalkan.`}</p><After kind="koin" have={coin} cost={swap.coin} />
+      <button type="button" className="btn gold wide" disabled={coin < swap.coin || !!busy} onClick={() => { setBusy(swap.id); void trade('shop/token', { pack: swap.id }).then((d) => { setBusy(''); if (d) { play('promote'); toast(tr`${num(swap.token)} Token One masuk ke saldomu`); setSwap(null) } }) }}>{coin < swap.coin ? tr`Coin One belum cukup` : tr`Tukar`}</button>
+    </Modal>}
+  </>
+}
+const when = new Intl.DateTimeFormat(locale, { day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit' })
+function LedgerModal({ onClose }: { onClose: () => void }) {
+  const [rows, setRows] = useState<LedgerRow[] | null>(null)
+  useEffect(() => { void attempt(() => api<LedgerRow[]>('GET', '/api/ledger')).then((r) => (r ? setRows(r) : onClose())) }, [])
+  const name = (r: LedgerRow) => {
+    const c = collectible(r.note)?.name ?? ''
+    return { topup: tr`Top up`, tukar: tr`Tukar ke Token One`, shop: c, roulette: tr`Magic Roulette, ${r.note} putaran`, misi: MISSIONS.find((m) => m.id === r.note)?.name ?? tr`Misi harian`, beli: tr`Membeli ${c}`, jual: tr`${c} laku` }[r.kind]
+  }
+  const signed = (n: number) => `${n > 0 ? '+' : '−'}${num(Math.abs(n))}`
+  return (
+    <Modal title={tr`Riwayat saldo`} onClose={onClose}>
+      {!rows ? <p className="empty">{tr`Memuat…`}</p> : !rows.length ? <p className="empty">{tr`Belum ada transaksi. Mulai dari misi harian.`}</p>
+        : <ul className="kas">{rows.map((r, i) => <li key={i}><div><b>{name(r)}</b><small>{when.format(new Date(r.at))}</small></div><span>{r.coin !== 0 && <em className={r.coin > 0 ? 'naik' : ''}>{signed(r.coin)}<img className="keping" src={artUrl('koin-kecil')} alt="Coin One" /></em>}{r.token !== 0 && <em className={r.token > 0 ? 'naik' : ''}>{signed(r.token)}<img className="keping" src={artUrl('token-kecil')} alt="Token One" /></em>}</span></li>)}</ul>}
+    </Modal>
+  )
+}

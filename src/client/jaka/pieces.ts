@@ -15,6 +15,10 @@ const LOOKS: Record<string, Record<Color, Look>> = {
   bromo: { w: { kind: 'metal', a: '#e3e5e8', rough: .24 }, b: { kind: 'metal', a: '#8f5327', rough: .27 } },
   bima: { w: { kind: 'plain', a: '#eef1f6', rough: .12, coat: 1 }, b: { kind: 'metal', a: '#23479a', rough: .25 } },
   majapahit: { w: { kind: 'metal', a: '#f3b75e', rough: .2 }, b: { kind: 'plain', a: '#111214', rough: .12, coat: 1 } },
+  gading: { w: { kind: 'marble', a: '#f6eedd', b: '#dccdb0', rough: .14 }, b: { kind: 'metal', a: '#4d5157', rough: .3 } },
+  obsidian: { w: { kind: 'metal', a: '#f0c987', rough: .17 }, b: { kind: 'marble', a: '#0d0e10', b: '#c8953f', rough: .1, coat: 1 } },
+  merapi: { w: { kind: 'marble', a: '#e6dccb', b: '#a89682', rough: .2 }, b: { kind: 'marble', a: '#1c1615', b: '#c4532a', rough: .16 } },
+  mutiara: { w: { kind: 'plain', a: '#f5efe8', rough: .1, coat: 1 }, b: { kind: 'metal', a: '#8a6a6c', rough: .22 } },
 }
 
 const NOISE = `
