@@ -76,7 +76,7 @@ export function Match({ m, me, name, onRule, slots }: { m: CupMatch | null; me: 
       {rows.map(({ id, from }, i) => <span key={i} className={m?.win ? (m.win === id ? 'win' : m.win === 'seri' ? '' : 'lose') : ''}>
         {m && <i className={id === m.w ? 'w' : 'b'} />}
         <span className={id ? 'nm' : 'nm soon'}>{id ? name(id) : from ? tr`${name(from[0])} atau ${name(from[1])}` : tr`Belum ada`}</span>
-        {id === me && <You />}{id && m?.ready.includes(id) && !m.win && <em>{tr`siap`}</em>}{id && m?.win && <b>{score(id)}</b>}</span>)}
+        {id === me && <You />}{id && m?.ready.includes(id) && !m.win && <em className="ok" role="img" aria-label={tr`siap`} title={tr`siap`}><Icon n="check" /></em>}{id && m?.win && <b>{score(id)}</b>}</span>)}
       {m && (note || last || onRule && !m.win) && <footer>{note}{last && m.how === 'main' && <a href={`#putar=${last}.${m.w}`}>{tr`Putar ulang`}</a>}{onRule && !m.win && !m.live && <button type="button" onClick={() => onRule(m)}>{tr`Tetapkan hasil`}</button>}</footer>}
     </div>
   )
@@ -97,7 +97,7 @@ export function CupMap({ v, me, name, onRule }: { v: CupView; me: string; name: 
         </section>)}
         <section className="map-round map-end"><header><h3>{tr`Juara`}</h3><small>{v.champion ? tr`Selesai` : tr`Belum ada`}</small></header><div><div className={`node ${v.champion === me ? 'way' : ''}`}><div className={`crown-box ${v.champion ? 'on' : ''}`}><Icon n="cup" /><b>{v.champion ? name(v.champion) : '?'}</b></div></div></div></section>
       </div>
-      <ul className="legend">{inside && <li><i className="line" />{tr`Jalurmu`}</li>}<li><i className="w" />{tr`Main putih`}</li><li><i className="b" />{tr`Main hitam`}</li><li><b>1</b>{tr`Menang`}</li><li><b>0</b>{tr`Kalah`}</li></ul>
+      <ul className="legend">{inside && <li><i className="line" />{tr`Jalurmu`}</li>}<li><i className="w" />{tr`Main putih`}</li><li><i className="b" />{tr`Main hitam`}</li><li><b>1</b>{tr`Menang`}</li><li><b>0</b>{tr`Kalah`}</li>{v.status === 'jalan' && <li><Icon n="check" />{tr`Sudah siap`}</li>}</ul>
     </div>
   )
 }

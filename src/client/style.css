@@ -712,3 +712,4 @@ body::before { background: radial-gradient(80% 55% at 50% -6%, rgb(226 180 95 / 
 .match .nm:not(.soon) { color: inherit; } .empty-match .nm:not(.soon) { color: var(--ink); }
 @media (max-width: 619px) { .cups small { white-space: normal !important; } .cup-head > div > p { max-width: 70%; } .cup-facts dd { font-size: 15px; } }
 @media (min-width: 900px) { .swipe { display: none; } }
+.match .ok { flex: none; } .match .ok .icon, .legend .icon { width: 16px; height: 16px; color: var(--win); }
