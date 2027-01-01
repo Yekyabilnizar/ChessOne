@@ -73,7 +73,7 @@ export function createBank(db: Db, opts: BankOptions = {}) {
   }
 
   async function wallet(q: Query, p: Profile): Promise<Wallet> {
-    const day = missionDay(), from = new Date(day * 86400e3 - 7 * 3600e3).toISOString()
+    const day = missionDay(), from = new Date(day * 86400e3).toISOString()
     const [[w], [g], claims] = [
       await q('select coin, token from wallets where user_id = $1', [p.id]),
       await q(`select count(*)::int as main, count(*) filter (where record->>'mode' = 'ranked')::int as ranked, count(*) filter (where record->>'result' = 'win')::int as menang

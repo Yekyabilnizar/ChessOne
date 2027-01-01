@@ -297,8 +297,8 @@ export function rarity(slot: Gear, id: string): number {
 
 /* ---------- Teka-teki harian ---------- */
 export const PUZZLE_XP = 40
-/** Nomor hari menurut kalender setempat. */
-export const dayNumber = (d = new Date()) => Math.floor((d.getTime() - d.getTimezoneOffset() * 60000) / 86400000)
+/** Nomor hari teka-teki. Berganti pukul 00.00 UTC bersama misi harian, supaya satu jawaban tidak dihitung untuk dua hari misi. */
+export const dayNumber = (d = new Date()) => Math.floor(d.getTime() / 86400000)
 export const puzzleStreak = (p: Profile, today: number) => (p.puzzle && p.puzzle.last >= today - 1 ? p.puzzle.streak : 0)
 export function applyPuzzle(prev: Profile, day: number): Profile {
   const q = prev.puzzle ?? { last: 0, streak: 0, best: 0, solved: 0 }

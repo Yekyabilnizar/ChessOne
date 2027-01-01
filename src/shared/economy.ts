@@ -115,9 +115,9 @@ export const MISSIONS: Mission[] = [
 ]
 /** Pertandingan yang terlalu singkat tidak dihitung, kecuali berakhir skakmat. */
 export const MISSION_PLIES = 10
-/** Nomor hari menurut waktu Jakarta; misi berganti tengah malam. */
-export const missionDay = (now = Date.now()) => Math.floor((now + 7 * 3600e3) / 86400e3)
-export const nextMissions = (day: number) => (day + 1) * 86400e3 - 7 * 3600e3
+/** Nomor hari menurut UTC; misi berganti pukul 00.00 UTC, yaitu 07.00 WIB. */
+export const missionDay = (now = Date.now()) => Math.floor(now / 86400e3)
+export const nextMissions = (day: number) => (day + 1) * 86400e3
 
 /* ---------- Data yang dikirim server ---------- */
 export interface Wallet { coin: number; token: number; /** Kemajuan misi hari ini. */ missions: { id: string; n: number; taken: boolean }[]; day: number; /** Apakah pemain ini sudah bisa top up. */ topup: boolean; /** Halaman bayarnya percobaan, tanpa uang asli. */ sandbox: boolean }

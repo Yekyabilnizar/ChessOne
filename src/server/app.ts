@@ -167,7 +167,7 @@ export function createApp(o: AppOptions) {
       const me = await auth(req)
       limit(`puzzle:${me.id}`, 60, 60e3)
       const b = await body(req), day = Number(b.day), moves = b.moves
-      // Hari mengikuti kalender pemain, jadi boleh selisih satu; jawaban offline paling lama sepekan.
+      // Aplikasi versi lama mengikuti kalender pemain, jadi boleh selisih satu; jawaban offline paling lama sepekan.
       const today = dayNumber(new Date())
       if (!Number.isInteger(day) || day > today + 1 || day < today - 7) throw new HttpError(400, 'Teka-teki ini sudah lewat')
       if (!Array.isArray(moves) || !moves.every((m) => typeof m === 'string') || !puzzleSolved(dailyPuzzle(day), moves)) throw new HttpError(400, 'Jawabannya belum tepat')
