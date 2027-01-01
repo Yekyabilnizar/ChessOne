@@ -12,6 +12,7 @@ import { ResultCard } from './Result'
 import { play } from './sound'
 import { getState, recordOffline, setOf, toast, toggleSound, useStore } from './store'
 import { think } from './think'
+import { landing } from './fx'
 import { Confirm, Icon, Medal } from './ui'
 
 const other = (c: Color): Color => (c === 'w' ? 'b' : 'w')
@@ -28,7 +29,13 @@ export function useMoveSound(moves: Move[]) {
   const seen = useRef(moves.length)
   useEffect(() => {
     const m = moves.at(-1)
-    if (moves.length > seen.current && m) play(/[+#]/.test(m.san) ? 'check' : m.captured ? 'capture' : 'move')
+    if (moves.length > seen.current && m) {
+      const wait = landing.in
+      play(m.captured ? 'capture' : 'move', wait)
+      if (m.isKingsideCastle() || m.isQueensideCastle()) play('move', wait + 0.1)
+      if (m.promotion) play('promote', wait + 0.05)
+      if (/[+#]/.test(m.san)) play('check', wait + 0.06)
+    }
     seen.current = moves.length
   }, [moves])
 }
@@ -146,7 +153,7 @@ export function LocalGame({ setup, resume, onExit, onAgain }: { setup: LocalSetu
     setMood(result === 'win' ? 'sedih' : result === 'loss' ? 'senang' : 'santai')
     setSay(result === 'win' ? 'Permainan yang bagus. Kamu pantas menang.' : result === 'loss' ? 'Kali ini aku unggul. Tinjau langkahmu, lalu coba lagi.' : result === 'draw' ? 'Seri. Pertandingan yang seimbang.' : 'Pertandingan selesai.')
     play(result === 'loss' ? 'lose' : 'win')
-    setTimeout(() => setCard(true), 900)
+    setTimeout(() => setCard(true), 1400)
   }, [bot, you, setup.level, lvl.name, me.id])
 
   const push = useCallback((uci: string) => {
@@ -258,7 +265,7 @@ export function OnlineGame({ onExit, onRequeue }: { onExit: () => void; onRequeu
     return () => clearTimeout(t)
   }, [sent])
   useEffect(() => { if (g.over) return; const t = setInterval(() => tick((n) => n + 1), 200); return () => clearInterval(t) }, [g.over])
-  useEffect(() => { setCard(false); if (!g.over) return; play(g.over.winner === other(you) ? 'lose' : 'win'); const t = setTimeout(() => setCard(true), 900); return () => clearTimeout(t) }, [!!g.over, g.id])
+  useEffect(() => { setCard(false); if (!g.over) return; play(g.over.winner === other(you) ? 'lose' : 'win'); const t = setTimeout(() => setCard(true), 1400); return () => clearTimeout(t) }, [!!g.over, g.id])
   useEffect(() => { if (!emote) return; setBubble(EMOTES[emote.n]); const t = setTimeout(() => setBubble(null), 3500); return () => clearTimeout(t) }, [emote])
 
   const turn = chess.turn()

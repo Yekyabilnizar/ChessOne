@@ -2,6 +2,7 @@ import { Chess, type Move, type Square } from 'chess.js'
 import { useEffect, useLayoutEffect, useMemo, useRef, useState, type CSSProperties, type PointerEvent } from 'react'
 import type { Color } from '../shared/progress'
 import { boardUrl, hdPiece, pieceUri } from './art'
+import { moveFx } from './fx'
 import { hush } from './jaka/hush'
 
 const NAMES: Record<string, string> = { p: 'pion', n: 'kuda', b: 'gajah', r: 'benteng', q: 'menteri', k: 'raja' }
@@ -49,20 +50,29 @@ export function Board({ chess, moves, skin, pieces = skin, start, flip = false, 
   const [sel, setSel] = useState<string | null>(null)
   const [promo, setPromo] = useState<{ from: string; to: string } | null>(null)
   const drag = useRef<{ el: HTMLElement; from: string; moved: boolean; wasSel: boolean; x: number; y: number } | null>(null)
+  const layer = useRef<HTMLDivElement>(null), under = useRef<HTMLDivElement>(null), seen = useRef(moves.length), dropped = useRef(false)
   const units = useMemo(() => track(moves, start), [moves, start])
   const last = moves.at(-1)
   const active = movable && chess.turn() === movable ? movable : null
 
   useEffect(() => { setSel(null); setPromo(null) }, [moves, movable])
-  useLayoutEffect(() => hush(240), [moves])
   const targets = useMemo(() => new Set(sel && active ? chess.moves({ square: sel as Square, verbose: true }).map((m) => m.to as string) : []), [sel, active, chess, moves])
-  const checked = chess.inCheck() ? units.find((u) => u.type === 'k' && u.color === chess.turn())?.sq : null
+  const checked = chess.inCheck() ? units.find((u) => u.type === 'k' && u.color === chess.turn())?.sq ?? null : null
+  const mate = chess.isCheckmate()
 
   const pos = (sq: string) => {
     const f = 'abcdefgh'.indexOf(sq[0]), r = 8 - Number(sq[1])
     return flip ? [7 - f, 7 - r] : [f, r]
   }
-  const place = (sq: string): CSSProperties => { const [x, y] = pos(sq); return { transform: `translate(${x * 100}%, ${y * 100}%)` } }
+  const place = (sq: string): CSSProperties => { const [x, y] = pos(sq); return { translate: `${x * 100}% ${y * 100}%` } }
+  // Efek hanya untuk satu langkah maju; mundur, lompat jauh, dan posisi awal tetap polos.
+  useLayoutEffect(() => {
+    const one = moves.length === seen.current + 1
+    seen.current = moves.length
+    hush(one ? 420 : 240)
+    if (one && last) moveFx(last, { field: ref.current!, layer: layer.current!, under: under.current!, pos, pieces, dropped: dropped.current, checked })
+    dropped.current = false
+  }, [moves])
   const squareAt = (e: PointerEvent) => {
     const b = ref.current!.getBoundingClientRect()
     let x = Math.floor(((e.clientX - b.left) / b.width) * 8), y = Math.floor(((e.clientY - b.top) / b.height) * 8)
@@ -105,7 +115,7 @@ export function Board({ chess, moves, skin, pieces = skin, start, flip = false, 
     hush(120)
     const b = ref.current!.getBoundingClientRect(), s = b.width / 8
     d.el.classList.add('drag')
-    d.el.style.transform = `translate(${e.clientX - b.left - s / 2}px, ${e.clientY - b.top - s / 2 - (e.pointerType === 'touch' ? s * 0.45 : 0)}px)`
+    d.el.style.translate = `${e.clientX - b.left - s / 2}px ${e.clientY - b.top - s / 2 - (e.pointerType === 'touch' ? s * 0.45 : 0)}px`
   }
   function up(e: PointerEvent) {
     const d = drag.current
@@ -113,9 +123,9 @@ export function Board({ chess, moves, skin, pieces = skin, start, flip = false, 
     if (!d) return
     if (!d.moved) { if (d.wasSel) setSel(null); return }
     d.el.classList.remove('drag')
-    d.el.style.transform = place(d.from).transform as string
+    d.el.style.translate = place(d.from).translate as string
     const to = e.type === 'pointerup' ? squareAt(e) : null
-    if (to && to !== d.from) tryMove(d.from, to)
+    if (to && to !== d.from) { dropped.current = true; if (!tryMove(d.from, to)) dropped.current = false }
   }
 
   const cells = Array.from({ length: 64 }, (_, i) => { const f = i % 8, r = i >> 3; return flip ? 'hgfedcba'[f] + (r + 1) : 'abcdefgh'[f] + (8 - r) })
@@ -128,14 +138,16 @@ export function Board({ chess, moves, skin, pieces = skin, start, flip = false, 
         <div className="cells">
           {cells.map((sq) => {
             const p = chess.get(sq as Square)
-            const cls = [last && (sq === last.from || sq === last.to) && 'last', sq === last?.to && last.captured && 'boom', sq === sel && 'sel', sq === checked && 'check', targets.has(sq) && (p ? 'take' : 'dot'), hint && (sq === hint.from || sq === hint.to) && 'hint'].filter(Boolean).join(' ')
+            const cls = [last && (sq === last.from || sq === last.to) && 'last', sq === sel && 'sel', sq === checked && 'check', targets.has(sq) && (p ? 'take' : 'dot'), hint && (sq === hint.from || sq === hint.to) && 'hint'].filter(Boolean).join(' ')
             return <button key={sq} type="button" className={cls} aria-label={`${sq}${p ? `, ${NAMES[p.type]} ${p.color === 'w' ? 'putih' : 'hitam'}` : ''}`} onClick={(e) => { if (e.detail === 0) choose(sq) }} />
           })}
         </div>
+        <div ref={under} className="fx under" aria-hidden />
         {units.map((u) => (
-          <img key={u.id} data-sq={u.sq} className="piece" alt="" draggable={false} src={pieceUri(u.type, u.color, pieces)} style={place(u.sq)} />
+          <img key={u.id} data-sq={u.sq} className={`piece ${u.sq === sel ? 'up' : ''} ${mate && u.sq === checked ? 'mated' : ''}`} alt="" draggable={false} src={pieceUri(u.type, u.color, pieces)} style={place(u.sq)} />
         ))}
-        {last && checked && <b key={moves.length} className="shout" aria-hidden>{chess.isCheckmate() ? 'Skakmat!' : 'Skak!'}</b>}
+        <div ref={layer} className="fx" aria-hidden />
+        {last && checked && <b key={moves.length} className="shout" aria-hidden>{mate ? 'Skakmat!' : 'Skak!'}</b>}
         {promo && (
           <div className="promo" role="dialog" aria-label="Pilih promosi">
             {(['q', 'r', 'b', 'n'] as const).map((t) => (

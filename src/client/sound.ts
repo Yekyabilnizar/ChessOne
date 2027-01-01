@@ -11,16 +11,26 @@ function tone(freq: number, at: number, len: number, type: OscillatorType, vol: 
   o.connect(g).connect(ctx!.destination)
   o.start(t); o.stop(t + len)
 }
+/** Derak pendek dari derau tersaring: gesekan dan ketukan kayu. */
+function knock(freq: number, at: number, len: number, vol: number) {
+  const n = Math.ceil(ctx!.sampleRate * len), buf = ctx!.createBuffer(1, n, ctx!.sampleRate), d = buf.getChannelData(0)
+  for (let i = 0; i < n; i++) d[i] = (Math.random() * 2 - 1) * (1 - i / n) ** 3
+  const src = ctx!.createBufferSource(), band = ctx!.createBiquadFilter(), g = ctx!.createGain()
+  src.buffer = buf; band.type = 'bandpass'; band.frequency.value = freq; band.Q.value = 1.1; g.gain.value = vol
+  src.connect(band).connect(g).connect(ctx!.destination)
+  src.start(ctx!.currentTime + at)
+}
 // Nada-nada akhir memakai tangga nada pelog, seperti gamelan kecil.
-const SOUNDS = {
-  move: () => { tone(420, 0, 0.07, 'triangle', 0.35, 180); tone(1400, 0, 0.02, 'square', 0.04) },
-  capture: () => { tone(300, 0, 0.1, 'triangle', 0.45, 90); tone(900, 0.02, 0.06, 'square', 0.08, 300) },
-  check: () => { tone(740, 0, 0.12, 'triangle', 0.25); tone(988, 0.09, 0.2, 'triangle', 0.25) },
+const SOUNDS: Record<'move' | 'capture' | 'check' | 'promote' | 'win' | 'lose' | 'tap', (at: number) => void> = {
+  move: (t) => { knock(1500, t, 0.05, 0.9); tone(230, t, 0.1, 'sine', 0.5, 120) },
+  capture: (t) => { knock(900, t, 0.11, 1.2); tone(190, t, 0.14, 'sine', 0.6, 80); knock(2300, t + 0.05, 0.05, 0.5); knock(1700, t + 0.11, 0.04, 0.3) },
+  check: (t) => { tone(740, t, 0.14, 'triangle', 0.18); tone(988, t + 0.09, 0.24, 'triangle', 0.18) },
+  promote: (t) => [440, 466, 587, 880].forEach((f, i) => tone(f, t + i * 0.07, 0.5, 'sine', 0.16)),
   win: () => [294, 311, 440, 466, 587, 880].forEach((f, i) => { tone(f, i * 0.11, 0.7, 'sine', 0.24); tone(f * 2.76, i * 0.11, 0.25, 'sine', 0.05) }),
   lose: () => [466, 440, 311, 294].forEach((f, i) => tone(f, i * 0.17, 0.6, 'sine', 0.2)),
   tap: () => tone(620, 0, 0.05, 'sine', 0.12, 780),
 }
-export function play(name: keyof typeof SOUNDS) {
+export function play(name: keyof typeof SOUNDS, wait = 0) {
   if (!getState().sound) return
-  try { ctx ??= new AudioContext(); if (ctx.state === 'suspended') void ctx.resume(); SOUNDS[name]() } catch { /* audio tidak tersedia */ }
+  try { ctx ??= new AudioContext(); if (ctx.state === 'suspended') void ctx.resume(); SOUNDS[name](wait) } catch { /* audio tidak tersedia */ }
 }
