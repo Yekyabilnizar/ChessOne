@@ -109,4 +109,4 @@ node scripts/bidak-poster.mjs             # bidak besar untuk judul halaman dan 
 
 ## Musik
 
-Kedua lagu (`src/client/musik/`) digubah khusus untuk ChessOne lewat `scripts/musik.py`, lalu dirender dengan bunyi alat musik FluidR3 GM karya Frank Wen (lisensi MIT).
+Musiknya gending pelog yang digubah khusus untuk ChessOne. Semua bunyi alatnya dihitung di `scripts/musik.py`, tanpa rekaman pihak lain. Lagu pertandingan adalah lapisan tenang dari gending yang sama, dan bunyi tombol, skak, serta hasil (`src/client/sound.ts`) memakai laras yang sama.

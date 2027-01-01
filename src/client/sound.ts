@@ -26,19 +26,40 @@ function knock(freq: number, at: number, len: number, vol: number) {
   src.connect(band).connect(g).connect(ctx!.destination)
   src.start(ctx!.currentTime + at)
 }
-// Nada-nada akhir memakai tangga nada pelog, seperti gamelan kecil.
+/** Laras pelog yang sama dengan musiknya (scripts/musik.py), supaya setiap bunyi jatuh pada nada yang cocok. 0 = D4, 5 = D5. */
+const nada = (i: number) => 293.66 * 2 ** (([0, 120, 265, 675, 790][((i % 5) + 5) % 5] + 1200 * Math.floor(i / 5)) / 1200)
+/** Bilah perunggu seperti gender pada musiknya. */
+function bilah(i: number, at: number, len: number, vol: number) {
+  const f = nada(i)
+  tone(f, at, len, 'sine', vol); tone(f * 2.76, at, len * 0.4, 'sine', vol * 0.24); tone(f * 5.4, at, len * 0.15, 'sine', vol * 0.09)
+}
+function gong(at: number, vol: number) {
+  for (const [r, v, l] of [[1, 1, 3.6], [1.008, 0.4, 3.6], [1.48, 0.42, 2.4], [2, 0.62, 2.6], [2.67, 0.26, 1.5], [3.35, 0.13, 0.9]]) tone(73.42 * r, at, l, 'sine', vol * v)
+}
 const SOUNDS: Record<'move' | 'capture' | 'check' | 'promote' | 'start' | 'win' | 'lose' | 'tap', (at: number) => void> = {
   move: (t) => { knock(1500, t, 0.05, 0.9); tone(230, t, 0.1, 'sine', 0.5, 120) },
   capture: (t) => { knock(900, t, 0.11, 1.2); tone(190, t, 0.14, 'sine', 0.6, 80); knock(2300, t + 0.05, 0.05, 0.5); knock(1700, t + 0.11, 0.04, 0.3) },
-  check: (t) => { tone(740, t, 0.14, 'triangle', 0.18); tone(988, t + 0.09, 0.24, 'triangle', 0.18) },
-  // Gong rendah saat kedua pemain diperkenalkan.
-  start: (t) => { [98, 147, 233, 311].forEach((f, i) => tone(f, t, 1.9 - i * 0.35, 'sine', 0.3 / (i + 1), f * 0.985)); knock(420, t, 0.09, 0.7) },
-  promote: (t) => [440, 466, 587, 880].forEach((f, i) => tone(f, t + i * 0.07, 0.5, 'sine', 0.16)),
-  win: () => [294, 311, 440, 466, 587, 880].forEach((f, i) => { tone(f, i * 0.11, 0.7, 'sine', 0.24); tone(f * 2.76, i * 0.11, 0.25, 'sine', 0.05) }),
-  lose: () => [466, 440, 311, 294].forEach((f, i) => tone(f, i * 0.17, 0.6, 'sine', 0.2)),
-  tap: () => tone(620, 0, 0.05, 'sine', 0.12, 780),
+  check: (t) => { bilah(8, t, 0.5, 0.2); bilah(9, t + 0.1, 0.8, 0.2) },
+  // Gong saat kedua pemain diperkenalkan.
+  start: (t) => { gong(t, 0.17); [3, 5, 8].forEach((i, k) => bilah(i, t + 0.5 + k * 0.16, 1.1, 0.13)) },
+  promote: (t) => [3, 4, 5, 8, 10].forEach((i, k) => bilah(i, t + k * 0.07, 0.8, 0.15)),
+  win: (t) => { gong(t, 0.2); [0, 2, 3, 5, 7, 8, 10].forEach((i, k) => bilah(i, t + k * 0.11, 1.2, 0.18)) },
+  lose: (t) => { [5, 4, 3, 2, 0].forEach((i, k) => bilah(i, t + k * 0.19, 1.1, 0.16)); gong(t + 0.95, 0.18) },
+  tap: () => bilah(5, 0, 0.22, 0.07),
+}
+/** Jalur musik. Musik menepi sebentar saat bunyi penting terdengar. */
+let bus: GainNode | null = null
+export function musicBus() {
+  const c = audio()
+  if (!bus) { bus = c.createGain(); bus.connect(c.destination) }
+  return bus
+}
+function duck(wait: number) {
+  if (!bus) return
+  const g = bus.gain, t = ctx!.currentTime + wait
+  g.cancelScheduledValues(t); g.setTargetAtTime(0.35, t, 0.06); g.setTargetAtTime(1, t + 1.9, 0.7)
 }
 export function play(name: keyof typeof SOUNDS, wait = 0) {
   if (!getState().sound) return
-  try { audio(); SOUNDS[name](wait) } catch { /* audio tidak tersedia */ }
+  try { audio(); SOUNDS[name](wait); if (['start', 'win', 'lose'].includes(name)) duck(wait) } catch { /* audio tidak tersedia */ }
 }

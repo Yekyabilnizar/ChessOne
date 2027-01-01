@@ -1,145 +1,159 @@
-"""Menggubah dan merender musik ChessOne: src/client/musik/{lobi,tanding}.mp3
+"""Menggubah dan membunyikan musik ChessOne: src/client/musik/{lobi,tanding}.mp3
 
-Komposisi asli dalam D minor. Perlu: pip install mido, fluidsynth, fluid-soundfont-gm (FluidR3, lisensi MIT), ffmpeg.
+Komposisi asli bergaya gamelan laras pelog. Semua alat (gong, kenong, slenthem, gender, suling) dihitung dari nol di sini,
+tanpa rekaman siapa pun. Kedua berkas adalah satu gending yang sama: `tanding` hanya menyisakan lapisan yang tenang, sehingga
+pemutarnya bisa berpindah di posisi yang sama tanpa terasa berganti lagu. Perlu: numpy dan ffmpeg.
 """
-import os, random, subprocess, sys, tempfile
-import mido
+import os, subprocess, sys
+import numpy as np
 
-SF = '/usr/share/sounds/sf2/FluidR3_GM.sf2'
+SR, BEAT = 44100, 60 / 52
 OUT = os.path.join(os.path.dirname(__file__), '..', 'src', 'client', 'musik')
-PIANO, CELLO, STRINGS, BASS, HARP, GONG, TIMP = 0, 1, 2, 3, 4, 5, 6
-#            program, volume, pan, gema
-MIX = {PIANO: (0, 120, 58, 70), CELLO: (42, 78, 74, 80), STRINGS: (49, 60, 50, 95), BASS: (43, 56, 64, 60), HARP: (46, 74, 38, 85), GONG: (14, 50, 90, 110), TIMP: (47, 72, 64, 90)}
-STEP = {'C': 0, 'D': 2, 'E': 4, 'F': 5, 'G': 7, 'A': 9, 'B': 11}
+LEAD = 1.0  # detik sambungan di kedua ujung; pemutar mengulang di dalamnya sehingga jeda bawaan mp3 tidak terdengar
+CENTS = {'1': 0, '2': 120, '3': 265, '5': 675, '6': 790}  # laras pelog, nada 1 = D
+# Balungan: satu baris satu gongan (16 ketuk). Koma = oktaf bawah.
+GENDING = [
+    '3 2 3 1  3 2 1 6,  5, 6, 1 2  3 2 1 6,',
+    '2 1 2 6,  2 1 6, 5,  5, 6, 1 3  2 1 6, 5,',
+    '5 6 5 3  5 6 5 3  2 3 5 6  5 3 2 1',
+    '6 5 3 2  5 3 2 1  3 2 1 6,  2 1 6, 5,',
+    '3 2 3 1  3 2 1 6,  5, 6, 1 2  3 5 3 2',
+    '5 3 2 1  3 2 1 6,  5, 6, 1 2  3 2 1 6,',
+]
+NOTES = [x for g in GENDING for x in g.split()]
+N = round(len(NOTES) * BEAT * SR)
+rng = np.random.default_rng(5)
 
 
-def n(name):
-    return STEP[name[0]] + name.count('#') - name[1:].count('b') + 12 * (int(name[-1]) + 1)
+def hz(deg, octave):  # octave 4 = mulai dari D4
+    return 293.66 * 2 ** ((CENTS[deg[0]] + 1200 * (octave - 4 - deg.count(',') + deg.count("'"))) / 1200)
 
 
-# akor: (bas, nada iringan tangan kiri, nada biola)
-AKOR = {
-    'Dm': ('D2', 'D3 A3 D4 F4', 'D3 A3 F4'), 'Dm/C': ('C2', 'C3 A3 D4 F4', 'C3 A3 F4'), 'Dm/F': ('F2', 'F3 A3 D4 F4', 'F3 A3 D4'),
-    'Bb': ('Bb1', 'Bb2 F3 Bb3 D4', 'Bb2 F3 D4'), 'Bbmaj': ('Bb1', 'Bb2 F3 A3 D4', 'Bb2 F3 D4'), 'Gm': ('G1', 'G2 D3 Bb3 D4', 'G2 D3 Bb3'), 'Gm/Bb': ('Bb1', 'Bb2 G3 Bb3 D4', 'Bb2 G3 D4'),
-    'Asus': ('A1', 'A2 E3 A3 D4', 'A2 E3 D4'), 'A': ('A1', 'A2 E3 A3 C#4', 'A2 E3 C#4'), 'A7': ('A1', 'A2 G3 C#4 E4', 'A2 G3 C#4'),
-    'F': ('F2', 'F3 C4 F4 A4', 'F3 C4 A4'), 'C/E': ('E2', 'E3 C4 E4 G4', 'E3 C4 G4'), 'C': ('C2', 'C3 G3 C4 E4', 'C3 G3 E4'),
-    'Em7b5': ('E2', 'E3 Bb3 D4 G4', 'E3 Bb3 G4'), 'Eb': ('Eb2', 'Eb3 Bb3 Eb4 G4', 'Eb3 Bb3 G4'),
-}
+class Bus:
+    """Penyangga melingkar: gema di akhir gending masuk lagi ke awal, jadi putarannya tidak pernah putus."""
+    def __init__(self): self.a = np.zeros((2, N))
+
+    def add(self, at, sig, pan=0.0, vol=1.0):
+        i = (int(at * SR) + np.arange(len(sig))) % N; t = (pan + 1) * np.pi / 4
+        self.a[0][i] += sig * vol * np.cos(t); self.a[1][i] += sig * vol * np.sin(t)
 
 
-class Lagu:
-    def __init__(self, bpm, seed):
-        self.bpm, self.ev, self.r = bpm, [], random.Random(seed)
-
-    def note(self, ch, pitch, at, length, vel, human=0.018):
-        p = n(pitch) if isinstance(pitch, str) else pitch
-        vel *= 1.25 if ch == PIANO else 1
-        at = max(0, at + self.r.gauss(0, human) * (ch in (PIANO, HARP)))
-        v = max(8, min(120, round(vel + self.r.gauss(0, 2.5))))
-        self.ev += [(at, 1, mido.Message('note_on', channel=ch, note=p, velocity=v)), (at + length, 0, mido.Message('note_off', channel=ch, note=p))]
-
-    def cc(self, ch, num, val, at):
-        self.ev.append((at, -1, mido.Message('control_change', channel=ch, control=num, value=round(val))))
-
-    def swell(self, ch, at, length, lo, hi):
-        for i in range(17):
-            x = i / 16
-            self.cc(ch, 11, lo + (hi - lo) * (1 - abs(2 * x - 1)) ** .8, at + length * x)
-
-    def melody(self, ch, text, at, vel, tie=1.02):
-        for bar in text.split('|'):
-            for tok in bar.split():
-                p, d = tok.split(':')
-                if p != '-':
-                    self.note(ch, p, at, float(d) * tie, vel)
-                at += float(d)
-
-    def render(self, name, tail, kbps):
-        mid = mido.MidiFile(ticks_per_beat=480); t = mido.MidiTrack(); mid.tracks.append(t)
-        t.append(mido.MetaMessage('set_tempo', tempo=mido.bpm2tempo(self.bpm)))
-        for ch, (prog, vol, pan, rev) in MIX.items():
-            t.append(mido.Message('program_change', channel=ch, program=prog))
-            for c, v in ((7, vol), (10, pan), (91, rev), (93, 8), (11, 110)):
-                t.append(mido.Message('control_change', channel=ch, control=c, value=v))
-        last = 0
-        only = os.environ.get('UKUR')
-        for at, _, m in sorted(self.ev, key=lambda e: (e[0], e[1])):
-            if only and m.type == 'note_on' and str(m.channel) != only: continue
-            tick = round(at * 480); t.append(m.copy(time=tick - last)); last = tick
-        secs = last / 480 * 60 / self.bpm + tail
-        with tempfile.TemporaryDirectory() as d:
-            mid.save(d + '/a.mid')
-            subprocess.run(['fluidsynth', '-ni', '-q', '-g', '0.55', '-r', '44100', '-o', 'synth.reverb.room-size=0.82', '-o', 'synth.reverb.damp=0.35', '-o', 'synth.reverb.width=0.9', '-o', 'synth.reverb.level=0.75',
-                            '-F', d + '/a.wav', SF, d + '/a.mid'], check=True, stdout=subprocess.DEVNULL)
-            tata = f'apad,atrim=0:{secs},highpass=f=38,equalizer=f=3200:t=q:w=1:g=-2,lowpass=f=13000'
-            # Penguatan tetap, bukan penyama otomatis, supaya bagian pelan tetap pelan.
-            ukur = subprocess.run(['ffmpeg', '-i', d + '/a.wav', '-af', tata + ',ebur128', '-f', 'null', '-'], capture_output=True, text=True).stderr
-            keras = float(ukur.rsplit('I:', 1)[1].split()[0])
-            if os.environ.get('UKUR'): return print(name, only, keras)
-            subprocess.run(['ffmpeg', '-y', '-loglevel', 'error', '-i', d + '/a.wav', '-af', f'{tata},volume={-20 - keras}dB,alimiter=limit=0.8:level=0,afade=t=out:st={secs - 4}:d=4',
-                            '-ar', '44100', '-b:a', f'{kbps}k', f'{OUT}/{name}.mp3'], check=True)
+def strike(f, secs, parts, ombak=0.0, attack=0.004, noise=0.0):
+    t = np.arange(int(secs * SR)) / SR; out = np.zeros_like(t)
+    for ratio, amp, dec in parts:
+        w = 2 * np.pi * f * ratio * t; ph = rng.uniform(0, 6.28)
+        out += amp * np.exp(-t / dec) * (np.sin(w + ph) + (.4 * np.sin(w + 2 * np.pi * ombak * t) if ombak else 0))
+    if noise:  # empuk kain pada tabuh
+        k = np.convolve(rng.normal(size=len(t)), np.ones(24) / 24, 'same'); out += noise * k * np.exp(-t / .012)
+    return out * np.minimum(1, t / attack) * np.minimum(1, (secs - t) / .08)
 
 
-def lobi():
-    s = Lagu(66, 7)
-    A = 'Dm Dm/C Bb Asus Gm Dm/F Bbmaj A7'.split()
-    B = 'F C/E Dm Bb Gm Dm/F Em7b5 A7'.split()
-    C = 'Dm Dm/C Bb A Gm/Bb Asus Dm Dm'.split()
-    cello = 'A3:2 D4:2|F4:3 E4:1|D4:3 F4:1|E4:2 D4:2|Bb3:2 D4:2|A3:3 D4:1|D4:2 C4:1 Bb3:1|A3:4'
-    tinggi = 'A4:3 G4:1|G4:2 E4:2|F4:3 E4:1|D4:4|Bb3:1 D4:1 G4:2|F4:2 D4:2|E4:1 G4:1 Bb4:2|A4:2 G4:2'
-    piano = '-:2 A4:2|D5:3 C5:1|Bb4:3 D5:1|D5:2 A4:2|G4:1 Bb4:1 D5:2|A4:4|F4:1 A4:1 D5:2|C#5:2 E5:2'
-    akhir = 'F5:3 E5:1|D5:2 A4:2|D5:1 C5:1 Bb4:2|A4:2 C#5:2|D5:2 G4:2|E4:2 D4:2|D5:4|-:4'
-    for i, a in enumerate(A + A + B + C):
-        bar, sec = i * 4, i // 8
-        bass, lh, vn = AKOR[a]
-        end = i == 31
-        s.cc(PIANO, 64, 0, bar + .01); s.cc(PIANO, 64, 100, bar + .12)
-        l = lh.split()
-        pola = [0, 1, 2, 3, 2, 1, 2, 1] if sec in (1, 2) else [0, 1, 2, 3, 2, 1]
-        if end:
-            for k, p in enumerate(['D2', 'A2', 'D3', 'A3', 'D4']): s.note(PIANO, p, bar + k * .12, 4, 34)
-        else:
-            for k, x in enumerate(pola): s.note(PIANO, l[x], bar + k * .5, .9, (46 if k == 0 else 34) - 3 * (sec == 3))
-        if sec:
-            for p in vn.split(): s.note(STRINGS, p, bar, 4.05, 46 + 6 * (sec == 2))
-            s.note(BASS, bass if n(bass) >= 28 else n(bass) + 12, bar, 3.9, 50)
-        elif i >= 4:
-            for p in vn.split()[:2]: s.note(STRINGS, p, bar, 4.05, 34)
-        if sec == 2:
-            for k, x in enumerate([1, 2, 3]): s.note(HARP, n(l[x]) + 12, bar + 2 + k / 2, 1.5, 40)
-        if i in (8, 16, 24): s.note(TIMP, 'D2' if i != 16 else 'F2', bar, 3, 38)
-        if i in (0, 16, 30): s.note(GONG, 'D3', bar, 5, 30)
-    s.melody(PIANO, piano, 0, 52)
-    s.melody(CELLO, cello, 32, 62); s.melody(CELLO, tinggi, 64, 70); s.melody(PIANO, akhir, 96, 54)
-    s.melody(CELLO, 'D4:4|A3:4|Bb3:4|A3:4|G3:4|A3:4|D3:8', 96, 46)
-    for b in range(32, 128, 8): s.swell(CELLO, b, 8, 74, 112)
-    for b in range(16, 128, 16): s.swell(STRINGS, b, 16, 66, 108)
-    s.render('lobi', 6, 96)
+gender = lambda f: strike(f, 3.2, [(1, 1, 1.05), (2.01, .10, .5), (2.76, .26, .38), (5.4, .10, .14), (8.9, .03, .05)], .9, .004, .22)
+slenthem = lambda f: strike(f, 5.0, [(1, 1, 1.9), (2.0, .20, 1.0), (2.76, .17, .6), (5.4, .05, .18)], .7, .008, .14)
+kenong = lambda f: strike(f, 4.5, [(1, 1, 1.5), (1.51, .18, .6), (2.0, .24, .9), (3.02, .07, .35)], 1.1, .007, .08)
+kempul = lambda f: strike(f, 6.0, [(1, 1, 2.0), (1.49, .28, 1.1), (2.0, .34, 1.3), (2.74, .10, .6)], 1.3, .018, .05)
+gong = lambda f: strike(f, 15, [(1, 1, 5.2), (1.48, .42, 3.2), (2.0, .62, 3.8), (2.67, .26, 2.0), (3.35, .13, 1.2), (4.2, .06, .7)], 1.6, .045, .04)
+kethuk = lambda f: strike(f, .5, [(1, 1, .09), (1.5, .5, .05), (2.3, .22, .03)], 0, .003, .25)
 
 
-def tanding():
-    s = Lagu(56, 21)
-    seq = ('Dm Dm Bb Bb Gm Gm Asus A ' 'Dm Dm/F C C/E Gm/Bb Dm/F Em7b5 A7 ' 'Bb F Gm Dm/F Eb Bb Asus A7 ' 'Dm Dm/C Bbmaj Gm Asus A Dm Dm').split()
-    motif = {1: 'A4:1 D5:3', 3: 'F4:1 D5:3', 5: 'Bb4:2 G4:2', 7: 'E4:4', 9: 'A4:1 F5:3', 10: 'E5:2 G4:2', 12: 'D5:3 Bb4:1', 13: 'A4:4', 15: 'C#5:2 E5:2',
-             16: 'F5:3 D5:1', 17: 'C5:4', 18: 'Bb4:2 D5:2', 20: 'Bb4:1 Eb5:3', 21: 'D5:4', 23: 'C#5:4', 25: 'A4:1 D5:3', 27: 'Bb4:2 D5:2', 28: 'D5:2 A4:2', 30: 'D4:4'}
-    for i, a in enumerate(seq):
-        bar = i * 4; bass, lh, vn = AKOR[a]; l = lh.split()
-        for p in vn.split(): s.note(STRINGS, p, bar, 4.1, 42)
-        b = n(bass) if n(bass) >= 28 else n(bass) + 12
-        s.note(BASS, b, bar, 3.9, 46)
-        s.cc(PIANO, 64, 0, bar + .01); s.cc(PIANO, 64, 100, bar + .12)
-        # Denyut pelan seperti detak jam catur.
-        if i < 31:
-            for k in range(4): s.note(PIANO, l[[0, 1, 2, 1][k]], bar + k, 1.2, 38 if k == 0 else 27)
-        if i in motif: s.melody(PIANO, motif[i], bar, 46)
-        if i % 8 == 0: s.note(TIMP, 'D2' if a == 'Dm' else 'Bb1', bar, 4, 34); s.note(GONG, 'D3' if a == 'Dm' else 'Bb2', bar, 6, 26)
-    s.melody(CELLO, 'D4:6 C4:2|Bb3:4 C4:4|G3:4 Bb3:4|A3:8', 64, 48)
-    for b in range(64, 96, 8): s.swell(CELLO, b, 8, 66, 100)
-    for b in range(0, 128, 16): s.swell(STRINGS, b, 16, 62, 104)
-    s.render('tanding', 6, 80)
+def kendang(f, secs=.55):
+    t = np.arange(int(secs * SR)) / SR
+    return np.sin(2 * np.pi * (f * t + f * .35 * .03 * (1 - np.exp(-t / .03)))) * np.exp(-t / .13) * np.minimum(1, t / .004)
+
+
+def suling(f, secs, slide):
+    t = np.arange(int((secs + .5) * SR)) / SR
+    vib = 9 * np.clip((t - .45) / .8, 0, 1) * np.sin(2 * np.pi * 4.9 * t + rng.uniform(0, 6))
+    w = 2 * np.pi * np.cumsum(f * 2 ** ((vib + slide * np.exp(-t / .055)) / 1200)) / SR
+    env = np.clip(t / .16, 0, 1) ** 1.3 * np.clip((secs + .5 - t) / .5, 0, 1) ** 1.5 * (.86 + .14 * np.sin(np.pi * np.clip(t / secs, 0, 1)))
+    br = rng.normal(size=len(t)); F = np.fft.rfft(br); fr = np.fft.rfftfreq(len(t), 1 / SR); br = np.fft.irfft(F * np.exp(-((fr - f * 2) / (f * .9)) ** 2), len(t)); br /= br.std() + 1e-9
+    return (np.sin(w) + .16 * np.sin(2 * w) + .045 * np.sin(3 * w) + .035 * br) * env
+
+
+def drone(deg, octave, vol, breath, pan):
+    """Dengung rendah yang bernapas, perekat semua lapisan. Frekuensinya dibulatkan agar pas satu putaran."""
+    t = np.arange(N) / SR; d = N / SR; out = np.zeros(N)
+    for k, a in ((1, 1), (2, .42), (3, .16), (4, .07)):
+        for det in (-.28, .31): out += a * np.sin(2 * np.pi * round((hz(deg, octave) * k + det * k) * d) / d * t + rng.uniform(0, 6))
+    return out * vol * (.72 + .28 * np.sin(2 * np.pi * breath / d * t + pan * 2))
+
+
+SULING = [  # (gongan, ketuk, nada, panjang)
+    (1, 8, '5', 1.5), (1, 9.5, '6', 1), (1, 10.5, "1'", 3), (1, 14, '6', .8), (1, 14.8, '5', 3),
+    (2, 2, '6', 1), (2, 3, '5', 3), (2, 7, '3', .8), (2, 7.8, '5', 1.2), (2, 9, '6', 2.5), (2, 12, "1'", 1), (2, 13, '6', .7), (2, 13.7, '5', 3),
+    (3, 1, "2'", 1), (3, 2, "1'", 1), (3, 3, '6', 3), (3, 7, '5', .7), (3, 7.7, '3', 3.5), (3, 12, '2', 1), (3, 13, '1', .8), (3, 13.8, '3', .6), (3, 14.4, '2', 3),
+    (5, 1, '6', .8), (5, 1.8, '5', 3.2), (5, 6, '3', 1), (5, 7, '2', .8), (5, 7.8, '1', 4),
+]
+URUT = ['1', '2', '3', '5', '6']
+
+
+def geser(n, d):
+    i = URUT.index(n[0]) + d; o = n.count("'") - n.count(',') + i // 5
+    return URUT[i % 5] + ("'" * o if o > 0 else ',' * -o)
+
+
+def lapisan():
+    L = {k: Bus() for k in ('gong', 'kenong', 'slenthem', 'slenthem_sepi', 'gender', 'gender_sepi', 'suling', 'kendang', 'kethuk', 'drone')}
+    for i, n in enumerate(NOTES):
+        g, b = divmod(i, 16); at = i * BEAT; lag = lambda s=.008: abs(rng.normal(0, s))
+        L['slenthem'].add(at + lag(), slenthem(hz(n, 3)), -.15, 1 if b % 2 else .8)
+        if b % 2: L['slenthem_sepi'].add(at + lag(), slenthem(hz(n, 3)), -.15, 1 if b % 4 == 3 else .72)
+        if b == 15: L['gong'].add(at, gong(73.42), 0, 1)
+        if b in (7, 15): L['kenong'].add(at + lag(), kenong(hz(n.replace(',', ''), 4)), .45, .8)
+        if b == 11: L['gong'].add(at + lag(), kempul(hz(n.replace(',', ''), 3) / 1), .3, .38)
+        if b % 4 == 1: L['kethuk'].add(at + lag(), kethuk(hz('2', 4)), .35, .8)
+        L['kethuk'].add(at + lag(), kethuk(hz('6', 3)), .2, .5 if b % 2 == 0 else .32)
+        # Gender: jalinan pelan yang menuju nada balungan berikutnya.
+        if b % 2 == 0:
+            a, z = n, NOTES[i + 1]; c = geser(z, 1 if (i // 2) % 3 else 2)
+            for k, x in enumerate([a, c, a, z, c, z, a, z] if (g + b // 4) % 2 == 0 else [c, a, z, a, c, z, c, z]):
+                if g == 0 and b < 8 and k % 2: continue
+                L['gender'].add(at + k * BEAT / 4 + lag(.006), gender(hz(x, 4)), -.4 if k % 2 else .1, (.72 if k % 4 == 0 else .46) * rng.uniform(.88, 1.08))
+            L['gender'].add(at + BEAT, gender(hz(z, 4) / 2), -.3, .55)
+        if b in (3, 11): 
+            for k, x in enumerate([geser(n, 2), geser(n, 1), n]): L['gender_sepi'].add(at + k * BEAT / 2 + lag(), gender(hz(x, 4)), [-.35, .25, 0][k], .5 + .1 * k)
+        if b in (6, 12, 14): L['kendang'].add(at + lag(), kendang(92), 0, .7)
+        if b in (10, 13, 14): L['kendang'].add(at + BEAT / 2 + lag(), kendang(138, .3), .1, .38)
+    last = None
+    for g, b, n, d in SULING:
+        f = hz(n, 5); L['suling'].add((g * 16 + b) * BEAT, suling(f, d * BEAT, 0 if last is None else np.clip(1200 * np.log2(last / f), -160, 160)), .25, 1); last = f
+    for a in (('1', 2, 1, 5, -.2), ('5', 2, .55, 7, .3), ('1', 3, .35, 4, .5)): L['drone'].add(0, drone(a[0], a[1], a[2], a[3], a[4]), a[4])
+    return {k: v.a for k, v in L.items()}
+
+
+def gema(x, secs=3.4):
+    """Gema pendapa kayu: derau yang meluruh, nada tinggi hilang lebih dulu."""
+    t = np.arange(int(secs * SR)) / SR; out = []
+    for ch in range(2):
+        r = np.random.default_rng(40 + ch); ir = np.zeros(N)
+        for lo, hi, dec in ((90, 500, .85), (500, 2000, .65), (2000, 6500, .32)):
+            F = np.fft.rfft(r.normal(size=len(t))); fr = np.fft.rfftfreq(len(t), 1 / SR); F[(fr < lo) | (fr >= hi)] = 0
+            ir[:len(t)] += np.fft.irfft(F, len(t)) * np.exp(-t / dec) * np.clip((t - .018) / .03, 0, 1)
+        ir /= np.sqrt((ir ** 2).sum()); out.append(np.fft.irfft(np.fft.rfft(x[ch] * .8 + x[1 - ch] * .2) * np.fft.rfft(ir), N))
+    return np.array(out)
+
+
+rms = lambda x: np.sqrt((x ** 2).mean())
+#          keras tiap lapisan (dB, relatif), lalu kadar gemanya
+LOBI = {'gong': (-8, .35), 'kenong': (-13, .5), 'slenthem': (-4, .3), 'gender': (-5, .4), 'suling': (-11, .8), 'kendang': (-15, .25), 'drone': (-13, .2)}
+TANDING = {'gong': (-7, .4), 'kenong': (-14, .6), 'slenthem_sepi': (-3, .45), 'gender_sepi': (-9, .7), 'kethuk': (-15, .35), 'drone': (-9, .2)}
+
+
+def tulis(name, L, resep, lufs, kbps):
+    dry, wet = np.zeros((2, N)), np.zeros((2, N))
+    for k, (db, send) in resep.items():
+        x = L[k] / rms(L[k]) * 10 ** (db / 20); dry += x; wet += x * send
+    mix = dry + gema(wet)
+    F = np.fft.rfft(mix); fr = np.fft.rfftfreq(N, 1 / SR); mix = np.fft.irfft(F / np.sqrt(1 + (42 / np.maximum(fr, 1)) ** 6) / np.sqrt(1 + (fr / 9000) ** 4), N)
+    mix = np.tanh(mix / rms(mix) * .1 * 1.2) / 1.2
+    e = int(LEAD * SR); pcm = np.concatenate([mix[:, -e:], mix, mix[:, :e]], axis=1).T.astype('<f4').tobytes()
+    raw = ['-f', 'f32le', '-ar', str(SR), '-ac', '2', '-i', '-']
+    keras = float(subprocess.run(['ffmpeg', *raw, '-af', 'ebur128', '-f', 'null', '-'], input=pcm, capture_output=True).stderr.decode().rsplit('I:', 1)[1].split()[0])
+    subprocess.run(['ffmpeg', '-y', '-loglevel', 'error', *raw, '-af', f'volume={lufs - keras}dB', '-b:a', f'{kbps}k', f'{OUT}/{name}.mp3'], input=pcm, check=True)
+    print(name, 'putaran', round(N / SR, 4), 'detik')
 
 
 if __name__ == '__main__':
     os.makedirs(OUT, exist_ok=True)
-    for f in (lobi, tanding):
-        if len(sys.argv) < 2 or sys.argv[1] == f.__name__: f()
+    L = lapisan()
+    tulis('lobi', L, LOBI, -20, 96); tulis('tanding', L, TANDING, -20, 80)
