@@ -25,7 +25,7 @@ export default defineConfig({
         ],
       },
       // Tanpa kedua pengaturan ini, versi baru baru dipakai setelah semua tab ditutup. Pemuatan ulangnya diatur src/client/fresh.ts.
-      workbox: { skipWaiting: true, clientsClaim: true, globPatterns: ['**/*.{js,css,html,png,webp,woff2,bin}'], navigateFallbackDenylist: [/^\/api\//, /^\/auth\//, /^\/ws/, /^\/healthz/] },
+      workbox: { skipWaiting: true, clientsClaim: true, globPatterns: ['**/*.{js,css,html,png,webp,woff2,bin}'], runtimeCaching: [{ urlPattern: /\/assets\/.*\.mp3$/, handler: 'CacheFirst', options: { cacheName: 'musik', expiration: { maxEntries: 2 } } }], navigateFallbackDenylist: [/^\/api\//, /^\/auth\//, /^\/ws/, /^\/healthz/] },
     }),
     ...(demo ? [viteSingleFile()] : []),
   ],

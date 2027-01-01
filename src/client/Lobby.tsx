@@ -8,6 +8,7 @@ import { Person } from './Community'
 import { savedGame } from './Game'
 import { useCups, useFriends } from './social'
 import { search, useLobby } from './net'
+import { MusicButton } from './MusicButton'
 import { setOf, useStore } from './store'
 import { Bar, Big, bigTier, Icon, Medal } from './ui'
 
@@ -50,6 +51,7 @@ export function Lobby({ onPlay, onResume, room, onRoom }: { /** Kode room yang m
         <span className="path" aria-hidden>{TIERS.map((t, i) => <i key={t.name} className={i < tier ? 'past' : i === tier ? 'now' : ''}><Medal cp={t.cp} /></i>)}</span>
       </a>
 
+      <MusicButton />
       <aside className="missions">
         <a className="mission" href="#tekateki">
           <Still fen={daily.fen} skin={p.board} pieces={setOf(p)} flip={daily.you === 'b'} /><Icon n="puzzle" />

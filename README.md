@@ -106,3 +106,7 @@ node scripts/jaka-tex.mjs package/assets/textures rambut-rara.png rara
 node scripts/jaka-poster.mjs        # atau: node scripts/jaka-poster.mjs rara
 node scripts/bidak-poster.mjs             # bidak besar untuk judul halaman dan kartu tingkat
 ```
+
+## Musik
+
+Kedua lagu (`src/client/musik/`) digubah khusus untuk ChessOne lewat `scripts/musik.py`, lalu dirender dengan bunyi alat musik FluidR3 GM karya Frank Wen (lisensi MIT).

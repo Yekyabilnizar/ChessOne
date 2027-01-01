@@ -1,6 +1,12 @@
 import { getState } from './store'
 
 let ctx: AudioContext | null = null
+/** Satu konteks suara untuk efek dan musik. */
+export function audio() {
+  ctx ??= new AudioContext()
+  if (ctx.state === 'suspended') void ctx.resume()
+  return ctx
+}
 function tone(freq: number, at: number, len: number, type: OscillatorType, vol: number, to = freq) {
   const o = ctx!.createOscillator(), g = ctx!.createGain(), t = ctx!.currentTime + at
   o.type = type
@@ -34,5 +40,5 @@ const SOUNDS: Record<'move' | 'capture' | 'check' | 'promote' | 'start' | 'win' 
 }
 export function play(name: keyof typeof SOUNDS, wait = 0) {
   if (!getState().sound) return
-  try { ctx ??= new AudioContext(); if (ctx.state === 'suspended') void ctx.resume(); SOUNDS[name](wait) } catch { /* audio tidak tersedia */ }
+  try { audio(); SOUNDS[name](wait) } catch { /* audio tidak tersedia */ }
 }

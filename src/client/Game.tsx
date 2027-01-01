@@ -10,6 +10,7 @@ import { Jaka, type Mood } from './Jaka'
 import { cancelLobby, leaveGame, probe, send, useLobby } from './net'
 import { ResultCard } from './Result'
 import { play } from './sound'
+import { MusicButton } from './MusicButton'
 import { getState, recordOffline, setOf, toast, toggleSound, useStore } from './store'
 import { think } from './think'
 import { landing } from './fx'
@@ -94,6 +95,7 @@ function Layout(p: LayoutProps) {
         <button type="button" className="round" aria-label="Keluar" onClick={p.onExit}><Icon n="left" /></button>
         <h1>{p.title}</h1>
         {p.net != null && <small className={`signal ${p.net === 'putus' || p.net > 400 ? 'bad' : p.net > 180 ? 'mid' : ''}`}>{p.net === 'putus' ? 'Menyambung…' : `${p.net} ms`}</small>}
+        <MusicButton />
         <button type="button" className="round" aria-label={sound ? 'Matikan suara' : 'Nyalakan suara'} onClick={toggleSound}><Icon n={sound ? 'sound' : 'mute'} /></button>
       </header>
       <Side at="foe-seat" s={p.top} moves={p.moves} turn={turn === p.top.color} skin={p.pieces} />

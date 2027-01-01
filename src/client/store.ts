@@ -14,6 +14,7 @@ interface Saved {
   /** Pertandingan terakhir di perangkat ini, supaya bisa diputar ulang tanpa internet. */
   recent: GameRecord[]
   sound: boolean
+  music: boolean
   /** Gaya bidak di perangkat ini. */
   pieces: 'hd' | '2d'
 }
@@ -28,8 +29,9 @@ export interface State extends Saved {
 
 const KEY = 'chessone.v1'
 const load = (): Saved => {
-  const fresh: Saved = { token: null, base: null, pending: [], patch: {}, puzzles: [], recent: [], sound: true, pieces: 'hd' }
-  try { return { ...fresh, ...JSON.parse(localStorage.getItem(KEY) ?? '{}') } } catch { return fresh }
+  const fresh: Saved = { token: null, base: null, pending: [], patch: {}, puzzles: [], recent: [], sound: true, music: true, pieces: 'hd' }
+  // Pemain lama yang sudah mematikan suara tidak tiba-tiba mendapat musik.
+  try { const old = JSON.parse(localStorage.getItem(KEY) ?? '{}'); return { ...fresh, music: old.sound ?? true, ...old } } catch { return fresh }
 }
 const derive = (s: Saved): Profile | null => {
   if (!s.base) return null
@@ -46,8 +48,8 @@ export const useStore = () => useSyncExternalStore((f) => { subs.add(f); return 
 function set(next: Partial<State>) {
   state = { ...state, ...next }
   if ('base' in next || 'pending' in next || 'patch' in next || 'puzzles' in next) state.profile = derive(state)
-  const { token, base, pending, patch, puzzles, recent, sound, pieces } = state
-  try { localStorage.setItem(KEY, JSON.stringify({ token, base, pending, patch, puzzles, recent, sound, pieces })) } catch { /* penyimpanan penuh atau diblokir */ }
+  const { token, base, pending, patch, puzzles, recent, sound, music, pieces } = state
+  try { localStorage.setItem(KEY, JSON.stringify({ token, base, pending, patch, puzzles, recent, sound, music, pieces })) } catch { /* penyimpanan penuh atau diblokir */ }
   subs.forEach((f) => f())
 }
 
@@ -58,6 +60,7 @@ export function toast(text: string) {
   toastTimer = window.setTimeout(() => set({ toast: null }), 3800)
 }
 export const setPieces = (pieces: Saved['pieces']) => set({ pieces })
+export const toggleMusic = () => set({ music: !state.music })
 export const toggleSound = () => set({ sound: !state.sound })
 
 /* ---------- API ---------- */

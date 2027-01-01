@@ -464,3 +464,7 @@ body::before { background: radial-gradient(80% 55% at 50% -6%, rgb(226 180 95 / 
 @media (max-width: 480px) { .ways img.big { height: 92px; top: auto; bottom: 7px; right: -10px; } .ways button { padding-right: 46px; } .ways b { font-size: 16px; } .ways small { white-space: nowrap; }
   .result .modal-in > .row:last-child { position: sticky; bottom: 0; z-index: 2; padding: 14px 0 4px; margin-top: -4px; background: linear-gradient(transparent, #121316 14px); } }
 @media (max-width: 480px) { .result h2 { font-size: clamp(27px, 8.2vw, 36px); } }
+/* tombol musik: nada emas saat menyala, redup dan dicoret saat mati */
+.music { position: relative; color: var(--gold) !important; } .music[aria-pressed=false] { color: var(--mute) !important; } .music[aria-pressed=false]::after { content: ''; position: absolute; left: 50%; top: 50%; width: 26px; height: 2px; background: currentColor; transform: translate(-50%, -50%) rotate(-45deg); }
+.lobby .music { position: absolute; z-index: 4; left: 14px; top: calc(112px + var(--st)); width: 48px; height: 48px; display: grid; place-items: center; border: 0 solid; border-radius: 0; background: none; border-image: var(--ukir) 40 fill / 16px; } @media (min-width: 900px) { .lobby .music { inset: auto 24px 24px auto; width: 56px; height: 56px; } }
+.music .icon { width: 22px; height: 22px; } @media (max-width: 480px) { .game-top { gap: 8px; } .game-top h1 { font-size: clamp(16px, 4.9vw, 20px); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; } }

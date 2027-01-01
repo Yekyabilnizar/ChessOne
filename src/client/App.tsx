@@ -15,6 +15,7 @@ import { Offline, ProfilePage } from './pages'
 import { PuzzlePage } from './Puzzle'
 import { Replay } from './Replay'
 import { useFriendSync, useFriends } from './social'
+import { initMusic, playScene, syncMusic } from './music'
 import { play } from './sound'
 import { finishGoogle, getState, loginGoogle, loginGuest, toast, useStore } from './store'
 import { Big, bigTier, GoogleG, Icon, Medal, Modal, Segments } from './ui'
@@ -135,7 +136,7 @@ function Invite() {
 }
 
 export function App() {
-  const { profile, token, net, toast: note } = useStore()
+  const { profile, token, net, music, toast: note } = useStore()
   const lobby = useLobby()
   const [route, setRoute] = useState(routeNow), { tab } = route
   const incoming = useFriends()?.incoming.length ?? 0
@@ -164,7 +165,8 @@ export function App() {
     })
     const tap = (e: MouseEvent) => { if ((e.target as Element).closest?.('.btn, nav a, a.tile, .segments button, .niche, .go, .mission, .ways button, .levels button, .slot, .item')) play('tap') }
     addEventListener('click', tap)
-    return () => { removeEventListener('hashchange', on); removeEventListener('click', tap) }
+    const quiet = initMusic()
+    return () => { quiet(); removeEventListener('hashchange', on); removeEventListener('click', tap) }
   }, [])
   // Koneksi tanding hanya dibuka saat masuk; server akan mengirim ulang pertandingan yang belum selesai.
   useEffect(() => { if (token && net === 'online') connect(); if (!token) disconnect() }, [token, net])
@@ -179,6 +181,10 @@ export function App() {
   const inRoom = !!lobby.wait || (!!lobby.room && left !== lobby.room.code)
   useEffect(() => { if (inRoom) { setSheet(null); scrollTo(0, 0) } }, [inRoom])
   useEffect(() => setPlaying(!!lobby.game || !!local || !!lobby.wait), [!!lobby.game, !!local, !!lobby.wait]) // room milik sendiri aman dimuat ulang, server menyimpannya
+
+  const fighting = !!lobby.game || !!local
+  useEffect(() => playScene(fighting ? 'tanding' : 'lobi'), [fighting])
+  useEffect(syncMusic, [music])
 
   const startLocal = (setup: LocalSetup, resume: ReturnType<typeof savedGame> = null) => { setSheet(null); scrollTo(0, 0); setLocal({ setup, resume, key: Date.now() }) }
   let view
