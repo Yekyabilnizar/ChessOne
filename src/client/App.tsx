@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react'
+import { Fragment, useEffect, useState } from 'react'
 import { BOT_LEVELS } from '../shared/engine'
 import { cleanName, mascotOf, SUITS, type Color, type Mode } from '../shared/progress'
 import { CLASSIC_MINUTES, RANKED_MINUTES } from '../shared/protocol'
@@ -17,7 +17,7 @@ import { Replay } from './Replay'
 import { useFriendSync, useFriends } from './social'
 import { play } from './sound'
 import { finishGoogle, getState, loginGoogle, loginGuest, toast, useStore } from './store'
-import { GoogleG, Icon, Medal, Modal, Segments } from './ui'
+import { Big, bigTier, GoogleG, Icon, Medal, Modal, Segments } from './ui'
 import { Wardrobe } from './Wardrobe'
 
 const TABS = [['main', 'Lobi', 'home'], ['tekateki', 'Teka-teki', 'puzzle'], ['komunitas', 'Komunitas', 'users'], ['lemari', 'Lemari', 'hanger'], ['profil', 'Profil', 'user']] as const
@@ -56,19 +56,20 @@ function Login() {
 /** Menerima kode yang ditempel dengan spasi, atau seluruh tautan undangan. */
 const tidy = (v: string) => (/gabung=(\w{5})/i.exec(v)?.[1] ?? v.replace(/[^a-z0-9]/gi, '').slice(0, 5)).toUpperCase()
 const INVITED = 'chessone.undangan'
+/** Kekuatan lawan digambarkan dengan bidak, dari pion sampai raja. */
+const STRENGTH = ['jati-wp', 'jati-wn', 'parang-wb', 'bromo-wq', 'majapahit-wk']
 function ClassicSheet({ onClose, onLocal }: { onClose: () => void; onLocal: (s: LocalSetup) => void }) {
   const { net } = useStore()
   const [way, setWay] = useState<'bot' | 'duo' | 'online' | 'friend'>(net === 'online' ? 'online' : 'bot')
   const [level, setLevel] = useState(2), [color, setColor] = useState<Color | 'acak'>('acak'), [minutes, setMinutes] = useState<number>(10), [seek, setSeek] = useState<number>(0), [code, setCode] = useState('')
   const lvl = BOT_LEVELS[level - 1]
-  const ways = [['online', 'globe', 'Cari lawan', 'Online'], ['friend', 'user', 'Undang teman', 'Pakai kode'], ['bot', 'board', 'Lawan komputer', 'Offline'], ['duo', 'shake', 'Dua pemain', 'Satu perangkat']] as const
+  const ways = [['online', 'majapahit-wn', 'Cari lawan', 'Online'], ['friend', 'candi-wr', 'Undang teman', 'Pakai kode'], ['bot', 'jati-bk', 'Lawan komputer', 'Offline'], ['duo', 'pandan-wp', 'Dua pemain', 'Satu perangkat']] as const
   return (
     <Modal title="Classic" onClose={onClose}>
-      <div className="ways">{ways.map(([id, icon, name, sub]) => <button key={id} type="button" aria-pressed={way === id} onClick={() => setWay(id)}><Icon n={icon} /><b>{name}</b><small>{sub}</small></button>)}</div>
+      <div className="ways">{ways.map(([id, piece, name, sub]) => <button key={id} type="button" aria-pressed={way === id} onClick={() => setWay(id)}><Big n={piece} /><b>{name}</b><small>{sub}</small></button>)}</div>
       {way === 'bot' && <>
         <div className="foe"><Jaka mood={level > 3 ? 'pikir' : 'santai'} /><div><b>{lvl.name}</b><p>{lvl.blurb}</p><small>Tingkat {level} dari 5. Menang memberi {20 + 15 * level} XP.</small></div></div>
-        <label htmlFor="level">Kekuatan lawan</label>
-        <input id="level" type="range" min={1} max={5} value={level} aria-valuetext={lvl.name} onChange={(e) => setLevel(Number(e.target.value))} />
+        <div className="levels" role="group" aria-label="Kekuatan lawan">{BOT_LEVELS.map((l, i) => <button key={l.name} type="button" aria-pressed={level === i + 1} onClick={() => setLevel(i + 1)}><Big n={STRENGTH[i]} />{l.name}</button>)}</div>
         <Segments label="Warna bidakmu" value={color} options={[['w', 'Putih'], ['acak', 'Acak'], ['b', 'Hitam']]} onChange={setColor} />
         <button type="button" className="btn gold wide" onClick={() => onLocal({ kind: 'bot', level, color: color === 'acak' ? (Math.random() < 0.5 ? 'w' : 'b') : color })}>Mulai</button>
       </>}
@@ -94,7 +95,7 @@ function RankedSheet({ onClose }: { onClose: () => void }) {
   const { net, profile } = useStore()
   return (
     <Modal title="Ranked" onClose={onClose}>
-      <div className="foe red"><Jaka mood="pikir" /><div><b>{profile!.cp} Chess Point</b><p>Menang menambah CP, kalah menguranginya. Mengalahkan lawan yang lebih kuat memberi lebih banyak.</p></div></div>
+      <div className="stake"><Big n={bigTier(profile!.cp)} /><div><small>Chess Point yang dipertaruhkan</small><b>{profile!.cp}</b><p>Menang menambah CP, kalah menguranginya. Mengalahkan lawan yang lebih kuat memberi lebih banyak.</p></div></div>
       <ul className="facts"><li><Icon n="bolt" />{RANKED_MINUTES} menit untuk tiap pemain</li><li><Icon n="star" />Menang 100 XP, seri 50, kalah 30</li><li><Icon n="board" />Papan baru terbuka di tiap tingkat dan tidak akan hilang</li></ul>
       {net !== 'online' ? <Offline what="Ranked" /> : <button type="button" className="btn red wide" onClick={() => { search('ranked'); onClose() }}>Cari lawan</button>}
     </Modal>
@@ -189,10 +190,15 @@ export function App() {
   else view = (
     <>
       <nav className="tabs">
-        <a href="#main" className="logo">ChessOne</a>
-        {TABS.map(([id, name, icon]) => <a key={id} href={`#${id}`} aria-current={tab === id ? 'page' : undefined}><Icon n={icon} /><span>{name}</span>{id === 'komunitas' && incoming > 0 && <i className="ping" aria-label={`${incoming} permintaan teman`}>{incoming}</i>}</a>)}
+        {[TABS.slice(0, 3), TABS.slice(3)].map((half, side) => <Fragment key={side}>
+          {side === 1 && <a href="#main" className="logo"><svg className="crown" viewBox="0 0 30 18" aria-hidden><path d="m3 15-2-11 7 5 7-9 7 9 7-5-2 11ZM3 16h24v2H3Z" /></svg><span>ChessOne</span></a>}
+          <div className="tabs-half">
+        {half.map(([id, name, icon]) => <a key={id} href={`#${id}`} aria-current={tab === id ? 'page' : undefined}><Icon n={icon} /><span>{name}</span>{id === 'komunitas' && incoming > 0 && <i className="ping" aria-label={`${incoming} permintaan teman`}>{incoming}</i>}</a>)}
+            {side === 1 && <>
         <a href="#profil" className="me-chip"><Medal cp={profile.cp} frame={profile.frame} /><span><b>{profile.name}</b><small>{profile.cp} CP</small></span></a>
-        <span className={`net ${net}`}>{net === 'online' ? 'Online' : net === 'connecting' ? 'Menyambung…' : 'Offline'}</span>
+        <span className={`net ${net}`}>{net === 'online' ? 'Online' : net === 'connecting' ? 'Menyambung…' : 'Offline'}</span></>}
+          </div>
+        </Fragment>)}
       </nav>
       <main>
         {tab === 'main' && <Lobby room={lobby.room?.code} onRoom={() => setLeft(null)} onPlay={setSheet} onResume={() => { const g = savedGame(); if (g) startLocal(g.setup, g) }} />}

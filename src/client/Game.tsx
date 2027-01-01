@@ -13,9 +13,10 @@ import { play } from './sound'
 import { getState, recordOffline, setOf, toast, toggleSound, useStore } from './store'
 import { think } from './think'
 import { landing } from './fx'
-import { Confirm, Icon, Medal } from './ui'
+import { Big, bigTier, Confirm, Icon, Medal } from './ui'
 
 const other = (c: Color): Color => (c === 'w' ? 'b' : 'w')
+const bigFor = (cp: number, c: Color) => (c === 'w' ? bigTier(cp) : 'jati-bk')
 const WORTH: Record<string, number> = { p: 1, n: 3, b: 3, r: 5, q: 9 }
 const pick = (a: string[]) => a[Math.floor(Math.random() * a.length)]
 
@@ -40,7 +41,7 @@ export function useMoveSound(moves: Move[]) {
   }, [moves])
 }
 
-interface SideInfo { color: Color; name: string; sub: string; avatar: ReactNode; clock?: number; busy?: boolean }
+interface SideInfo { /** Bidak besar di layar pembuka. */ big?: string; color: Color; name: string; sub: string; avatar: ReactNode; clock?: number; busy?: boolean }
 function Side({ s, moves, turn, skin, at }: { at: 'foe-seat' | 'my-seat'; s: SideInfo; moves: Move[]; turn: boolean; skin: string }) {
   const taken = moves.filter((m) => m.color === s.color && m.captured).map((m) => m.captured!).sort((a, b) => WORTH[a] - WORTH[b])
   const total = (c: Color) => moves.reduce((n, m) => n + (m.color === c ? (m.captured ? WORTH[m.captured] : 0) + (m.promotion ? WORTH[m.promotion] - 1 : 0) : 0), 0)
@@ -73,6 +74,9 @@ function Layout(p: LayoutProps) {
   const { sound, profile } = useStore()
   const [ply, setPly] = useState<number | null>(null)
   const list = useRef<HTMLOListElement>(null)
+  // Pembuka hanya untuk pertandingan yang benar-benar baru, lalu dilepas dari halaman.
+  const [intro, setIntro] = useState(!p.bare && p.moves.length === 0)
+  useEffect(() => { const t = setTimeout(() => setIntro(false), 2100); return () => clearTimeout(t) }, [])
   useMoveSound(p.moves)
   useEffect(() => { setPly(null) }, [p.moves.length])
   useEffect(() => { const l = list.current; if (l) { l.scrollTop = l.scrollHeight; l.scrollLeft = l.scrollWidth } }, [p.moves.length])
@@ -107,6 +111,11 @@ function Layout(p: LayoutProps) {
         </div>}
         <div className="actions">{p.actions}</div>
       </aside>
+      {intro && p.top.big && p.bottom.big && <div className="versus" aria-hidden>
+        <div><Big n={p.bottom.big} /><b>{p.bottom.name}</b><small>{p.bottom.sub}</small></div>
+        <strong>VS</strong>
+        <div><Big n={p.top.big} /><b>{p.top.name}</b><small>{p.top.sub}</small></div>
+      </div>}
       {p.children}
     </main>
   )
@@ -198,8 +207,8 @@ export function LocalGame({ setup, resume, onExit, onAgain }: { setup: LocalSetu
     if (m && live.current === at) { setHint(m); setSay('Coba petak yang menyala.') }
   }
   const strict = bot && setup.level === 5
-  const mine: SideInfo = { color: you, name: bot ? me.name : you === 'w' ? 'Putih' : 'Hitam', sub: bot ? `Level ${levelOf(me.xp)}` : 'Pemain 1', avatar: bot ? <Medal cp={me.cp} frame={me.frame} /> : <img src={pieceUri('k', you, setOf(me))} alt="" /> }
-  const foe: SideInfo = { color: other(you), name: bot ? `${mascotOf(getState().profile).name} ${lvl.name}` : 'Hitam', sub: bot ? `Tingkat ${setup.level} dari 5` : 'Pemain 2', avatar: bot ? <Jaka frame="wajah" mood={mood} /> : <img src={pieceUri('k', other(you), setOf(me))} alt="" />, busy: thinking }
+  const mine: SideInfo = { big: bot ? bigFor(me.cp, you) : 'jati-wn', color: you, name: bot ? me.name : you === 'w' ? 'Putih' : 'Hitam', sub: bot ? `Level ${levelOf(me.xp)}` : 'Pemain 1', avatar: bot ? <Medal cp={me.cp} frame={me.frame} /> : <img src={pieceUri('k', you, setOf(me))} alt="" /> }
+  const foe: SideInfo = { big: bot ? (you === 'w' ? 'jati-bk' : 'majapahit-wk') : 'bima-bn', color: other(you), name: bot ? `${mascotOf(getState().profile).name} ${lvl.name}` : 'Hitam', sub: bot ? `Tingkat ${setup.level} dari 5` : 'Pemain 2', avatar: bot ? <Jaka frame="wajah" mood={mood} /> : <img src={pieceUri('k', other(you), setOf(me))} alt="" />, busy: thinking }
   const myTurn = !over && (!bot || chess.turn() === you)
   return (
     <Layout look="classic" title={bot ? 'Classic lawan komputer' : 'Dua pemain'} chess={chess} moves={moves} skin={me.board} pieces={setOf(me)} bottom={mine} top={foe} movable={myTurn ? chess.turn() : null} hint={hint}
@@ -276,7 +285,7 @@ export function OnlineGame({ onExit, onRequeue }: { onExit: () => void; onRequeu
     : g.opponentAway ? 'Lawanmu terputus. Tunggu sebentar, kamu menang bila dia tidak kembali.'
     : chess.inCheck() && turn === you ? 'Rajamu diskak!' : turn === you ? 'Giliranmu. Lihat dulu ancamannya.' : 'Lawan sedang berpikir…'
   const mood: Mood = link !== 'on' ? 'kaget' : result ? (result === 'loss' ? 'sedih' : 'senang') : chess.inCheck() ? 'kaget' : turn === you ? 'santai' : 'pikir'
-  const seat = (s: typeof me, c: Color): SideInfo => ({ color: c, name: s.name, sub: s.bot ? `Bot tingkat ${s.level}` : `Level ${s.level}${g.mode === 'ranked' ? `, ${s.cp} CP` : ''}`, avatar: s.bot ? <Jaka frame="wajah" mood={mood === 'sedih' ? 'senang' : 'santai'} /> : <Medal cp={s.cp} color={c} />, clock: clock(c) })
+  const seat = (s: typeof me, c: Color): SideInfo => ({ big: bigFor(s.cp, c), color: c, name: s.name, sub: s.bot ? `Bot tingkat ${s.level}` : `Level ${s.level}${g.mode === 'ranked' ? `, ${s.cp} CP` : ''}`, avatar: s.bot ? <Jaka frame="wajah" mood={mood === 'sedih' ? 'senang' : 'santai'} /> : <Medal cp={s.cp} color={c} />, clock: clock(c) })
   const exit = () => (g.over ? (leaveGame(), onExit()) : setAsk(true))
   const rematchLabel = g.rematch.offeredBy === you ? 'Menunggu lawan…' : g.rematch.offeredBy ? 'Terima tanding ulang' : 'Tanding ulang'
   return (

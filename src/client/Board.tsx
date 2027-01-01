@@ -134,6 +134,7 @@ export function Board({ chess, moves, skin, pieces = skin, start, flip = false, 
     <div className="board">
       <div className="ranks" aria-hidden>{[...ranks].map((r) => <i key={r}>{r}</i>)}</div>
       <div className="files" aria-hidden>{[...files].map((f) => <i key={f}>{f}</i>)}</div>
+      {[0, 1, 2, 3].map((i) => <b key={i} className="gem" aria-hidden />)}
       <div ref={ref} className={`field ${active ? 'live' : ''}`} style={{ backgroundImage: `url("${boardUrl(skin)}")` }} onPointerDown={down} onPointerMove={move} onPointerUp={up} onPointerCancel={up}>
         <div className="cells">
           {cells.map((sq) => {
