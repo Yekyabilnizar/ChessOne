@@ -104,7 +104,9 @@ python art/panggung.py render/model.blend src/client/jaka/bidak.bin
 python art/latar.py render/model.blend render-latar
 npm run art:latar render-latar
 python art/koin.py render/model.blend render-koin
+python art/selingan.py huruf.ttf render-selingan   # papan Ludo, papan Ular Tangga, dan baki dadu; huruf.ttf = Plus Jakarta Sans tebal
 node scripts/koin.mjs render-koin   # Coin One dan Token One
+node scripts/selingan.mjs render-selingan
 ```
 
 Jaka dan Rara dibangun dari data manusia MakeHuman berlisensi CC0 (bebas dipakai, juga untuk komersial), yang diambil dari paket npm `ara3d-data`:

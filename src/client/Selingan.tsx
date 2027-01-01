@@ -1,11 +1,11 @@
 import { tr } from './lang'
-import { useEffect, useRef, useState, type CSSProperties } from 'react'
+import { useEffect, useRef, useState, type CSSProperties, type MouseEvent, type PointerEvent } from 'react'
 import { mascotOf } from '../shared/progress'
-import { begin, choose, forced, go, HOME, KINDS, options, pause, ranking, roll, SIDES, sidesOf, type Kind, type Match } from '../shared/selingan'
+import { begin, choose, forced, go, HOME, KINDS, LAST, options, pause, ranking, roll, SIDES, sidesOf, span, type Kind, type Match } from '../shared/selingan'
 import { artUrl } from './art'
 import { native, serverUrl } from './env'
 import { Act } from './Game'
-import { Jaka, type Mood } from './Jaka'
+import { calm, Jaka, type Mood } from './Jaka'
 import { MusicButton } from './MusicButton'
 import { connect, send, useLobby } from './net'
 import { Offline } from './pages'
@@ -20,7 +20,7 @@ export interface SelinganSetup { kind: Kind; way: 'bot' | 'duo'; seats: number; 
 interface Saved { setup: SelinganSetup; match: Match }
 const SAVE = 'chessone.selingan'
 const read = (kind: Kind): Saved | null => {
-  try { const g = JSON.parse(localStorage.getItem(`${SAVE}.${kind}`) ?? 'null') as Saved | null; if (g && g.match.kind === kind && g.match.at.length === g.setup.seats && g.match.winner === null) return g } catch { /* rusak: abaikan */ }
+  try { const g = JSON.parse(localStorage.getItem(`${SAVE}.${kind}`) ?? 'null') as Saved | null; if (g && g.match.kind === kind && g.match.at.length === g.setup.seats && g.match.winner === null) { if (kind === 'ular') g.match.at = g.match.at.map(([p]) => [Math.max(1, p)]); return g } } catch { /* rusak: abaikan */ }
   return null
 }
 const keep = (kind: Kind, g: Saved | null) => { try { if (g) localStorage.setItem(`${SAVE}.${kind}`, JSON.stringify(g)); else localStorage.removeItem(`${SAVE}.${kind}`) } catch { /* abaikan */ } }
@@ -60,7 +60,7 @@ const Rules = ({ kind }: { kind: Kind }) => <ul className="facts">{KINDS[kind].r
 
 /* ---------- Meja ---------- */
 interface Chair { name: string; note?: string; bot: boolean }
-interface Play { match: Match; round: number; title: string; you: number; chairs: Chair[]; /** Kursi yang dikendalikan dari perangkat ini sekarang. */ mine: boolean; until: number | null; signal?: number | null | 'putus'; onRoll: () => void; onPick: (i: number) => void; onExit: () => void; again: { label: string; run: () => void; disabled?: boolean }; solo: boolean }
+interface Play { match: Match; round: number; title: string; you: number; chairs: Chair[]; /** Kursi yang dikendalikan dari perangkat ini sekarang. */ mine: boolean; until: number | null; /** Kocokan sudah dikirim, hasilnya belum datang. */ waiting?: boolean; signal?: number | null | 'putus'; onRoll: () => void; /** Komputer sedang menggantikanmu karena lama diam. */ onBack?: () => void; onPick: (i: number) => void; onExit: () => void; again: { label: string; run: () => void; disabled?: boolean }; solo: boolean }
 
 /** Kalimat maskot untuk kejadian terakhir; hanya teks. */
 function remark(m: Match, chairs: Chair[]): [string, Mood] {
@@ -77,35 +77,74 @@ function remark(m: Match, chairs: Chair[]): [string, Mood] {
   return [tr`${who} mendapat ${s.die}.`, 'santai']
 }
 
+interface Line { id: number; seat: number; die: number; text: string; good?: boolean }
+/** Satu baris catatan jalannya permainan, atau null bila kejadiannya belum selesai. */
+function lineOf(m: Match, id: number, chairs: Chair[]): Line | null {
+  const s = m.last
+  if (!s || (s.piece === undefined && !s.pass)) return null
+  const row = (text: string, good?: boolean): Line => ({ id, seat: s.seat, die: s.die, text, good })
+  if (s.pass) return row(s.pass === 'tiga-enam' ? tr`giliran hangus` : tr`belum bisa jalan`)
+  if (s.hits?.length) return row(tr`menangkap ${chairs[s.hits[0][0]].name}`, true)
+  if (s.slide) return s.slide > s.to! ? row(tr`naik ke petak ${s.slide}`, true) : row(tr`turun ke petak ${s.slide}`)
+  if (m.kind === 'ular') return row(tr`ke petak ${s.to!}`, m.winner !== null)
+  return s.to === HOME ? row(tr`sampai di takhta`, true) : row(s.from === 0 ? tr`keluar dari markas` : tr`maju ${s.die} petak`)
+}
+
+/** Menampilkan kejadian satu per satu: yang berikutnya menunggu gerakan sebelumnya selesai, walau pesannya datang lebih cepat. */
+function usePaced(match: Match, round: number) {
+  const key = round * 1e6 + match.n, [cur, setCur] = useState({ m: match, prev: match, key, done: false })
+  const q = useRef<{ m: Match; key: number }[]>([]), busy = useRef(0), shown = useRef({ m: match, key }), step = useRef(() => {})
+  const finish = () => { clearTimeout(busy.current); setCur((c) => ({ ...c, done: true })); step.current() }
+  step.current = () => {
+    // Tertinggal jauh, misalnya kembali dari aplikasi lain: langsung ke keadaan terbaru.
+    const item = q.current.length > 2 ? q.current.splice(0).at(-1) : q.current.shift()
+    if (!item) { busy.current = 0; return }
+    const prev = item.key === shown.current.key + 1 ? shown.current.m : item.m
+    shown.current = item
+    setCur({ ...item, prev, done: false })
+    // Langkah bidak selesai saat papan melapor; batas waktunya hanya untuk berjaga-jaga.
+    busy.current = window.setTimeout(finish, calm() || prev === item.m ? 250 : span(item.m.last) + (item.m.last?.piece === undefined ? 0 : 1500))
+  }
+  useEffect(() => { busy.current = window.setTimeout(finish, 400); return () => clearTimeout(busy.current) }, [])
+  useEffect(() => { if (key === shown.current.key) return; q.current.push({ m: match, key }); if (!busy.current) step.current() }, [key])
+  return { m: cur.m, /** Keadaan untuk papan nama: baru berubah setelah bidaknya sampai. */ hud: cur.done ? cur.m : cur.prev, still: cur.done && cur.key === key, key: cur.key, done: cur.done, walked: (m: Match) => { if (m === shown.current.m && !calm()) finish() } }
+}
+
 function Table(p: Play) {
-  const { sound, profile } = useStore(), { match: m } = p, sides = sidesOf(m.seats)
+  const { sound, profile } = useStore(), { m, hud, still, key, done, walked } = usePaced(p.match, p.round), sides = sidesOf(m.seats)
   const [, tick] = useState(0), [card, setCard] = useState(false), [rules, setRules] = useState(false)
-  // Tombol dan pilihan baru menyala setelah gerakan sebelumnya selesai di layar.
-  const [settled, setSettled] = useState(-1), key = p.round * 1e6 + m.n, still = settled === key
-  const [note, setNote] = useState<[string, Mood]>(() => remark(m, p.chairs))
+  const [note, setNote] = useState<[string, Mood]>(() => remark(m, p.chairs)), [hold, setHold] = useState(false)
   useEffect(() => { hush(); play('start') }, [])
-  useEffect(() => {
-    if (m.last && m.last.piece === undefined && m.n) play('tap')
-    const t = setTimeout(() => { setSettled(key); setNote(remark(m, p.chairs)) }, m.last ? pause(m.last) - 100 : 500); return () => clearTimeout(t)
-  }, [key])
+  useEffect(() => setNote(remark(hud, p.chairs)), [hud])
+  const [log, setLog] = useState<Line[]>([]), logged = useRef(0)
+  useEffect(() => setLog([]), [p.round])
+  useEffect(() => { if (!done || logged.current === key) return; logged.current = key; const l = lineOf(m, key, p.chairs); if (l) setLog((a) => [l, ...a].slice(0, 40)) }, [done, key])
+  const ended = done && m.winner !== null
   useEffect(() => {
     setCard(false)
-    if (m.winner === null) return
-    const t = setTimeout(() => { play(p.solo && m.winner !== p.you ? 'lose' : 'win'); setCard(true) }, pause(m.last) + 500); return () => clearTimeout(t)
-  }, [m.winner, p.round])
+    if (!ended) return
+    const t = setTimeout(() => { play(p.solo && m.winner !== p.you ? 'lose' : 'win'); setCard(true) }, 700); return () => clearTimeout(t)
+  }, [ended])
   useEffect(() => { if (!p.until) return; const t = setInterval(() => tick((n) => n + 1), 500); return () => clearInterval(t) }, [p.until])
-  const over = m.winner !== null, canRoll = !over && p.mine && still && m.dice === null, picking = !over && p.mine && still && m.dice !== null && forced(m) === null ? m.turn : null
-  // Spasi atau Enter mengocok dadu.
-  const rollRef = useRef(p.onRoll); rollRef.current = p.onRoll
+  const over = hud.winner !== null, mine = p.mine && hud.turn === p.match.turn, canRoll = !over && mine && still && m.dice === null, picking = !over && mine && still && m.dice !== null && forced(m) === null ? m.turn : null
+  // Tahan untuk mengocok, lepas untuk melempar; ketukan singkat langsung melempar. Spasi juga bisa.
+  const rollRef = useRef(() => {}); rollRef.current = () => { setHold(false); if (canRoll) p.onRoll() }
+  useEffect(() => { if (!canRoll) setHold(false) }, [canRoll])
+  useEffect(() => { if (!hold) return; play('rattle'); const t = setInterval(() => { play('rattle'); navigator.vibrate?.(8) }, 110); return () => clearInterval(t) }, [hold])
   useEffect(() => {
     if (!canRoll) return
-    const on = (e: KeyboardEvent) => { if (e.key === ' ' && !(e.target as Element).closest('button, input, dialog')) { e.preventDefault(); rollRef.current() } }
-    addEventListener('keydown', on); return () => removeEventListener('keydown', on)
+    const own = (e: KeyboardEvent) => e.key === ' ' && !(e.target as Element).closest('button, input, dialog, summary')
+    const down = (e: KeyboardEvent) => { if (own(e)) { e.preventDefault(); setHold(true) } }, up = (e: KeyboardEvent) => { if (own(e)) rollRef.current() }
+    addEventListener('keydown', down); addEventListener('keyup', up); return () => { removeEventListener('keydown', down); removeEventListener('keyup', up) }
   }, [canRoll])
-  const left = p.until && still ? Math.max(0, Math.ceil((p.until - Date.now()) / 1000)) : null, name = p.chairs[m.turn].name
-  const status = over ? tr`Permainan selesai` : p.mine ? (picking !== null ? tr`Pilih pion yang jalan` : p.solo ? tr`Giliranmu` : tr`Giliran ${name}`) : tr`Giliran ${name}`
+  const grip = {
+    onPointerDown: (e: PointerEvent<HTMLElement>) => { if (canRoll && e.button === 0) { e.currentTarget.setPointerCapture(e.pointerId); setHold(true) } },
+    onPointerUp: () => { if (hold) rollRef.current() }, onPointerCancel: () => setHold(false), onContextMenu: (e: MouseEvent) => e.preventDefault(),
+  }
+  const left = p.until && still ? Math.max(0, Math.ceil((p.until - Date.now()) / 1000)) : null, name = p.chairs[hud.turn].name
+  const status = p.onBack ? tr`Digantikan komputer` : over ? tr`Permainan selesai` : mine ? (picking !== null ? tr`Pilih pion yang jalan` : p.solo ? tr`Giliranmu` : tr`Giliran ${name}`) : tr`Giliran ${name}`
   return (
-    <main className="game arena-of-classic sl-game" style={{ '--scene': `url("${artUrl(`latar-${profile?.scene || 'senja'}`)}")` } as CSSProperties}>
+    <main className="game arena-of-classic sl-game" style={{ '--scene': `url("${artUrl(`latar-${profile?.scene || 'senja'}`)}")`, '--baki': `url("${artUrl('selingan-baki')}")` } as CSSProperties}>
       <header className="game-top">
         <button type="button" className="round" aria-label={tr`Keluar`} onClick={p.onExit}><Icon n="left" /></button>
         <h1>{p.title}</h1>
@@ -114,21 +153,24 @@ function Table(p: Play) {
         <button type="button" className="round" aria-label={sound ? tr`Matikan suara` : tr`Nyalakan suara`} onClick={toggleSound}><Icon n={sound ? 'sound' : 'mute'} /></button>
       </header>
       <ol className="sl-seats" aria-label={tr`Pemain`}>{p.chairs.map((c, i) => (
-        <li key={i} className={`side ${!over && m.turn === i ? 'turn' : ''}`} aria-current={!over && m.turn === i}>
-          <span className="face"><img src={manUri(sides[i], m.winner === i ? 'k' : 'p')} alt={tr(SIDES[sides[i]])} /></span>
-          <div className="who"><b className={`sl-nama n${sides[i]}`}>{c.name}</b><small>{c.note ?? (m.kind === 'ludo' ? tr`${m.at[i].filter((x) => x === HOME).length} dari ${m.at[i].length} di takhta` : tr`Petak ${m.at[i][0]}`)}</small></div>
-          {m.turn === i && left !== null && !over && <time className={left < 6 ? 'low' : ''}>{left}</time>}
+        <li key={i} className={`side ${!over && hud.turn === i ? 'turn' : ''}`} aria-current={!over && hud.turn === i}>
+          <span className="face"><img src={manUri(sides[i], hud.winner === i ? 'k' : 'p')} alt={tr(SIDES[sides[i]])} /></span>
+          <div className="who"><b className={`sl-nama n${sides[i]}`}>{c.name}</b><small>{c.note ?? (m.kind === 'ludo' ? tr`${hud.at[i].filter((x) => x === HOME).length} dari ${hud.at[i].length} di takhta` : tr`Petak ${hud.at[i][0]}`)}</small>
+            <span className="sl-laju" aria-hidden>{hud.at[i].map((x, k) => <i key={k} style={{ '--p': x / (m.kind === 'ludo' ? HOME : LAST) } as CSSProperties} />)}</span></div>
+          {hud.turn === i && left !== null && !over && <time className={left < 6 ? 'low' : ''}>{left}</time>}
         </li>
       ))}</ol>
-      <div className="table"><SelinganBoard key={p.round} match={m} skin={profile!.board} you={p.you} picking={picking} onPick={p.onPick} /></div>
+      <div className="table"><SelinganBoard key={Math.floor(key / 1e6)} match={m} you={p.you} turn={over ? null : hud.turn} picking={picking} onPick={p.onPick} onWalked={walked} /></div>
       <div className="coach"><p aria-live="polite">{note[0]}</p><Jaka mood={note[1]} say={note[0]} quiet look={[.7, .1]} /></div>
       <aside className="panel">
-        <div className={`sl-tray ${p.mine && !over ? 'mine' : ''}`}>
-          <Dice value={m.last?.die ?? 6} n={m.last && m.last.piece === undefined ? m.n : m.n - 1} />
-          <div><b><span className={over || (p.solo && p.mine) ? '' : `sl-nama n${sides[m.turn]}`}>{status}</span></b><button type="button" className="btn gold wide" disabled={!canRoll} onClick={p.onRoll}>{tr`Kocok dadu`}</button></div>
+        <div className={`sl-tray ${mine && !over ? 'mine' : ''}`}>
+          <span className={`sl-grip ${canRoll ? 'ready' : ''}`} {...grip}><Dice value={m.last?.die ?? 6} n={m.last && m.last.piece === undefined ? key : key - 1} shaking={hold || !!p.waiting} /></span>
+          <div><b><span className={over || p.onBack || (p.solo && mine) ? '' : `sl-nama n${sides[hud.turn]}`}>{status}</span></b>
+            {p.onBack ? <button type="button" className="btn gold wide" onClick={p.onBack}>{tr`Ambil alih`}</button>
+              : <button type="button" className="btn gold wide sl-roll" disabled={!canRoll} title={tr`Tahan untuk mengocok, lepas untuk melempar`} {...grip} onClick={(e) => { if (e.detail === 0) rollRef.current() }}>{tr`Kocok dadu`}</button>}</div>
         </div>
-        <div className="sl-how"><h2>{tr`Cara main`}</h2><Rules kind={m.kind} /></div>
-        <div className={`actions ${over ? '' : 'sl-tips'}`}>
+        <div className="sl-log"><h2>{tr`Jalannya permainan`}</h2><ol>{log.map((l) => <li key={l.id} className={l.good ? 'good' : ''}><i>{l.die}</i><b><span className={`sl-nama n${sides[l.seat]}`}>{p.chairs[l.seat].name}</span></b><span>{l.text}</span></li>)}</ol></div>
+        <div className="actions">
           {over ? <Act icon="cup" onClick={() => setCard(true)}>{tr`Lihat hasil`}</Act> : <Act icon="bulb" onClick={() => setRules(true)}>{tr`Cara main`}</Act>}
           <Act icon="exit" onClick={p.onExit}>{tr`Keluar`}</Act>
         </div>
@@ -154,7 +196,7 @@ export function LocalSelingan({ setup, resume, onExit }: { setup: SelinganSetup;
     if (match.winner !== null) return
     const robot = chairs[match.turn].bot, must = forced(match)
     if (!robot && must === null) return
-    const t = setTimeout(() => act((m) => (m.dice === null ? roll(m, die()) : go(m, must ?? choose(m)))), (match.last ? pause(match.last) : 1200) + (robot ? 350 : 0))
+    const t = setTimeout(() => act((m) => (m.dice === null ? roll(m, die()) : go(m, must ?? choose(m)))), (match.last ? pause(match.last) : 1200) + (robot ? 300 : 0))
     return () => clearTimeout(t)
   }, [match])
   return <Table match={match} round={round} title={tr(KINDS[setup.kind].name)} you={0} chairs={chairs} mine={!chairs[match.turn].bot} until={null} solo={bot} onExit={onExit}
@@ -168,8 +210,8 @@ export function OnlineSelingan() {
   const humans = t.seats.filter((s) => !s.bot && !s.away).length
   const leave = () => send({ t: 'stand' })
   return <>
-    <Table match={m} round={t.round} title={tr`${tr(KINDS[t.kind].name)} online`} you={t.you} solo mine={m.turn === t.you && sent !== now && link === 'on'} until={t.left === null ? null : t.at + t.left} signal={link === 'on' ? ping : 'putus'}
-      chairs={t.seats.map((s) => ({ name: s.bot ? tr(s.name) : s.name, bot: s.bot, note: s.away ? tr`Terputus, dijalankan komputer` : undefined }))}
+    <Table match={m} round={t.round} title={tr`${tr(KINDS[t.kind].name)} online`} you={t.you} solo waiting={sent === now && m.dice === null && m.turn === t.you} onBack={me.idle && m.winner === null ? () => send({ t: 'here' }) : undefined} mine={!me.idle && m.turn === t.you && sent !== now && link === 'on'} until={t.left === null ? null : t.at + t.left} signal={link === 'on' ? ping : 'putus'}
+      chairs={t.seats.map((s) => ({ name: s.bot ? tr(s.name) : s.name, bot: s.bot, note: s.idle ? tr`Digantikan komputer` : s.away ? tr`Terputus, dijalankan komputer` : undefined }))}
       onRoll={() => { setSent(now); send({ t: 'roll', n: m.n }) }} onPick={(piece) => { setSent(now); send({ t: 'step', n: m.n, piece }) }}
       onExit={() => (m.winner === null ? setAsk(true) : leave())} again={{ label: me.again && humans > 1 ? tr`Menunggu lawan…` : tr`Main lagi`, disabled: me.again, run: () => send({ t: 'again' }) }} />
     {ask && m.winner === null && <Confirm title={tr`Keluar dari meja?`} text={tr`Komputer akan meneruskan pionmu, dan kamu tidak bisa kembali ke permainan ini.`} yes={tr`Keluar`} onNo={() => setAsk(false)} onYes={leave} />}

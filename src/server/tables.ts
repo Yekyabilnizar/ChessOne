@@ -3,8 +3,8 @@ import { randomInt } from 'node:crypto'
 import type { ClientMsg, Seat, ServerMsg, TableView } from '../shared/protocol'
 import { begin, choose, forced, go, options, pause, roll, type Kind, type Match } from '../shared/selingan'
 
-export type TableMsg = Extract<ClientMsg, { t: 'table' | 'sit' | 'fill' | 'roll' | 'step' | 'again' | 'stand' }>
-const MSGS = new Set(['table', 'sit', 'fill', 'roll', 'step', 'again', 'stand'])
+export type TableMsg = Extract<ClientMsg, { t: 'table' | 'sit' | 'fill' | 'roll' | 'step' | 'here' | 'again' | 'stand' }>
+const MSGS = new Set(['table', 'sit', 'fill', 'roll', 'step', 'here', 'again', 'stand'])
 export const isTableMsg = (m: { t: string }): m is TableMsg => MSGS.has(m.t)
 export interface TableOptions {
   turnMs?: number
@@ -26,7 +26,7 @@ export function createTables(send: (id: string, m: ServerMsg) => void, o: TableO
 
   const view = (t: Table, id: string): TableView => ({
     code: t.code, kind: t.kind, size: t.size, pawns: t.pawns, open: t.open, match: t.match, round: t.round, you: t.chairs.findIndex((c) => c.id === id),
-    seats: t.chairs.map((c) => ({ ...c.seat, away: c.away, again: c.again })), left: t.until && Math.max(0, t.until - Date.now()),
+    seats: t.chairs.map((c) => ({ ...c.seat, away: c.away, again: c.again, idle: !!c.id && c.missed >= 2 })), left: t.until && Math.max(0, t.until - Date.now()),
   })
   const tell = (id: string) => { const t = at.get(id); send(id, { t: 'table', table: t ? view(t, id) : null }) }
   const push = (t: Table) => { for (const c of t.chairs) if (c.id && at.get(c.id) === t) tell(c.id) }
@@ -68,7 +68,7 @@ export function createTables(send: (id: string, m: ServerMsg) => void, o: TableO
     if (m.winner !== null) { push(t); return watch(t) }
     const c = t.chairs[m.turn], auto = !c.id || c.away || c.missed >= 2, must = forced(m), wait = pause(m.last) * pace
     const act = () => { t.match = m.dice === null ? roll(m, die()) : go(m, must ?? choose(m)); advance(t) }
-    if (auto || must !== null) t.timer = setTimeout(act, wait + (auto ? 350 * pace : 0))
+    if (auto || must !== null) t.timer = setTimeout(act, wait + (auto ? 300 * pace : 0))
     else { t.until = Date.now() + wait + turnMs; t.timer = setTimeout(() => { c.missed++; act() }, wait + turnMs) }
     push(t)
   }
@@ -128,6 +128,7 @@ export function createTables(send: (id: string, m: ServerMsg) => void, o: TableO
       case 'fill': if (t && !t.match && t.chairs[0] === me) start(t); return
       case 'stand': stand(id); return tell(id)
       case 'again': if (!t?.match || running(t) || !me) return; me.again = true; return rematch(t)
+      case 'here': if (!t || !me || !busy) return tell(id); if (me.missed) { me.missed = 0; if (t.chairs[t.match!.turn] === me) advance(t); else push(t) } return
       case 'roll': case 'step': {
         if (!t || !me) return
         const match = t.match

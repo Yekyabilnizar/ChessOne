@@ -335,7 +335,7 @@ describe('Ludo dan Ular Tangga online', () => {
     await table(a, (t) => !t.match)
     b.send({ t: 'table', kind: 'ular', size: 2, pawns: 4, open: true })
     const [ta, tb] = [await table(a, (t) => !!t.match), await table(b, (t) => !!t.match)]
-    expect(ta.code).toBe(tb.code); expect(ta.you).not.toBe(tb.you); expect(ta.match!.at).toEqual([[0], [0]])
+    expect(ta.code).toBe(tb.code); expect(ta.you).not.toBe(tb.you); expect(ta.match!.at).toEqual([[1], [1]])
     await playOut([a, b])
     a.send({ t: 'again' }); await table(b, (t) => t.seats.some((s) => s.again))
     b.send({ t: 'again' }); await table(a, (t) => t.round === 2)
@@ -382,6 +382,12 @@ describe('Ludo dan Ular Tangga online', () => {
     await table(back, (x) => x.match!.turn === x.you && x.match!.dice === null)
     const n = last(back)!.match!.n
     await table(back, (x) => x.match!.n > n + 1)
+    // Dua giliran didiamkan: komputer menggantikan sampai pemainnya bilang masih di sini.
+    await table(back, (x) => x.seats[x.you].idle)
+    const mark = back.log.length
+    back.send({ t: 'here' })
+    for (const end = Date.now() + 4000; Date.now() < end && !back.log.slice(mark).some((m) => m.t === 'table' && m.table && !m.table.seats[m.table.you].idle);) await new Promise((r) => setTimeout(r, 30))
+    expect(back.log.slice(mark).some((m) => m.t === 'table' && m.table && !m.table.seats[m.table.you].idle)).toBe(true)
     back.send({ t: 'stand' }); await back.until('table', (m) => m.table === null)
     back.ws.close()
   }, 30000)

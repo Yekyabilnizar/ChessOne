@@ -52,7 +52,7 @@ export function send(m: ClientMsg) {
   if (m.t === 'join') joining = m.code
   if (ws?.readyState === 1 && lobby.link === 'on') ws.send(JSON.stringify(m))
   // Langkah tidak diantre: papan mengirimnya lagi sendiri setelah tersambung.
-  else if (m.t !== 'move' && m.t !== 'ping' && m.t !== 'roll' && m.t !== 'step') outbox.push(m)
+  else if (m.t !== 'move' && m.t !== 'ping' && m.t !== 'roll' && m.t !== 'step' && m.t !== 'here') outbox.push(m)
 }
 
 /** Mengganti sambungan yang diam-diam sudah mati tanpa menunggu browser menyadarinya. */

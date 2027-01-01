@@ -60,7 +60,7 @@ describe('Ular Tangga', () => {
   })
   it('naik tangga, turun ular, dan memantul dari 64', () => {
     const m = begin('ular', 2)
-    expect(go(roll(m, 2), 0)).toMatchObject({ at: [[17], [0]], turn: 1, last: { to: 2, slide: 17 } })
+    expect(go(roll(m, 1), 0)).toMatchObject({ at: [[17], [1]], turn: 1, last: { to: 2, slide: 17 } })
     expect(go(roll(set(m, [[25], [0]]), 1), 0)).toMatchObject({ at: [[8], [0]] })
     expect(go(roll(set(m, [[61], [0]]), 4), 0)).toMatchObject({ at: [[63], [0]], winner: null, last: { bounce: true } })
     expect(go(roll(set(m, [[61], [0]]), 3), 0)).toMatchObject({ at: [[LAST], [0]], winner: 0 })
