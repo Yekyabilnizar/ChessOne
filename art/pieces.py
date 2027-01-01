@@ -226,7 +226,7 @@ def knight(res=0.0085):
     vol = smin(vol, ear, 0.05)
     v, f, *_ = marching_cubes(vol, 0, spacing=(res, res, res))
     v += np.array([xs[0], ys[0], zs[0]])
-    horse = mesh('n', v, f[:, ::-1].tolist())
+    horse = mesh('n', v, f.tolist())  # sisi luar menghadap keluar; panggung 3D hanya menggambar sisi itu
     m = horse.modifiers.new('s', 'SMOOTH'); m.iterations = 5; m.factor = 0.5
     bpy.context.view_layer.objects.active = horse
     bpy.ops.object.modifier_apply(modifier='s')

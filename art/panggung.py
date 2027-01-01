@@ -1,6 +1,6 @@
 """Menulis bidak 3D ringan untuk panggung lobi, dibaca oleh src/client/jaka/pieces.ts.
 
-Pakai: python panggung.py model.blend bidak.bin
+Pakai: python panggung.py model.blend bidak.bin, lalu python alas.py bidak.bin
 Satuan sama dengan art/pieces.py (jari-jari alas 1), tetapi y ke atas. Normal diambil dari model halusnya.
 """
 import json, struct, sys
