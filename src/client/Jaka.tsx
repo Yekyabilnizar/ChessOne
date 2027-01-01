@@ -13,6 +13,8 @@ interface Props {
   frame?: Frame
   /** Ucapan yang sedang ditampilkan; mulut Jaka ikut bergerak setiap kali berubah. */
   say?: string
+  /** Ucapannya hanya tampil sebagai teks, tanpa suara. */
+  quiet?: boolean
   /** Arah lirikan di layar, -1 sampai 1; Jaka melirik setiap kali nilainya berubah. */
   look?: [x: number, y: number]
 }
@@ -22,7 +24,7 @@ export const calm = () => matchMedia('(prefers-reduced-motion: reduce)').matches
  * Maskot ChessOne, Jaka atau Rara sesuai pilihan pemain: pecatur berjas hitam yang digambar langsung sebagai model 3D dan selalu bergerak.
  * Gambar diam dipakai selama model dimuat, saat perangkat tidak punya WebGL, atau saat pemain meminta gerakan dikurangi.
  */
-export function Jaka({ mood = 'santai', frame = 'dada', say, look }: Props) {
+export function Jaka({ mood = 'santai', frame = 'dada', say, quiet, look }: Props) {
   const who = mascotOf(useStore().profile).id
   const canvas = useRef<HTMLCanvasElement>(null), motion = useRef<Motion | null>(null)
   const first = useRef(mood); first.current = mood
@@ -43,7 +45,7 @@ export function Jaka({ mood = 'santai', frame = 'dada', say, look }: Props) {
   }, [frame])
 
   useEffect(() => { motion.current?.setMood(mood) }, [mood, live])
-  useEffect(() => { if (say && !speak(say, (s) => motion.current?.talkFor(s))) motion.current?.say(say) }, [say])
+  useEffect(() => { if (say && (quiet || !speak(say, (s) => motion.current?.talkFor(s)))) motion.current?.say(say) }, [say])
   useEffect(() => { if (look) motion.current?.glance(...look) }, [look?.[0], look?.[1]])
 
   return (

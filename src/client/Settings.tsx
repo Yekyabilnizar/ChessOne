@@ -25,7 +25,7 @@ function Settings({ onClose }: { onClose: () => void }) {
         <div><span className="label">{lang === 'id' ? 'Bahasa / Language' : 'Language / Bahasa'}</span><Segments label="Bahasa / Language" value={lang} options={LANGS} onChange={setLang} /></div>
         {Switch({ label: tr`Musik`, on: music, flip: toggleMusic })}
         {Switch({ label: tr`Efek suara`, on: sound, flip: toggleSound })}
-        {Switch({ label: tr`Suara ${name}`, on: voice, flip: toggleVoice, note: tr`${name} berbicara dalam bahasa Inggris.` })}
+        {Switch({ label: tr`Suara ${name}`, on: voice, flip: toggleVoice, note: tr`${name} berbicara dalam bahasa Inggris, di luar pertandingan.` })}
       </div>
     </Modal>
   )

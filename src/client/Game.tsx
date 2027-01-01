@@ -13,6 +13,7 @@ import { ResultCard } from './Result'
 import { play } from './sound'
 import { MusicButton } from './MusicButton'
 import { getState, recordOffline, setOf, toast, toggleSound, useStore } from './store'
+import { hush } from './voice'
 import { think } from './think'
 import { landing } from './fx'
 import { Big, bigTier, Confirm, Icon, Medal } from './ui'
@@ -79,6 +80,8 @@ function Layout(p: LayoutProps) {
   // Pembuka hanya untuk pertandingan yang benar-benar baru, lalu dilepas dari halaman.
   const [intro, setIntro] = useState(!p.bare && p.moves.length === 0)
   useEffect(() => { if (intro) play('start'); const t = setTimeout(() => setIntro(false), 2100); return () => clearTimeout(t) }, [])
+  // Selama pertandingan maskot tidak bersuara, termasuk sisa ucapan dari lobi.
+  useEffect(() => { if (!p.bare) hush() }, [])
   useMoveSound(p.moves)
   useEffect(() => { setPly(null) }, [p.moves.length])
   useEffect(() => { const l = list.current; if (l) { l.scrollTop = l.scrollHeight; l.scrollLeft = l.scrollWidth } }, [p.moves.length])
@@ -102,7 +105,7 @@ function Layout(p: LayoutProps) {
       <Side at="foe-seat" s={p.top} moves={p.moves} turn={turn === p.top.color} skin={p.pieces} />
       <div className="table"><Board chess={shown.chess} moves={shown.moves} skin={p.skin} pieces={p.pieces} flip={p.bottom.color === 'b'} movable={ply === null ? p.movable : null} hint={ply === null ? p.hint : null} onMove={p.onMove} /></div>
       <Side at="my-seat" s={p.bottom} moves={p.moves} turn={turn === p.bottom.color} skin={p.pieces} />
-      <div className="coach"><p aria-live="polite">{p.say}</p><Jaka mood={p.mood} say={p.say} look={look} /></div>
+      <div className="coach"><p aria-live="polite">{p.say}</p><Jaka mood={p.mood} say={p.say} quiet={!p.bare} look={look} /></div>
       <aside className="panel">
         {p.below}
         {!p.bare && <div className="moves">

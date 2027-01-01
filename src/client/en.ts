@@ -29,7 +29,7 @@ export const EN: Record<string, string> = {
   'Ada yang mencari lawan ranked': 'Someone wants a ranked game', '{0} mencari lawan': '{0} wants a game', '{0} menit, memperebutkan CP': '{0} minutes, playing for CP', 'Classic {0}, level {1}': 'Classic {0}, level {1}', 'waktu bebas': 'any time', 'Lawan': 'Play',
   'Kembali ke room {0}': 'Back to room {0}', 'Lanjutkan pertandingan': 'Resume game', 'Pilih mode': 'Choose a mode', 'Classic': 'Classic', 'Dapat XP': 'Earn XP', 'Ranked': 'Ranked', 'Rebut CP': 'Win CP', 'Ranked, {0} menit': 'Ranked, {0} minutes', 'Main': 'Games',
   // Pengaturan
-  'Pengaturan': 'Settings', 'Bahasa': 'Language', 'Musik': 'Music', 'Efek suara': 'Sound effects', 'Suara {0}': "{0}'s voice", '{0} berbicara dalam bahasa Inggris.': '{0} speaks English.', 'Nyala': 'On', 'Mati': 'Off', 'Matikan musik': 'Turn music off', 'Nyalakan musik': 'Turn music on',
+  'Pengaturan': 'Settings', 'Bahasa': 'Language', 'Musik': 'Music', 'Efek suara': 'Sound effects', 'Suara {0}': "{0}'s voice", '{0} berbicara dalam bahasa Inggris, di luar pertandingan.': '{0} speaks English, outside of games.', 'Nyala': 'On', 'Mati': 'Off', 'Matikan musik': 'Turn music off', 'Nyalakan musik': 'Turn music on',
   // Papan
   'Skakmat!': 'Checkmate!', 'Skak!': 'Check!', 'Pilih promosi': 'Choose a promotion', 'pion': 'pawn', 'kuda': 'knight', 'gajah': 'bishop', 'benteng': 'rook', 'menteri': 'queen', 'raja': 'king', 'putih': 'white', 'hitam': 'black',
   // Komunitas
