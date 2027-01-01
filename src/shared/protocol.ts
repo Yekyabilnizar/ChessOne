@@ -25,7 +25,7 @@ export const CLASSIC_MINUTES = [3, 10, 30] as const
 export const RANKED_MINUTES = 30
 
 /** Meja Ludo atau Ular Tangga. Kursi yang ditinggal atau kosong dijalankan komputer. */
-export interface TableSeat extends Seat { away: boolean; again: boolean }
+export interface TableSeat extends Seat { away: boolean; again: boolean; /** Dua kali membiarkan waktunya habis, jadi komputer yang menjalankan. */ idle: boolean }
 export interface TableView {
   code: string; kind: Kind; size: number; pawns: number
   /** Meja pencarian: siapa pun boleh duduk. */
@@ -62,6 +62,8 @@ export type ClientMsg =
   /** Kursi kosong diisi komputer dan permainan dimulai. */
   | { t: 'fill' }
   | { t: 'roll'; n: number } | { t: 'step'; n: number; piece: number }
+  /** Kembali bermain setelah digantikan komputer karena lama diam. */
+  | { t: 'here' }
   | { t: 'again' } | { t: 'stand' }
 
 export type ServerMsg =

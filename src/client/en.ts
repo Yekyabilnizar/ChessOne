@@ -168,6 +168,8 @@ export const EN: Record<string, string> = {
   'Masuk takhta harus dengan angka yang pas, lalu pion naik menjadi menteri': 'Reach the throne with an exact roll, and the pawn is promoted to a queen',
   'Meja ini sudah penuh atau permainannya sudah dimulai.': 'This table is full or the game has already started.',
   'Meja tidak ditemukan. Mungkin sudah ditutup. Minta kode baru.': 'Table not found. It may have closed. Ask for a new code.',
+  'Di permainan cepat, satu pion sudah berada di luar sejak awal': 'In a quick game, one pawn starts outside the camp',
+  'Ambil alih': 'Take over', 'Tahan untuk mengocok, lepas untuk melempar': 'Hold to shake, release to throw', 'Digantikan komputer': 'Computer is playing',
   'Mendarat di pion lawan mengirimnya kembali ke markas': 'Landing on a rival pawn sends it back to camp',
   'Papannya 64 petak, sama dengan papan catur': 'The board has 64 squares, just like a chessboard',
   'Petak 64 harus pas; angka yang lebih memantulkan pion mundur': 'Square 64 needs an exact roll; anything more bounces the pawn back',

@@ -3,7 +3,7 @@ export type Kind = 'ludo' | 'ular'
 export const KINDS: Record<Kind, { name: string; rules: string[] }> = {
   ludo: {
     name: 'Ludo',
-    rules: ['Angka 6 mengeluarkan pion dari markas dan memberi giliran tambahan', 'Enam tiga kali beruntun menghanguskan giliran', 'Mendarat di pion lawan mengirimnya kembali ke markas', 'Petak benteng melindungi pion dari tangkapan', 'Masuk takhta harus dengan angka yang pas, lalu pion naik menjadi menteri'],
+    rules: ['Angka 6 mengeluarkan pion dari markas dan memberi giliran tambahan', 'Enam tiga kali beruntun menghanguskan giliran', 'Di permainan cepat, satu pion sudah berada di luar sejak awal', 'Mendarat di pion lawan mengirimnya kembali ke markas', 'Petak benteng melindungi pion dari tangkapan', 'Masuk takhta harus dengan angka yang pas, lalu pion naik menjadi menteri'],
   },
   ular: {
     name: 'Ular Tangga',
@@ -69,7 +69,8 @@ export interface Match {
   last: Step | null
   winner: number | null
 }
-export const begin = (kind: Kind, seats: number, pawns = 4): Match => ({ kind, seats, turn: 0, dice: null, sixes: 0, at: Array.from({ length: seats }, () => Array(kind === 'ludo' ? pawns : 1).fill(0)), n: 0, last: null, winner: null })
+/** Ular Tangga mulai dari petak 1. Di Ludo cepat satu pion sudah di petak keluar, jadi tidak ada yang lama menunggu angka 6. */
+export const begin = (kind: Kind, seats: number, pawns = 4): Match => ({ kind, seats, turn: 0, dice: null, sixes: 0, at: Array.from({ length: seats }, () => (kind === 'ular' ? [1] : pawns === 2 ? [1, 0] : Array(pawns).fill(0))), n: 0, last: null, winner: null })
 
 const nextTurn = (m: Match) => (m.turn + 1) % m.seats
 /** Bidak yang boleh dijalankan dengan dadu sekarang. */
@@ -141,10 +142,12 @@ export function choose(m: Match): number {
   }
   return options(m).reduce((best, i) => (score(i) > score(best) ? i : best))
 }
-/** Lama gerakan di layar (ms), supaya langkah berikutnya menunggu bidaknya sampai. */
-export const STEP_MS = 190, SLIDE_MS = 750, DICE_MS = 750
-export function pause(s: Step | null): number {
-  if (!s) return 2100
-  if (s.piece === undefined) return DICE_MS + (s.pass ? 900 : 150)
-  return (s.from === 0 && s.to === 1 ? 1 : s.die) * STEP_MS + (s.slide ? SLIDE_MS : 0) + (s.hits?.length ? 450 : 0) + 250
+/** Lama gerakan di layar (ms). Server dan aplikasi memakai angka yang sama supaya langkah berikutnya menunggu bidaknya sampai. */
+export const STEP_MS = 230, LEAVE_MS = 420, SLIDE_MS = 1050, HIT_MS = 520, DICE_MS = 900
+export const walkMs = (s: Step) => (s.from === 0 ? LEAVE_MS : s.die * STEP_MS)
+export function span(s: Step | null): number {
+  if (!s) return 400
+  if (s.piece === undefined) return DICE_MS + (s.pass ? 450 : 0)
+  return walkMs(s) + (s.slide ? SLIDE_MS : 0) + (s.hits?.length ? HIT_MS : 0) + 90
 }
+export const pause = (s: Step | null) => (s ? span(s) + 130 : 1200)

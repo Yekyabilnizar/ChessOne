@@ -36,7 +36,7 @@ function bilah(i: number, at: number, len: number, vol: number) {
 function gong(at: number, vol: number) {
   for (const [r, v, l] of [[1, 1, 3.6], [1.008, 0.4, 3.6], [1.48, 0.42, 2.4], [2, 0.62, 2.6], [2.67, 0.26, 1.5], [3.35, 0.13, 0.9]]) tone(73.42 * r, at, l, 'sine', vol * v)
 }
-const SOUNDS: Record<'move' | 'capture' | 'check' | 'promote' | 'start' | 'win' | 'lose' | 'tap', (at: number) => void> = {
+const SOUNDS: Record<'move' | 'capture' | 'check' | 'promote' | 'start' | 'win' | 'lose' | 'tap' | 'rattle' | 'dice' | 'step' | 'climb' | 'slither', (at: number) => void> = {
   move: (t) => { knock(1500, t, 0.05, 0.9); tone(230, t, 0.1, 'sine', 0.5, 120) },
   capture: (t) => { knock(900, t, 0.11, 1.2); tone(190, t, 0.14, 'sine', 0.6, 80); knock(2300, t + 0.05, 0.05, 0.5); knock(1700, t + 0.11, 0.04, 0.3) },
   check: (t) => { bilah(8, t, 0.5, 0.2); bilah(9, t + 0.1, 0.8, 0.2) },
@@ -45,6 +45,12 @@ const SOUNDS: Record<'move' | 'capture' | 'check' | 'promote' | 'start' | 'win' 
   promote: (t) => [3, 4, 5, 8, 10].forEach((i, k) => bilah(i, t + k * 0.07, 0.8, 0.15)),
   win: (t) => { gong(t, 0.2); [0, 2, 3, 5, 7, 8, 10].forEach((i, k) => bilah(i, t + k * 0.11, 1.2, 0.18)) },
   lose: (t) => { [5, 4, 3, 2, 0].forEach((i, k) => bilah(i, t + k * 0.19, 1.1, 0.16)); gong(t + 0.95, 0.18) },
+  // Dadu kayu: gemeretak di genggaman, lalu tiga ketukan yang makin pelan saat memantul di meja.
+  rattle: (t) => { knock(1900 + Math.random() * 900, t, 0.03, 0.4); knock(1300 + Math.random() * 500, t + 0.045, 0.03, 0.28) },
+  dice: (t) => { for (const [d, v] of [[0, 1], [0.2, 0.5], [0.3, 0.24]]) { knock(1250, t + d, 0.06, v * 1.1); tone(210, t + d, 0.09, 'sine', v * 0.45, 110) } },
+  step: (t) => { knock(1650, t, 0.04, 0.55); tone(250, t, 0.07, 'sine', 0.28, 150) },
+  climb: (t) => [0, 2, 3, 5, 7].forEach((i, k) => { knock(1800, t + k * 0.18, 0.03, 0.4); bilah(i, t + k * 0.18, 0.5, 0.12) }),
+  slither: (t) => { knock(3600, t, 0.9, 0.3); tone(480, t, 0.85, 'sine', 0.16, 120) },
   tap: () => bilah(5, 0, 0.22, 0.07),
 }
 /** Jalur musik. Musik menepi sebentar saat bunyi penting terdengar. */
