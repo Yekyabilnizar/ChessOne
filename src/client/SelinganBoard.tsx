@@ -1,7 +1,7 @@
 import { tr } from './lang'
-import { useEffect, useLayoutEffect, useMemo, useRef, useState, type CSSProperties, type MouseEvent } from 'react'
-import { cellOf, DICE_MS, go, HIT_MS, HOME, isSafe, LADDERS, LAST, options, SIDES, sidesOf, SLIDE_MS, SNAKES, squareOf, TRACK, walkMs, type Match } from '../shared/selingan'
-import { boardUrl, hdPiece } from './art'
+import { useEffect, useLayoutEffect, useRef, useState, type CSSProperties, type MouseEvent } from 'react'
+import { cellOf, DICE_MS, go, HIT_MS, HOME, LAST, options, SIDES, sidesOf, SLIDE_MS, squareOf, walkMs, type Match } from '../shared/selingan'
+import { artUrl, hdPiece } from './art'
 import { calm } from './Jaka'
 import { play } from './sound'
 
@@ -27,8 +27,8 @@ function hops(path: Spot[], high: number, base = path[0]): { body: Keyframe[]; m
   return { body, man }
 }
 
-interface Props { match: Match; skin: string; /** Kursi yang markasnya ditaruh di kiri bawah. */ you: number; /** Kursi yang sedang giliran menurut layar. */ turn: number | null; /** Kursi yang sedang boleh memilih bidak, atau null. */ picking: number | null; onPick: (piece: number) => void; /** Bidaknya sudah sampai dan papannya diam. */ onWalked: (m: Match) => void }
-export function SelinganBoard({ match: m, skin, you, turn, picking, onPick, onWalked }: Props) {
+interface Props { match: Match; /** Kursi yang markasnya ditaruh di kiri bawah. */ you: number; /** Kursi yang sedang giliran menurut layar. */ turn: number | null; /** Kursi yang sedang boleh memilih bidak, atau null. */ picking: number | null; onPick: (piece: number) => void; /** Bidaknya sudah sampai dan papannya diam. */ onWalked: (m: Match) => void }
+export function SelinganBoard({ match: m, you, turn, picking, onPick, onWalked }: Props) {
   const ludo = m.kind === 'ludo', n = ludo ? 15 : 8, sides = sidesOf(m.seats), spin = ludo ? (3 - sides[you] + 4) % 4 : 0
   /** `moved` adalah bidak yang tempatnya baru diganti di akhir gerakan, jadi tidak boleh bergeser lagi. */
   const [{ at, moved }, setShown] = useState<{ at: number[][]; moved: string[] }>({ at: m.at, moved: [] }), before = useRef(m)
@@ -86,7 +86,7 @@ export function SelinganBoard({ match: m, skin, you, turn, picking, onPick, onWa
       } else {
         play('slither')
         // Digigit sebentar, lalu meluncur mengikuti liukan badan ular sampai ekornya.
-        const spine = serpent(to, s.slide!).points.map(([x, y]): Spot => [x - .5, y - .5])
+        const spine = serpent(to, s.slide!).map(([x, y]): Spot => [x - .5, y - .5])
         run(me, { body: [{ translate: base, offset: 0 }, { translate: base, offset: .18 }, ...spine.map((c, i) => ({ translate: from0(c), offset: .18 + .8 * ((i / (spine.length - 1)) ** .8) })), { translate: from0(goal), offset: 1 }],
           man: [{ ...STAND, rotate: '0deg', offset: 0 }, { scale: '1.1 .85', rotate: '-14deg', offset: .06 }, { scale: '1', rotate: '14deg', offset: .12 }, { scale: '.86', rotate: '-16deg', offset: .3 }, { scale: '.86', rotate: '16deg', offset: .55 }, { scale: '.86', rotate: '-12deg', offset: .8 }, { scale: '1', rotate: '0deg', offset: 1 }] }, SLIDE_MS * .95)
       }
@@ -125,8 +125,8 @@ export function SelinganBoard({ match: m, skin, you, turn, picking, onPick, onWa
     <div className={`board sl-board ${ludo ? 'sl-ludo' : 'sl-ular'}`}>
       {!ludo && <><div className="ranks" aria-hidden>{[...'87654321'].map((r) => <i key={r}>{r}</i>)}</div><div className="files" aria-hidden>{[...'abcdefgh'].map((f) => <i key={f}>{f}</i>)}</div></>}
       {[0, 1, 2, 3].map((i) => <b key={i} className="gem" aria-hidden />)}
-      <div ref={field} className="field" style={ludo ? undefined : { backgroundImage: `url("${boardUrl(skin)}")` }} onClick={tap}>
-        {ludo ? <LudoGround skin={skin} spin={spin} sides={sides} turn={turn === null ? null : sides[turn]} /> : <LadderGround />}
+      <div ref={field} className="field" onClick={tap}>
+        {ludo ? <LudoGround spin={spin} sides={sides} turn={turn === null ? null : sides[turn]} /> : <div className="sl-ground" aria-hidden><img src={artUrl('selingan-ular')} alt="" draggable={false} /></div>}
         <div ref={under} className="fx under" aria-hidden />
         {can.map((i) => { const p = go(m, i).at[m.turn][i]; return <i key={i} className="sl-dest" style={spot(cell(m.turn, i, p), n)} aria-hidden /> })}
         {men.map((t) => {
@@ -146,67 +146,27 @@ export function SelinganBoard({ match: m, skin, you, turn, picking, onPick, onWa
   )
 }
 
-const Rook = () => <svg viewBox="0 0 100 100" aria-hidden><path d="M25 90c-4 0-5-4-3-8l3-6h7c4-9 5-19 5-30l-7-5V19h10v9h6v-9h8v9h6v-9h10v22l-7 5c0 11 1 21 5 30h7l3 6c2 4 1 8-3 8Z" fill="currentColor" /></svg>
-const Crown = () => <svg className="sl-crown" viewBox="0 0 30 18" aria-hidden><path d="m3 15-2-11 7 5 7-9 7 9 7-5-2 11ZM3 16h24v2H3Z" fill="currentColor" /></svg>
-
-/** Papan Ludo dari petak papan catur: lintasan selang-seling, petak benteng, markas, dan takhta. */
-function LudoGround({ skin, spin, sides, turn }: { skin: string; spin: number; sides: number[]; turn: number | null }) {
-  const wood = ([x, y]: [number, number]): CSSProperties => ({ ...spot([x, y], 15), backgroundImage: `url("${boardUrl(skin)}")`, backgroundPosition: `${((x % 8) / 7) * 100}% ${((y % 8) / 7) * 100}%` })
+/** Papan Ludo hasil render (art/selingan.py), satu gambar untuk tiap arah duduk. Yang hidup di atasnya hanya markas. */
+function LudoGround({ spin, sides, turn }: { spin: number; sides: number[]; turn: number | null }) {
   return (
     <div className="sl-ground" aria-hidden>
-      {[0, 1, 2, 3].map((s) => { const [x, y] = [[0, 0], [9, 0], [9, 9], [0, 9]][(s + spin) % 4]; return (
-        <div key={s} className={`sl-yard s${s} ${sides.includes(s) ? '' : 'off'} ${turn === s ? 'on' : ''}`} style={spot([x, y], 15)}>{sides.includes(s) && [0, 1, 2, 3].map((i) => <i key={i} />)}</div>
-      ) })}
-      {TRACK.map((c, i) => <div key={i} className={`sl-cell ${i % 13 === 0 && sides.includes(i / 13) ? `gate s${i / 13}` : ''}`} style={wood(turnBy(spin, c))}>{isSafe(i) && <Rook />}</div>)}
-      {[0, 1, 2, 3].flatMap((s) => [52, 53, 54, 55, 56].map((p) => <div key={`${s}.${p}`} className={`sl-cell ${sides.includes(s) ? `lane s${s}` : ''}`} style={wood(turnBy(spin, cellOf(s, p, 0)))} />))}
-      <div className="sl-throne">{[0, 1, 2, 3].map((s) => <i key={s} className={sides.includes(s) ? `s${s}` : ''} style={{ rotate: `${(s + spin) * 90}deg` }} />)}<Crown /></div>
+      <img src={artUrl(`selingan-ludo-${spin}`)} alt="" draggable={false} />
+      {[0, 1, 2, 3].map((s) => <div key={s} className={`sl-yard ${sides.includes(s) ? '' : 'off'} ${turn === s ? 'on' : ''}`} style={spot(([[0, 0], [9, 0], [9, 9], [0, 9]] as const)[(s + spin) % 4], 15)} />)}
     </div>
   )
 }
 
-const mid = (n: number): [number, number] => { const [x, y] = squareOf(n); return [x + .5, y + .5] }
-const f = (v: number) => v.toFixed(3)
-/** Badan ular: meliuk dari kepala dan mengecil ke ekor. */
-function serpent(head: number, tail: number) {
-  const [a, b] = [mid(head), mid(tail)], dx = b[0] - a[0], dy = b[1] - a[1], len = Math.hypot(dx, dy), nx = -dy / len, ny = dx / len, N = 48, waves = Math.max(1, Math.round(len / 1.7)), flip = head % 4 ? 1 : -1
-  const spine = Array.from({ length: N + 1 }, (_, i) => { const t = i / N, w = Math.sin(t * Math.PI * 2 * waves) * .2 * flip * Math.min(1, (1 - t) * 4); return [a[0] + dx * t + nx * w, a[1] + dy * t + ny * w] as const })
-  const edge = (k: number) => spine.map(([x, y], i) => { const p = spine[Math.max(0, i - 1)], q = spine[Math.min(N, i + 1)], l = Math.hypot(q[0] - p[0], q[1] - p[1]), r = k * (.135 - .11 * (i / N) ** 1.6); return `${f(x - ((q[1] - p[1]) / l) * r)} ${f(y + ((q[0] - p[0]) / l) * r)}` })
-  return { points: spine, body: `M${edge(1).join('L')}L${edge(-1).reverse().join('L')}Z`, spine: `M${spine.slice(2, -4).map(([x, y]) => `${f(x)} ${f(y)}`).join('L')}`, at: a, angle: (Math.atan2(a[1] - spine[3][1], a[0] - spine[3][0]) * 180) / Math.PI }
-}
-/** Tangga emas dan ular bermahkota di atas papan catur 64 petak. */
-function LadderGround() {
-  const snakes = useMemo(() => Object.entries(SNAKES).map(([h, t]) => serpent(Number(h), t)), [])
-  return (
-    <div className="sl-ground" aria-hidden>
-      {Array.from({ length: LAST }, (_, i) => <span key={i} className={`sl-num ${i + 1 === LAST ? 'goal' : ''}`} style={spot(squareOf(i + 1), 8)}>{i + 1 === LAST ? <Crown /> : i + 1}</span>)}
-      <svg className="sl-art" viewBox="0 0 8 8">
-        <defs><linearGradient id="sl-emas" x1="0" x2="1"><stop stopColor="#fbe3a6" /><stop offset=".5" stopColor="#d9a94f" /><stop offset="1" stopColor="#8f6325" /></linearGradient><linearGradient id="sl-sisik" x2="0" y2="1"><stop stopColor="#a8383a" /><stop offset="1" stopColor="#4c1418" /></linearGradient></defs>
-        {Object.entries(LADDERS).map(([a, b]) => {
-          const [p, q] = [mid(Number(a)), mid(b)], dx = q[0] - p[0], dy = q[1] - p[1], len = Math.hypot(dx, dy), ux = dx / len, uy = dy / len, w = .17, rungs = Math.round(len / .3)
-          const at = (t: number, k: number) => `${f(p[0] + ux * t - uy * k)} ${f(p[1] + uy * t + ux * k)}`
-          const d = `${[w, -w].map((k) => `M${at(-.2, k)}L${at(len + .2, k)}`).join('')}${Array.from({ length: rungs }, (_, i) => { const t = (len / (rungs - 1)) * i; return `M${at(t, w)}L${at(t, -w)}` }).join('')}`
-          return <g key={a} strokeLinecap="round"><path d={d} stroke="#120d06" strokeWidth=".125" opacity=".75" /><path d={d} stroke="#c8923a" strokeWidth=".075" /><path d={d} stroke="#f8dc9a" strokeWidth=".025" /></g>
-        })}
-        {snakes.map((s, i) => <g key={i} strokeLinejoin="round">
-          <path d={s.body} fill="#0008" transform="translate(.03 .05)" />
-          <path d={s.body} fill={i % 2 ? 'url(#sl-sisik)' : '#1d1e23'} stroke="#e2b45f" strokeWidth=".03" />
-          <path d={s.spine} fill="none" stroke="#e2b45f" strokeWidth=".055" strokeDasharray=".05 .1" opacity=".85" />
-          <g transform={`translate(${s.at[0]} ${s.at[1]}) rotate(${s.angle})`}>
-            <path d="M.28 0h.13l.06-.05M.41 0l.06.05" stroke="#d8575a" strokeWidth=".025" fill="none" />
-            <path d="M-.16-.12C-.05-.24.2-.2.3-.06Q.33 0 .3.06C.2.2-.05.24-.16.12Z" fill={i % 2 ? '#8f2c30' : '#2a2b31'} stroke="#e2b45f" strokeWidth=".03" />
-            <circle cx=".12" cy="-.1" r=".038" fill="#ffe9b5" /><circle cx=".12" cy=".1" r=".038" fill="#ffe9b5" /><circle cx=".13" cy="-.1" r=".016" fill="#000" /><circle cx=".13" cy=".1" r=".016" fill="#000" />
-            <path d="M-.1-.1-.02-.06.06-.02V.02L-.02.06-.1.1-.06.03-.12 0-.06-.03Z" fill="url(#sl-emas)" />
-          </g>
-        </g>)}
-      </svg>
-    </div>
-  )
+const mid = (n: number): Spot => { const [x, y] = squareOf(n); return [x + .5, y + .5] }
+/** Liukan badan ular dari kepala ke ekor. Rumusnya sama dengan serpent() di art/selingan.py, supaya bidak meluncur di atas gambarnya. */
+function serpent(head: number, tail: number): Spot[] {
+  const [a, b] = [mid(head), mid(tail)], dx = b[0] - a[0], dy = b[1] - a[1], len = Math.hypot(dx, dy), waves = Math.max(1, Math.round(len / 1.7)), flip = head % 4 ? 1 : -1
+  return Array.from({ length: 49 }, (_, i) => { const t = i / 48, w = Math.sin(t * Math.PI * 2 * waves) * .2 * flip * Math.min(1, (1 - t) * 4); return [a[0] + dx * t - (dy / len) * w, a[1] + dy * t + (dx / len) * w] })
 }
 
 const FACE: Record<number, [number, number]> = { 1: [0, 0], 2: [0, -90], 3: [-90, 0], 4: [90, 0], 5: [0, 90], 6: [0, 180] }
 const PIPS: Record<number, number[]> = { 1: [5], 2: [1, 9], 3: [1, 5, 9], 4: [1, 3, 7, 9], 5: [1, 3, 5, 7, 9], 6: [1, 3, 4, 6, 7, 9] }
 const MID = 'cubic-bezier(.2, .65, .35, 1)'
-/** Dadu hitam bertitik emas. `n` berganti setiap kali dilempar; `shaking` selama digenggam atau menunggu hasil dari server. */
+/** Dadu gading bertitik hitam di atas baki. `n` berganti setiap kali dilempar; `shaking` selama digenggam atau menunggu hasil dari server. */
 export function Dice({ value, n, shaking }: { value: number; n: number; shaking: boolean }) {
   const box = useRef<HTMLSpanElement>(null), cube = useRef<HTMLSpanElement>(null), shade = useRef<HTMLElement>(null), seen = useRef(n), rest = useRef(value), shake = useRef<Animation[]>([])
   const pose = (v: number, k = 0) => `rotateX(${FACE[v][0] + k * 720}deg) rotateY(${FACE[v][1] + k * 360}deg) rotateZ(${k * 360}deg)`

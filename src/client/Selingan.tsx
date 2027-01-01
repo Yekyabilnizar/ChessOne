@@ -1,7 +1,7 @@
 import { tr } from './lang'
 import { useEffect, useRef, useState, type CSSProperties, type MouseEvent, type PointerEvent } from 'react'
 import { mascotOf } from '../shared/progress'
-import { begin, choose, forced, go, HOME, KINDS, options, pause, ranking, roll, SIDES, sidesOf, span, type Kind, type Match } from '../shared/selingan'
+import { begin, choose, forced, go, HOME, KINDS, LAST, options, pause, ranking, roll, SIDES, sidesOf, span, type Kind, type Match } from '../shared/selingan'
 import { artUrl } from './art'
 import { native, serverUrl } from './env'
 import { Act } from './Game'
@@ -77,6 +77,19 @@ function remark(m: Match, chairs: Chair[]): [string, Mood] {
   return [tr`${who} mendapat ${s.die}.`, 'santai']
 }
 
+interface Line { id: number; seat: number; die: number; text: string; good?: boolean }
+/** Satu baris catatan jalannya permainan, atau null bila kejadiannya belum selesai. */
+function lineOf(m: Match, id: number, chairs: Chair[]): Line | null {
+  const s = m.last
+  if (!s || (s.piece === undefined && !s.pass)) return null
+  const row = (text: string, good?: boolean): Line => ({ id, seat: s.seat, die: s.die, text, good })
+  if (s.pass) return row(s.pass === 'tiga-enam' ? tr`giliran hangus` : tr`belum bisa jalan`)
+  if (s.hits?.length) return row(tr`menangkap ${chairs[s.hits[0][0]].name}`, true)
+  if (s.slide) return s.slide > s.to! ? row(tr`naik ke petak ${s.slide}`, true) : row(tr`turun ke petak ${s.slide}`)
+  if (m.kind === 'ular') return row(tr`ke petak ${s.to!}`, m.winner !== null)
+  return s.to === HOME ? row(tr`sampai di takhta`, true) : row(s.from === 0 ? tr`keluar dari markas` : tr`maju ${s.die} petak`)
+}
+
 /** Menampilkan kejadian satu per satu: yang berikutnya menunggu gerakan sebelumnya selesai, walau pesannya datang lebih cepat. */
 function usePaced(match: Match, round: number) {
   const key = round * 1e6 + match.n, [cur, setCur] = useState({ m: match, prev: match, key, done: false })
@@ -103,6 +116,9 @@ function Table(p: Play) {
   const [note, setNote] = useState<[string, Mood]>(() => remark(m, p.chairs)), [hold, setHold] = useState(false)
   useEffect(() => { hush(); play('start') }, [])
   useEffect(() => setNote(remark(hud, p.chairs)), [hud])
+  const [log, setLog] = useState<Line[]>([]), logged = useRef(0)
+  useEffect(() => setLog([]), [p.round])
+  useEffect(() => { if (!done || logged.current === key) return; logged.current = key; const l = lineOf(m, key, p.chairs); if (l) setLog((a) => [l, ...a].slice(0, 40)) }, [done, key])
   const ended = done && m.winner !== null
   useEffect(() => {
     setCard(false)
@@ -128,7 +144,7 @@ function Table(p: Play) {
   const left = p.until && still ? Math.max(0, Math.ceil((p.until - Date.now()) / 1000)) : null, name = p.chairs[hud.turn].name
   const status = p.onBack ? tr`Digantikan komputer` : over ? tr`Permainan selesai` : mine ? (picking !== null ? tr`Pilih pion yang jalan` : p.solo ? tr`Giliranmu` : tr`Giliran ${name}`) : tr`Giliran ${name}`
   return (
-    <main className="game arena-of-classic sl-game" style={{ '--scene': `url("${artUrl(`latar-${profile?.scene || 'senja'}`)}")` } as CSSProperties}>
+    <main className="game arena-of-classic sl-game" style={{ '--scene': `url("${artUrl(`latar-${profile?.scene || 'senja'}`)}")`, '--baki': `url("${artUrl('selingan-baki')}")` } as CSSProperties}>
       <header className="game-top">
         <button type="button" className="round" aria-label={tr`Keluar`} onClick={p.onExit}><Icon n="left" /></button>
         <h1>{p.title}</h1>
@@ -139,11 +155,12 @@ function Table(p: Play) {
       <ol className="sl-seats" aria-label={tr`Pemain`}>{p.chairs.map((c, i) => (
         <li key={i} className={`side ${!over && hud.turn === i ? 'turn' : ''}`} aria-current={!over && hud.turn === i}>
           <span className="face"><img src={manUri(sides[i], hud.winner === i ? 'k' : 'p')} alt={tr(SIDES[sides[i]])} /></span>
-          <div className="who"><b className={`sl-nama n${sides[i]}`}>{c.name}</b><small>{c.note ?? (m.kind === 'ludo' ? tr`${hud.at[i].filter((x) => x === HOME).length} dari ${hud.at[i].length} di takhta` : tr`Petak ${hud.at[i][0]}`)}</small></div>
+          <div className="who"><b className={`sl-nama n${sides[i]}`}>{c.name}</b><small>{c.note ?? (m.kind === 'ludo' ? tr`${hud.at[i].filter((x) => x === HOME).length} dari ${hud.at[i].length} di takhta` : tr`Petak ${hud.at[i][0]}`)}</small>
+            <span className="sl-laju" aria-hidden>{hud.at[i].map((x, k) => <i key={k} style={{ '--p': x / (m.kind === 'ludo' ? HOME : LAST) } as CSSProperties} />)}</span></div>
           {hud.turn === i && left !== null && !over && <time className={left < 6 ? 'low' : ''}>{left}</time>}
         </li>
       ))}</ol>
-      <div className="table"><SelinganBoard key={Math.floor(key / 1e6)} match={m} skin={profile!.board} you={p.you} turn={over ? null : hud.turn} picking={picking} onPick={p.onPick} onWalked={walked} /></div>
+      <div className="table"><SelinganBoard key={Math.floor(key / 1e6)} match={m} you={p.you} turn={over ? null : hud.turn} picking={picking} onPick={p.onPick} onWalked={walked} /></div>
       <div className="coach"><p aria-live="polite">{note[0]}</p><Jaka mood={note[1]} say={note[0]} quiet look={[.7, .1]} /></div>
       <aside className="panel">
         <div className={`sl-tray ${mine && !over ? 'mine' : ''}`}>
@@ -152,8 +169,8 @@ function Table(p: Play) {
             {p.onBack ? <button type="button" className="btn gold wide" onClick={p.onBack}>{tr`Ambil alih`}</button>
               : <button type="button" className="btn gold wide sl-roll" disabled={!canRoll} title={tr`Tahan untuk mengocok, lepas untuk melempar`} {...grip} onClick={(e) => { if (e.detail === 0) rollRef.current() }}>{tr`Kocok dadu`}</button>}</div>
         </div>
-        <div className="sl-how"><h2>{tr`Cara main`}</h2><Rules kind={m.kind} /></div>
-        <div className={`actions ${over ? '' : 'sl-tips'}`}>
+        <div className="sl-log"><h2>{tr`Jalannya permainan`}</h2><ol>{log.map((l) => <li key={l.id} className={l.good ? 'good' : ''}><i>{l.die}</i><b><span className={`sl-nama n${sides[l.seat]}`}>{p.chairs[l.seat].name}</span></b><span>{l.text}</span></li>)}</ol></div>
+        <div className="actions">
           {over ? <Act icon="cup" onClick={() => setCard(true)}>{tr`Lihat hasil`}</Act> : <Act icon="bulb" onClick={() => setRules(true)}>{tr`Cara main`}</Act>}
           <Act icon="exit" onClick={p.onExit}>{tr`Keluar`}</Act>
         </div>

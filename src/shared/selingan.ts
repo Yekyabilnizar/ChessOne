@@ -39,7 +39,7 @@ export function cellOf(side: number, p: number, slot: number): [number, number] 
 
 /* ---------- Ular Tangga ---------- */
 export const LAST = 64
-export const LADDERS: Record<number, number> = { 2: 17, 7: 27, 12: 37, 33: 50, 38: 54, 44: 59 }
+export const LADDERS: Record<number, number> = { 2: 17, 7: 27, 12: 37, 33: 50, 38: 54, 44: 60 }
 export const SNAKES: Record<number, number> = { 62: 35, 58: 42, 56: 24, 52: 29, 30: 14, 26: 8 }
 /** Kolom dan baris dari kiri atas pada papan 8 x 8; petak 1 di a1, berkelok sampai 64 di a8. */
 export const squareOf = (n: number): [number, number] => { const r = (n - 1) >> 3, c = (n - 1) % 8; return [r % 2 ? 7 - c : c, 7 - r] }
