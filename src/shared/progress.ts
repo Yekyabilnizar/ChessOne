@@ -171,11 +171,13 @@ export function xpFor(g: Pick<GameRecord, 'mode' | 'versus' | 'botLevel' | 'resu
   const win = 20 + 15 * (g.botLevel ?? 1)
   return { win, draw: Math.round(win / 2), loss: 10 }[g.result]
 }
-/** Mengalahkan lawan yang CP-nya lebih tinggi memberi lebih banyak; kalah darinya mengurangi lebih sedikit. */
+/** CP untuk [menang, seri, kalah] melawan lawan setara, dari Pion sampai Maharaja. Pion sampai Benteng mudah naik; mulai Menteri makin berat. */
+export const CP_RULES: [number, number, number][] = [[45, 10, -4], [42, 9, -6], [38, 8, -9], [34, 6, -11], [30, 5, -14], [25, 3, -17], [21, 1, -20], [16, 0, -24]]
+/** Mengalahkan lawan yang CP-nya lebih tinggi memberi lebih banyak; kalah darinya mengurangi lebih sedikit. Selisihnya mengubah angka paling banyak 40%. */
 export function cpFor(g: Pick<GameRecord, 'mode' | 'versus' | 'result' | 'opponent'>, cp: number): number {
   if (g.mode !== 'ranked') return 0
-  const diff = g.opponent.cp - cp
-  let d = g.result === 'win' ? clamp(26 + diff / 25, 12, 40) : g.result === 'draw' ? clamp(4 + diff / 50, -6, 12) : -clamp(16 - diff / 25, 6, 28)
+  const diff = g.opponent.cp - cp, tilt = clamp(diff / 600, -.4, .4), [win, draw, loss] = CP_RULES[tierIndex(cp)]
+  let d = g.result === 'win' ? win * (1 + tilt) : g.result === 'draw' ? draw + clamp(diff / 60, -5, 5) : loss * (1 - tilt)
   if (g.versus === 'bot') d /= 2
   return Math.max(-cp, Math.round(d))
 }

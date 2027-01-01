@@ -28,20 +28,22 @@ Main di https://chessone.getcomput.com
 |---|---|---|---|
 | Classic lawan Jaka, tingkat 1 sampai 5 | 35 sampai 95 XP | setengahnya | 10 XP |
 | Classic online | 80 XP | 40 XP | 20 XP |
-| Ranked | 100 XP, 12 sampai 40 CP | 50 XP, −6 sampai 12 CP | 30 XP, −6 sampai −28 CP |
+| Ranked | 100 XP dan CP | 50 XP dan CP | 30 XP, CP berkurang |
 
 Papan terbuka berdasarkan CP tertinggi yang pernah dicapai, jadi tidak hilang saat CP turun.
 
-| Tingkat | CP | Papan |
-|---|---|---|
-| Pion | 0 | Jati dan Mapel |
-| Prajurit | 100 | Hijau Turnamen |
-| Kuda | 250 | Biru Samudra |
-| Gajah | 450 | Sonokeling |
-| Benteng | 700 | Marmer |
-| Menteri | 1000 | Perak dan Perunggu |
-| Raja | 1400 | Bima Sakti |
-| Maharaja | 2000 | Emas Majapahit |
+CP yang didapat bertingkat: Pion sampai Benteng mudah naik, mulai Menteri makin berat. Angka di bawah untuk lawan setara; selisih CP dengan lawan mengubahnya paling banyak 40%.
+
+| Tingkat | CP | Menang | Seri | Kalah | Papan |
+|---|---|---|---|---|---|
+| Pion | 0 | +45 | +10 | −4 | Jati dan Mapel |
+| Prajurit | 100 | +42 | +9 | −6 | Hijau Turnamen |
+| Kuda | 250 | +38 | +8 | −9 | Biru Samudra |
+| Gajah | 450 | +34 | +6 | −11 | Sonokeling |
+| Benteng | 700 | +30 | +5 | −14 | Marmer |
+| Menteri | 1000 | +25 | +3 | −17 | Perak dan Perunggu |
+| Raja | 1400 | +21 | +1 | −20 | Bima Sakti |
+| Maharaja | 2000 | +16 | 0 | −24 | Emas Majapahit |
 
 Semua angka ini ada di `src/shared/progress.ts`.
 

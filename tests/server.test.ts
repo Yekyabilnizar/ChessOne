@@ -149,10 +149,10 @@ describe('pertandingan online', () => {
     b.send({ t: 'queue', mode: 'ranked' })
     const [loser, winner] = await foolsMate(a, b)
     const w = await winner.until('result'), l = await loser.until('result')
-    expect(w.gain).toMatchObject({ cp: 26, xp: 100 })
+    expect(w.gain).toMatchObject({ cp: 45, xp: 100 })
     expect(l.gain).toMatchObject({ cp: 0, xp: 30 })
     const board = (await api('GET', '/api/leaderboard', undefined, winner.token)).body
-    expect(board.top[0]).toMatchObject({ cp: 26, me: true })
+    expect(board.top[0]).toMatchObject({ cp: 45, me: true })
     expect(board.rank).toBe(1)
   })
   it('room teman lewat kode, tanpa Chess Point, lalu tanding ulang', async () => {

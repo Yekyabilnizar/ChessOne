@@ -21,7 +21,7 @@ describe('classic dan ranked', () => {
   })
   it('ranked menambah XP dan Chess Point, lalu membuka skin', () => {
     const { profile, gain } = applyGame({ ...newProfile('a', 'Ayu'), cp: 90, cpPeak: 90 }, game({ mode: 'ranked', versus: 'player', opponent: { name: 'Budi', cp: 90 } }))
-    expect(profile.cp).toBe(116)
+    expect(profile.cp).toBe(135)
     expect(gain.skins).toEqual(['pandan'])
     expect(gain.tierAfter).toBe(1)
     expect(profile.xp).toBe(100)
@@ -29,7 +29,7 @@ describe('classic dan ranked', () => {
   it('skin tetap terbuka setelah CP turun', () => {
     const p = { ...newProfile('a', 'Ayu'), cp: 101, cpPeak: 101 }
     const { profile, gain } = applyGame(p, game({ mode: 'ranked', versus: 'player', result: 'loss', reason: 'resign', opponent: { name: 'Budi', cp: 101 } }))
-    expect(profile.cp).toBe(85)
+    expect(profile.cp).toBe(95)
     expect(gain.tierAfter).toBe(0)
     expect(skinUnlocked(profile, 'pandan')).toBe(true)
     expect(skinUnlocked(profile, 'banda')).toBe(false)
@@ -37,8 +37,12 @@ describe('classic dan ranked', () => {
   it('CP tidak pernah negatif dan lawan kuat memberi lebih banyak', () => {
     const g = (result: 'win' | 'loss', cp: number, versus: 'bot' | 'player' = 'player') => ({ mode: 'ranked' as const, versus, result, opponent: { name: 'x', cp } })
     expect(cpFor(g('loss', 0), 3)).toBe(-3)
+    // Makin tinggi tingkatnya, menang memberi lebih sedikit dan kalah memotong lebih banyak.
+    const even = (r: 'win' | 'loss') => TIERS.map((t) => cpFor(g(r, t.cp + 30), t.cp + 30))
+    expect(even('win')).toEqual([45, 42, 38, 34, 30, 25, 21, 16])
+    expect(even('loss')).toEqual([-4, -6, -9, -11, -14, -17, -20, -24])
     expect(cpFor(g('win', 400), 100)).toBeGreaterThan(cpFor(g('win', 100), 100))
-    expect(cpFor(g('win', 100, 'bot'), 100)).toBe(13)
+    expect(cpFor(g('win', 100, 'bot'), 100)).toBe(21)
   })
   it('pertandingan terlalu singkat tidak dihitung', () => {
     const p = newProfile('a', 'Ayu')

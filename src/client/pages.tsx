@@ -1,6 +1,6 @@
 import { locale, tr } from './lang'
 import { useState } from 'react'
-import { ACHIEVEMENTS, cleanName, games, levelProgress, rarity, TIERS, tierIndex, titleName, type HistoryEntry, type Tally } from '../shared/progress'
+import { ACHIEVEMENTS, cleanName, CP_RULES, games, levelProgress, rarity, TIERS, tierIndex, titleName, type HistoryEntry, type Tally } from '../shared/progress'
 import { useStage, useWide } from './Arena'
 import { serverUrl } from './env'
 import { SettingsButton } from './Settings'
@@ -86,7 +86,8 @@ export function ProfilePage() {
             <Rank tier={tier} live />
             <div><small>{tr`Tingkat`}</small><b>{TIERS[tier].name}</b><strong>{p.cp}<small>{tr`Chess Point`}</small></strong>{next ? <><Bar v={(p.cp - TIERS[tier].cp) / (next.cp - TIERS[tier].cp)} className="big" /><small>{tr`${next.cp - p.cp} CP lagi ke ${next.name}`}</small></> : <small>{tr`Tingkat tertinggi`}</small>}</div>
           </div>
-          <ol className="ladder" aria-label={tr`Semua tingkat`}>{TIERS.map((t, i) => <li key={t.name} className={i === tier ? 'now' : p.cpPeak >= t.cp ? 'open' : ''}><Rank tier={i} /><small>{t.name}</small></li>)}</ol>
+          <ol className="ladder" aria-label={tr`Semua tingkat`}>{TIERS.map((t, i) => <li key={t.name} className={i === tier ? 'now' : p.cpPeak >= t.cp ? 'open' : ''}><Rank tier={i} /><small>{t.name}</small><em title={tr`CP saat menang dan kalah`}><b>+{CP_RULES[i][0]}</b> <i>−{-CP_RULES[i][2]}</i></em></li>)}</ol>
+          <p className="ladder-note">{tr`Angka hijau CP saat menang, merah saat kalah, melawan lawan setara. Makin tinggi tingkatnya, makin sulit naik.`}</p>
           <dl className="stats">
             {([[tr`Menang`, `${pct(all)}%`], [tr`Pertandingan`, games(p)], [tr`Beruntun terbaik`, p.bestStreak], [tr`Piala turnamen`, p.cups ?? 0], [tr`CP tertinggi`, p.cpPeak], [tr`Teka-teki terjawab`, p.puzzle?.solved ?? 0], [tr`Pencapaian`, `${won}/${ACHIEVEMENTS.length}`], [tr`Level`, lv.level]] as const).map(([k, v]) => <div key={k}><dt>{k}</dt><dd>{v}</dd></div>)}
           </dl>

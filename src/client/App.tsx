@@ -1,7 +1,7 @@
 import { tr } from './lang'
 import { Fragment, useEffect, useState, type CSSProperties } from 'react'
 import { BOT_LEVELS } from '../shared/engine'
-import { cleanName, levelOf, mascotOf, SUITS, TIERS, tierIndex, type Color, type Mode } from '../shared/progress'
+import { cleanName, CP_RULES, levelOf, mascotOf, SUITS, TIERS, tierIndex, type Color, type Mode } from '../shared/progress'
 import { CLASSIC_MINUTES, RANKED_MINUTES } from '../shared/protocol'
 import { artUrl } from './art'
 import { native, serverUrl } from './env'
@@ -98,11 +98,12 @@ function ClassicSheet({ onClose, onLocal }: { onClose: () => void; onLocal: (s: 
 }
 
 function RankedSheet({ onClose }: { onClose: () => void }) {
-  const { net, profile } = useStore()
+  const { net, profile } = useStore(), tier = tierIndex(profile!.cp)
   return (
     <Modal title="Ranked" onClose={onClose}>
-      <div className="stake"><Rank tier={tierIndex(profile!.cp)} live /><div><small>{tr`Chess Point yang dipertaruhkan`}</small><b>{profile!.cp}</b><p>{tr`Menang menambah CP, kalah menguranginya. Mengalahkan lawan yang lebih kuat memberi lebih banyak.`}</p></div></div>
-      <ul className="facts"><li><Icon n="bolt" />{tr`${RANKED_MINUTES} menit untuk tiap pemain`}</li><li><Icon n="star" />{tr`Menang 100 XP, seri 50, kalah 30`}</li><li><Icon n="board" />{tr`Papan baru terbuka di tiap tingkat dan tidak akan hilang`}</li></ul>
+      <div className="stake"><Rank tier={tier} live /><div><small>{tr`Chess Point yang dipertaruhkan`}</small><b>{profile!.cp}</b><p>{tr`Angka di bawah untuk lawan setara. Mengalahkan lawan yang lebih kuat memberi lebih banyak.`}</p></div></div>
+      <dl className="taruhan" aria-label={tr`CP melawan lawan setara`}>{([[tr`Menang`, CP_RULES[tier][0]], [tr`Seri`, CP_RULES[tier][1]], [tr`Kalah`, CP_RULES[tier][2]]] as const).map(([k, v]) => <div key={k} className={v > 0 ? 'naik' : v < 0 ? 'turun' : ''}><dt>{k}</dt><dd>{v > 0 ? '+' : v < 0 ? '−' : ''}{Math.abs(v)}</dd></div>)}</dl>
+      <ul className="facts"><li><Icon n="chart" />{tier < 5 ? tr`Sampai tingkat Benteng, CP naik cepat dan kalah hanya memotong sedikit` : tr`Mulai Menteri, menang memberi lebih sedikit CP dan kalah memotong lebih banyak`}</li><li><Icon n="bolt" />{tr`${RANKED_MINUTES} menit untuk tiap pemain`}</li><li><Icon n="star" />{tr`Menang 100 XP, seri 50, kalah 30`}</li><li><Icon n="board" />{tr`Papan baru terbuka di tiap tingkat dan tidak akan hilang`}</li></ul>
       {net !== 'online' ? <Offline what="Ranked" /> : <button type="button" className="btn red wide" onClick={() => { search('ranked'); onClose() }}>{tr`Cari lawan`}</button>}
     </Modal>
   )
