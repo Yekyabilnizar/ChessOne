@@ -19,6 +19,10 @@ Main di https://chessone.getcomput.com
 - **Lobi 3D**: Jaka berdiri di papan raksasa dengan bidak dan latar yang sedang dipakai; geser untuk memutarnya.
 - **Maskot pilihan**: Jaka atau Rara, dipilih di Lemari, menemani di lobi, papan, dan teka-teki.
 - **Lemari**: maskot, jas, papan, set bidak, latar lobi, bingkai profil, dan gelar, dengan empat tingkat kelangkaan. Semuanya langsung dicoba di panggung 3D.
+- **Coin One dan Token One**: Coin One hanya dari top up, untuk membeli item di Shop dan memutar Magic Roulette. Token One dari misi harian atau ditukar dari Coin One, untuk jual beli item antarpemain di Market. Coin bisa menjadi token, tidak sebaliknya, dan keduanya tidak bisa diuangkan.
+- **Magic Roulette**: wadah event gacha dengan peluang yang ditampilkan dan jaminan Epik serta Legendaris. Event baru cukup ditambahkan ke `EVENTS`.
+- **Market**: pemain menjual item dengan harganya sendiri; 5% dipotong saat laku.
+- **Misi harian**: enam misi yang dihitung server, berganti tengah malam waktu Jakarta.
 - **Profil**: statistik, grafik CP, 20 pencapaian, dan riwayat pertandingan.
 - **Offline**: hasil main offline disimpan di perangkat dan dikirim saat tersambung lagi.
 
@@ -45,7 +49,7 @@ CP yang didapat bertingkat: Pion sampai Benteng mudah naik, mulai Menteri makin 
 | Raja | 1400 | +21 | +1 | −20 | Bima Sakti |
 | Maharaja | 2000 | +16 | 0 | −24 | Emas Majapahit |
 
-Semua angka ini ada di `src/shared/progress.ts`.
+Semua angka ini ada di `src/shared/progress.ts`. Harga, peluang, potongan Market, dan hadiah misi ada di `src/shared/economy.ts`.
 
 ## Menjalankan di komputer
 
@@ -66,6 +70,7 @@ Untuk mengembangkan, jalankan `npm run dev`. Pengujian: `npm test`.
 3. **Login email.** Nyalakan Neon Auth di project Neon, lalu isi `EMAIL_AUTH_URL` dengan Auth URL-nya. Untuk banyak pemain, pasang SMTP sendiri di pengaturan Neon Auth karena pengirim bawaannya dibatasi.
 4. **Login Google.** Di [Google Auth Platform](https://console.developers.google.com/auth/clients), buat client bertipe Web application. Isi Authorized redirect URI dengan `https://chessone.getcomput.com/auth/google/callback`. Salin Client ID dan Client secret ke `GOOGLE_CLIENT_ID` dan `GOOGLE_CLIENT_SECRET` di Render. Secret hanya ditampilkan sekali. Jangan pernah menyimpannya di repository.
 5. **Aplikasi Android.** APK dari workflow "Aplikasi Android" memakai server `https://chessone.getcomput.com` dan muncul di halaman Releases. Untuk server lain, isi variabel `SERVER_URL` di GitHub (Settings, Secrets and variables, Actions, Variables), lalu jalankan ulang workflow itu.
+6. **Top up.** Belum ada penyedia pembayaran, jadi top up tertutup untuk semua pemain. Untuk mencobanya tanpa membayar, isi `TOPUP_UJI` dengan email akun penguji (dipisah koma), atau `semua` di server uji coba. Penyedia pembayaran nanti dipasang di rute `shop/topup` dalam `src/server/app.ts`; webhook-nya memanggil `settleOrder`, yang aman dipanggil berulang.
 
 APK dari workflow ditandatangani dengan kunci uji coba yang berganti tiap kali dibangun, jadi versi lama perlu dihapus sebelum memasang yang baru. Untuk Google Play, bangun versi release dengan kunci milik sendiri.
 
@@ -75,6 +80,7 @@ Server menyimpan antrean dan pertandingan yang berjalan di memori, jadi jalankan
 
 - `src/shared`: mesin catur, aturan XP dan CP, format pesan. Dipakai bersama oleh aplikasi dan server.
 - `src/shared/tourney.ts`: aturan turnamen. `src/shared/puzzles.json`: bank teka-teki, dibuat dan dibuktikan oleh `scripts/puzzles.ts`.
+- `src/shared/economy.ts`: item, harga, peluang, dan misi. `src/server/bank.ts`: semua perubahan saldo, tercatat di tabel `ledger`.
 - `src/client`: tampilan (React). Gaya bidak bisa dipilih: 3D atau 2D.
 - `src/server`: akun, pertandingan online (WebSocket), dan database.
 - `android`: proyek Android (Capacitor).
@@ -95,6 +101,8 @@ npm run art render
 python art/panggung.py render/model.blend src/client/jaka/bidak.bin
 python art/latar.py render/model.blend render-latar
 npm run art:latar render-latar
+python art/koin.py render/model.blend render-koin
+node scripts/koin.mjs render-koin   # Coin One dan Token One
 ```
 
 Jaka dan Rara dibangun dari data manusia MakeHuman berlisensi CC0 (bebas dipakai, juga untuk komersial), yang diambil dari paket npm `ara3d-data`:

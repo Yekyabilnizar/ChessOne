@@ -30,8 +30,10 @@ export interface Lobby {
   social: number
   /** Sama, untuk turnamen yang kamu ikuti. */
   cups: number
+  /** Sama, untuk saldo dan dagangan di Market. */
+  wallets: number
 }
-const idle: Lobby = { link: 'off', online: 0, ping: null, epoch: 0, queue: null, seeks: [], room: null, wait: null, game: null, gain: null, emote: null, dare: null, invite: null, social: 0, cups: 0 }
+const idle: Lobby = { link: 'off', online: 0, ping: null, epoch: 0, queue: null, seeks: [], room: null, wait: null, game: null, gain: null, emote: null, dare: null, invite: null, social: 0, cups: 0, wallets: 0 }
 let lobby = idle
 const subs = new Set<() => void>()
 const set = (n: Partial<Lobby>) => { lobby = { ...lobby, ...n }; subs.forEach((f) => f()) }
@@ -127,6 +129,7 @@ function receive(m: ServerMsg) {
     case 'challenged': return set({ invite: { from: m.from, seat: m.seat, minutes: m.minutes } })
     case 'withdrawn': if (lobby.invite?.from === m.from) { set({ invite: null }); toast(tr`Tantangannya sudah dibatalkan`) } return
     case 'cup': set({ cups: lobby.cups + 1 }); if (m.text) toast(fromServer(m.text)); return
+    case 'wallet': set({ wallets: lobby.wallets + 1 }); if (m.text) toast(fromServer(m.text)); return
     case 'social': set({ social: lobby.social + 1 }); if (m.text) toast(fromServer(m.text)); return
     case 'idle': return set({ queue: null, room: null, wait: null, dare: null })
     case 'game': return set({ game: { ...m.game, at: Date.now() }, queue: null, room: null, wait: null, dare: null, invite: null, ...(m.game.id !== lobby.game?.id && { gain: null, emote: null }) })

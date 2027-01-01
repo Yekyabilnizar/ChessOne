@@ -62,6 +62,8 @@ export type ServerMsg =
   | { t: 'social'; text?: string }
   /** Turnamen yang kamu ikuti berubah. */
   | { t: 'cup'; id: string; text?: string }
+  /** Saldo berubah karena pemain lain, misalnya barangmu laku. */
+  | { t: 'wallet'; text?: string }
   | { t: 'error'; text: string }
 
 /* ---------- Komunitas ---------- */

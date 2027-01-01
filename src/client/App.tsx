@@ -1,7 +1,7 @@
 import { tr } from './lang'
 import { Fragment, useEffect, useState, type CSSProperties } from 'react'
 import { BOT_LEVELS } from '../shared/engine'
-import { cleanName, CP_RULES, levelOf, mascotOf, SUITS, TIERS, tierIndex, type Color, type Mode } from '../shared/progress'
+import { cleanName, CP_RULES, levelOf, mascotOf, suitColor, TIERS, tierIndex, type Color, type Mode } from '../shared/progress'
 import { CLASSIC_MINUTES, RANKED_MINUTES } from '../shared/protocol'
 import { artUrl } from './art'
 import { native, serverUrl } from './env'
@@ -24,14 +24,16 @@ import { hush } from './voice'
 import { finishGoogle, getState, loginGoogle, loginGuest, toast, useStore } from './store'
 import { Big, GoogleG, Icon, Medal, Modal, Rank, Segments } from './ui'
 import { Wardrobe } from './Wardrobe'
+import { useWalletSync } from './purse'
+import { ShopTab, STALLS, type Stall } from './Shop'
 
-const TABS = [['main', tr`Lobi`, 'crown'], ['tekateki', tr`Teka-teki`, 'puzzle'], ['komunitas', tr`Komunitas`, 'users'], ['lemari', tr`Lemari`, 'hanger'], ['profil', tr`Profil`, 'user']] as const
+const TABS = [['main', tr`Lobi`, 'crown'], ['tekateki', tr`Teka-teki`, 'puzzle'], ['komunitas', tr`Komunitas`, 'users'], ['shop', 'Shop', 'shop'], ['lemari', tr`Lemari`, 'hanger'], ['profil', tr`Profil`, 'user']] as const
 type Tab = (typeof TABS)[number][0]
-interface Route { tab: Tab; part: Part; open: string | null; replay: string | null }
+interface Route { tab: Tab; part: Part; stall: Stall; open: string | null; replay: string | null }
 /** Alamat seperti #lemari, #teman, #turnamen=KODE, dan #putar=ID.PEMAIN. */
 const routeNow = (): Route => {
-  const [key, value] = location.hash.slice(1).split('='), part = PARTS.find((p) => p === key)
-  return { tab: part ? 'komunitas' : TABS.find((t) => t[0] === key)?.[0] ?? 'main', part: part ?? 'turnamen', open: part === 'turnamen' && value ? value : null, replay: key === 'putar' && value ? value : null }
+  const [key, value] = location.hash.slice(1).split('='), part = PARTS.find((p) => p === key), stall = STALLS.find((s) => s === key)
+  return { tab: part ? 'komunitas' : stall ? 'shop' : TABS.find((t) => t[0] === key)?.[0] ?? 'main', part: part ?? 'turnamen', stall: stall ?? 'shop', open: part === 'turnamen' && value ? value : null, replay: key === 'putar' && value ? value : null }
 }
 const SEEK_MINUTES: [number, string][] = [[0, tr`Bebas`], ...CLASSIC_MINUTES.map((m): [number, string] => [m, tr`${m} menit`])]
 const MINUTES: [number, string][] = CLASSIC_MINUTES.map((m) => [m, tr`${m} menit`])
@@ -155,7 +157,7 @@ export function App() {
   const lobby = useLobby()
   const [route, setRoute] = useState(routeNow), { tab } = route
   const incoming = useFriends()?.incoming.length ?? 0
-  useFriendSync()
+  useFriendSync(); useWalletSync()
   const [sheet, setSheet] = useState<Mode | null>(null)
   const [invited, setInvited] = useState(() => sessionStorage.getItem(INVITED))
   const [local, setLocal] = useState<{ setup: LocalSetup; resume: ReturnType<typeof savedGame>; key: number } | null>(null)
@@ -178,7 +180,7 @@ export function App() {
         if (code) { void import('@capacitor/browser').then(({ Browser }) => Browser.close()).catch(() => {}); void finishGoogle(code) }
       })
     })
-    const tap = (e: MouseEvent) => { if ((e.target as Element).closest?.('.btn, nav a, a.tile, .segments button, .niche, .go, .mission, .ways button, .levels button, .slot, .item')) play('tap') }
+    const tap = (e: MouseEvent) => { if ((e.target as Element).closest?.('.btn, nav a, a.tile, .segments button, .niche, .go, .mission, .ways button, .levels button, .slot, .item, .good, .pack, .gerai a')) play('tap') }
     addEventListener('click', tap)
     const quiet = initMusic()
     return () => { quiet(); removeEventListener('hashchange', on); removeEventListener('click', tap) }
@@ -188,7 +190,7 @@ export function App() {
   useEffect(() => { if (!invited || !token || net !== 'online') return; sessionStorage.removeItem(INVITED); setInvited(null); connect(); send({ t: 'join', code: invited }) }, [invited, token, net])
   // Maskot dan jasnya mengikuti pilihan di Lemari.
   useEffect(() => { void import('./jaka/stage').then((x) => x.choose(mascotOf(profile).id)) }, [profile?.mascot])
-  useEffect(() => { const w = SUITS.find((x) => x.id === profile?.suit); void import('./jaka/stage').then((x) => x.wear(w && w.id !== 'hitam' ? w.color : null)) }, [profile?.suit])
+  useEffect(() => { const id = profile?.suit; void import('./jaka/stage').then((x) => x.wear(id && id !== 'hitam' ? suitColor(id) : null)) }, [profile?.suit])
   useEffect(() => { if (lobby.game) { setSheet(null); setLocal(null) } }, [lobby.game?.id])
 
   // Keluar dari room tidak menutupnya: kodenya tetap berlaku dan bisa dibuka lagi dari lobi.
@@ -226,6 +228,7 @@ export function App() {
         {tab === 'main' && <Lobby room={lobby.room?.code} onRoom={() => setLeft(null)} onPlay={setSheet} onResume={() => { const g = savedGame(); if (g) startLocal(g.setup, g) }} />}
         {tab === 'tekateki' && <PuzzlePage />}
         {tab === 'komunitas' && <Community part={route.part} open={route.open} onRanked={() => setSheet('ranked')} />}
+        {tab === 'shop' && <ShopTab stall={route.stall} />}
         {tab === 'lemari' && <Wardrobe />}
         {tab === 'profil' && <ProfilePage />}
       </main>

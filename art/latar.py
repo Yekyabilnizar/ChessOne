@@ -11,6 +11,7 @@ LOOKS = {
     'senja': dict(sun=4.0, az=14, sky=.09, fog=(.36, .25, .24), glow=(1.0, .52, .22), light=(1, .55, .26), power=5.2),
     'fajar': dict(sun=9.0, az=-20, sky=.085, fog=(.42, .50, .58), glow=(.98, .84, .66), light=(1, .86, .66), power=3.6),
     'malam': dict(sun=None, az=22, sky=.05, fog=(.060, .098, .175), glow=(.24, .36, .54), light=(.55, .72, 1), power=2.2),
+    'gerhana': dict(sun=None, el=10, az=17, sky=.05, fog=(.085, .062, .045), glow=(.95, .62, .26), light=(1, .74, .42), power=2.0),
 }
 
 def noise(shape, cells, seed):
@@ -74,6 +75,7 @@ def scene(name, models, out, w, h, samples):
         sky.sky_type = next(t for t in ('MULTIPLE_SCATTERING', 'NISHITA') if t in {i.identifier for i in sky.bl_rna.properties['sky_type'].enum_items})
         sky.sun_elevation, sky.sun_rotation, sky.sun_disc = math.radians(L['sun']), math.radians(L['az']), False
         wd.links.new(sky.outputs[0], bg.inputs[0]); bg.inputs[1].default_value = L['sky']
+    elif name == 'gerhana': world((.16, .11, .08), .35)
     else: world((.05, .10, .24), .35)
     sun = bpy.data.lights.new('m', 'SUN'); sun.energy, sun.color, sun.angle = L['power'], L['light'], .02
     o = bpy.data.objects.new('m', sun); el, az = math.radians(max(L['sun'] or 16, 7)), math.radians(L['az'])
@@ -97,7 +99,7 @@ def finish(name, out):
     d = cv2.imread(f'{out}/{name}-jarak.png', cv2.IMREAD_UNCHANGED)[:, :, 0].astype(np.float32) / 65535
     h, w = d.shape; far = 40 / np.maximum(d, 1e-5); sky = d < .0025
     yy, xx = np.mgrid[0:h, 0:w].astype(np.float32); up = (h / 2 - yy) / w; right = (xx - w / 2) / w
-    sx = math.tan(math.radians(L['az'])); sy = math.tan(math.radians(L['sun'] or 13))
+    sx = math.tan(math.radians(L['az'])); sy = math.tan(math.radians(L['sun'] or L.get('el', 13)))
     r = np.hypot(right - sx, (up - sy) * 1.25)
     fog, glow = np.array(L['fog'], np.float32), np.array(L['glow'], np.float32)
     tint = fog + (glow - fog) * np.exp(-(r / .3) ** 1.3)[..., None]
@@ -120,11 +122,24 @@ def finish(name, out):
         band = np.exp(-((up - .15 - .45 * (right + .1)) / .06) ** 2) * np.clip(.55 + .35 * cloud(7, 4, 5), 0, 1.4)
         moon = np.clip((.0125 - np.hypot(right - sx, up - sy)) / .0010, 0, 1); skyc = base + star[..., None] * np.array([.9, .95, 1]) + band[..., None] * np.array([.055, .07, .115]) + moon[..., None] * np.array([.95, .96, .9]) + np.exp(-r / .05)[..., None] * np.array([.10, .14, .2])
         img = np.where(sky[..., None], skyc, c)
+    if name == 'gerhana':
+        # Gerhana matahari total: cakram hitam, cincin emas tipis, dan korona yang berserat.
+        disc = np.hypot(right - sx, up - sy); R = .030; ang = np.arctan2(up - sy, right - sx)
+        ray = .62 + .22 * np.sin(ang * 3 + .6) + .12 * np.sin(ang * 7 + 2) + .08 * np.sin(ang * 17 + 1) + .05 * np.sin(ang * 31)
+        gold = np.array([1.0, .74, .38]); out_ = np.maximum(disc - R, 0)
+        corona = np.exp(-out_ / (.020 * ray + .006)) * .95 + np.exp(-out_ / .075) * .34 * ray
+        ring = np.exp(-((disc - R) / .0011) ** 2); bead = np.exp(-(np.hypot(right - sx - R * .72, up - sy - R * .69) / .0042) ** 2)
+        star = np.zeros((h, w), np.float32); n = 1500 * w * h // (2560 * 1280)
+        for x, y, m in zip(rng.integers(2, w - 2, n), rng.integers(2, h // 2, n), rng.pareto(2.2, n)): cv2.circle(star, (int(x), int(y)), 1 if m > 2.5 else 0, float(min(1, .12 + m * .16)), -1, cv2.LINE_AA)
+        skyc = np.array([.020, .016, .018]) + np.array([.17, .105, .055]) * np.exp(-np.maximum(up, 0) / .085)[..., None] + star[..., None] * np.array([1, .93, .8]) * np.clip((disc - .07) / .1, 0, 1)[..., None]
+        skyc = skyc + corona[..., None] * gold + (ring * 1.2 + bead * 1.6)[..., None] * np.array([1, .93, .78])
+        skyc = skyc * (1 - np.clip((R - disc) / .0008, 0, 1)[..., None] * .985)
+        img = np.where(sky[..., None], skyc, c)
     wisps = np.clip(cloud(3, 14, 9) * .5 - .15, 0, 1) * np.exp(-((up - .13) / .09) ** 2) * sky
     img = img * (1 - .55 * wisps[..., None]) + (tint * 1.1) * .55 * wisps[..., None]
     a = np.clip(a * (1 + .10 * cloud(5, 26, 4)[..., None] * (a < .97)), 0, 1)
     img = img * (1 - a) + tint * a
-    img = 1 - (1 - np.clip(img, 0, 1)) * (1 - glow * (.42 * np.exp(-r / .085) + .16 * np.exp(-r / .3))[..., None])
+    img = 1 - (1 - np.clip(img, 0, 1)) * (1 - glow * ((.42 if name != 'gerhana' else .1 * (np.hypot(right - sx, up - sy) > .0305)) * np.exp(-r / .085) + (.16 if name != 'gerhana' else .1) * np.exp(-r / .3))[..., None])
     # Fokus ada di panggung: latar sedikit kabur, lalu butiran halus supaya gradasinya tidak bergaris.
     img = cv2.GaussianBlur(img.astype(np.float32), (0, 0), w / 2560 * 1.5)
     img += rng.normal(0, .006, (h, w, 1))

@@ -4,11 +4,16 @@ import { dayNumber, levelProgress, puzzleStreak, TIERS, tierIndex, titleName, ty
 import { RANKED_MINUTES } from '../shared/protocol'
 import { dailyPuzzle } from '../shared/puzzles'
 import { tapped, useStage, useWide } from './Arena'
-import { MiniBoard, Still } from './Board'
+import { Still } from './Board'
 import { Person } from './Community'
 import { savedGame } from './Game'
 import { useCups, useFriends } from './social'
 import { search, useLobby } from './net'
+import { artUrl } from './art'
+import { Purse } from './Goods'
+import { MiniWheel } from './Roulette'
+import { Missions, useRipe } from './Missions'
+import { useWallet } from './purse'
 import { MusicButton } from './MusicButton'
 import { SettingsButton } from './Settings'
 import { again } from './voice'
@@ -40,8 +45,9 @@ export function Lobby({ onPlay, onResume, room, onRoom }: { /** Kode room yang m
     const t = setTimeout(() => setTalk(true), turn ? 9000 : 2600); return () => clearTimeout(t)
   }, [talk, turn])
   useEffect(() => { tapped.run = () => { again(); setTurn((n) => n + (talk ? 1 : 0)); setTalk(true) }; return () => { tapped.run = null } }, [talk])
+  const gifts = useRipe(), wallet = useWallet(), [misi, setMisi] = useState(false)
   const tier = tierIndex(p.cp), above = TIERS[tier + 1]
-  useStage({ shot: 'lobi', heat: mode === 'ranked' ? 1.7 : 1, say: talk ? line : undefined, board: p.board, pieces: setOf(p), scene: p.scene || 'senja', ...(wide ? { far: .92, y: .1 } : { far: innerHeight < 700 ? 1.75 : 1.42, y: -.075 }) })
+  useStage({ shot: 'lobi', heat: mode === 'ranked' ? 1.7 : 1, say: talk ? line : undefined, board: p.board, pieces: setOf(p), scene: p.scene || 'senja', ...(wide ? { far: .92, y: .1 } : { far: innerHeight < 700 ? 1.85 : 1.6, y: -.03 }) })
   const pick = (m: Mode) => { if (m !== mode) { setTurn(lines.findIndex((l) => l === tr`Ranked? Aku suka nyalimu.` || l === tr`Papan sudah siap. Kamu jalan dulu?`)); setTalk(true) } setMode(m); localStorage.setItem(KEY, m) }
   return (
     <div className="lobby">
@@ -54,8 +60,17 @@ export function Lobby({ onPlay, onResume, room, onRoom }: { /** Kode room yang m
         <span className="path" aria-hidden>{TIERS.map((t, i) => <i key={t.name} className={i < tier ? 'past' : i === tier ? 'now' : ''}><Rank tier={i} /></i>)}</span>
       </a>
 
+      <Purse />
+      <nav className="gerai" aria-label={tr`Toko`}>
+        <a href="#shop"><img src={artUrl('koin-2')} alt="" /><span>Shop</span></a>
+        <a href="#roulette"><MiniWheel /><span>Roulette</span></a>
+        <a href="#market"><img src={artUrl('token-2')} alt="" /><span>Market</span></a>
+      </nav>
       <div className="tools"><MusicButton /><SettingsButton /></div>
       <aside className="missions">
+        <button type="button" className="mission" onClick={() => setMisi(true)}>
+          <Icon n="gift" /><img className="big hadiah-misi" src={artUrl('token')} alt="" /><span><b>{tr`Misi harian`}</b><small>{!online ? tr`Butuh koneksi internet` : gifts ? tr`${gifts} hadiah siap diambil` : wallet ? tr`${wallet.missions.filter((m) => m.taken).length} dari ${wallet.missions.length} selesai` : tr`Dapat Token One`}</small></span>{gifts > 0 && <i className="ping">{gifts}</i>}
+        </button>
         <a className="mission" href="#tekateki">
           <Still fen={daily.fen} skin={p.board} pieces={setOf(p)} flip={daily.you === 'b'} /><Icon n="puzzle" />
           <span><b>{tr`Teka-teki harian`}</b><small>{solved ? tr`Terjawab` : tr`Mat dalam ${daily.mate}`}{streak > 0 ? tr`, ${streak} hari beruntun` : ''}</small></span>{!solved && <i className="ping">1</i>}
@@ -67,9 +82,9 @@ export function Lobby({ onPlay, onResume, room, onRoom }: { /** Kode room yang m
           <Icon n="users" /><Big n="banda-wn" /><span><b>{tr`Teman`}</b><small>{!online ? tr`Butuh koneksi internet` : here.length ? tr`${here.length} online` : friends?.friends.length ? tr`Belum ada yang online` : tr`Tambah teman`}</small></span>{here.length > 0 && <i className="ping on">{here.length}</i>}
         </a>
         {wide && here.length > 0 && <ul className="people hud">{here.slice(0, 3).map((f) => <Person key={f.id} c={f} status={f.status} />)}</ul>}
-        {!wide && next && <a className="mission reward" href="#lemari"><MiniBoard skin={next.skin.id} /><span><b>{next.skin.name}</b><small>{tr`${next.cp - p.cp} CP lagi`}</small><Bar v={p.cp / next.cp} /></span></a>}
       </aside>
 
+      {misi && <Missions onClose={() => setMisi(false)} />}
       {talk && <p className="says" key={line}>{line}</p>}
 
       <section className="launch" aria-label={tr`Main`}>

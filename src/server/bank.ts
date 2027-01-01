@@ -1,0 +1,208 @@
+import { randomInt, randomUUID } from 'node:crypto'
+import {
+  COIN_PACKS, collectible, countOf, EVENTS, eventNow, LISTING_LIMIT, MISSION_PLIES, missionDay, MISSIONS, moveItem, netOf, NO_PITY, PRICE_MAX, PRICE_MIN, spin, SPIN_COST, TOKEN_PACKS,
+  type Deal, type ItemKey, type LedgerKind, type LedgerRow, type Listing, type MarketView, type Pity, type RouletteView, type SpinResult, type Wallet,
+} from '../shared/economy'
+import type { Profile } from '../shared/progress'
+import type { Db, Query } from './db'
+
+export const BANK_SCHEMA = [
+  `create table if not exists wallets (
+     user_id text primary key references users(id) on delete cascade, coin int not null default 0 check (coin >= 0), token int not null default 0 check (token >= 0))`,
+  // Buku kas: setiap perubahan saldo dan asalnya. Jumlah baris satu pemain selalu sama dengan saldonya.
+  `create table if not exists ledger (
+     id bigserial primary key, user_id text not null references users(id) on delete cascade, coin int not null, token int not null,
+     kind text not null, note text not null, created_at timestamptz not null default now())`,
+  `create index if not exists ledger_user on ledger (user_id, id desc)`,
+  // Permintaan yang sudah dijalankan, supaya yang terkirim dua kali tidak dibayar dua kali.
+  `create table if not exists deeds (
+     user_id text not null references users(id) on delete cascade, ref text not null, result jsonb, created_at timestamptz not null default now(), primary key (user_id, ref))`,
+  `create table if not exists claims (
+     user_id text not null references users(id) on delete cascade, day int not null, mission text not null, primary key (user_id, day, mission))`,
+  `create table if not exists orders (
+     id text primary key, user_id text not null references users(id) on delete cascade, pack text not null, coin int not null, price int not null,
+     status text not null default 'menunggu', created_at timestamptz not null default now(), paid_at timestamptz)`,
+  `create table if not exists spins (
+     id bigserial primary key, user_id text not null references users(id) on delete cascade, event text not null, item text not null, created_at timestamptz not null default now())`,
+  `create index if not exists spins_user on spins (user_id, event, id desc)`,
+  `create table if not exists pity (
+     user_id text not null references users(id) on delete cascade, event text not null, epic int not null, legend int not null, total int not null, primary key (user_id, event))`,
+  `create table if not exists listings (
+     id text primary key, seller text not null references users(id) on delete cascade, item text not null, price int not null, status text not null default 'buka',
+     buyer text references users(id) on delete set null, created_at timestamptz not null default now(), closed_at timestamptz)`,
+  `create index if not exists listings_open on listings (status, item, price)`,
+  `create index if not exists listings_seller on listings (seller, status)`,
+]
+
+export class BankError extends Error {}
+
+export interface BankOptions { /** Pemain yang boleh top up tanpa membayar, untuk uji coba sebelum penyedia pembayaran dipasang. */ trial?: (p: Profile) => boolean }
+
+/** Semua uang dan barang. Setiap transaksi mengunci baris pemain lebih dulu, lalu mengubah saldo, barang, dan buku kas sekaligus. */
+export function createBank(db: Db, opts: BankOptions = {}) {
+  const trial = opts.trial ?? (() => false)
+
+  const lock = async (q: Query, ...ids: string[]) => {
+    const rows = await q('select id, profile from users where id = any($1) order by id for update', [ids])
+    const of = new Map(rows.map((r) => [r.id as string, r.profile as Profile]))
+    for (const id of ids) if (!of.has(id)) throw new BankError('Pemain tidak ditemukan')
+    return of
+  }
+  /** Mengubah saldo; gagal bila kurang. */
+  const pay = async (q: Query, id: string, d: { coin?: number; token?: number }, kind: LedgerKind, note: string) => {
+    const coin = d.coin ?? 0, token = d.token ?? 0
+    await q('insert into wallets (user_id) values ($1) on conflict do nothing', [id])
+    const [ok] = await q('update wallets set coin = coin + $2, token = token + $3 where user_id = $1 and coin + $2 >= 0 and token + $3 >= 0 returning coin', [id, coin, token])
+    if (!ok) throw new BankError(coin < 0 ? 'Coin One kamu belum cukup' : 'Token One kamu belum cukup')
+    await q('insert into ledger (user_id, coin, token, kind, note) values ($1, $2, $3, $4, $5)', [id, coin, token, kind, note])
+  }
+  const give = async (q: Query, p: Profile, key: string, by: number) => {
+    const out = moveItem(p, key, by)
+    await q('update users set profile = $2 where id = $1', [p.id, JSON.stringify(out)])
+    return out
+  }
+
+  async function wallet(q: Query, p: Profile): Promise<Wallet> {
+    const day = missionDay(), from = new Date(day * 86400e3 - 7 * 3600e3).toISOString()
+    const [[w], [g], claims] = [
+      await q('select coin, token from wallets where user_id = $1', [p.id]),
+      await q(`select count(*)::int as main, count(*) filter (where record->>'mode' = 'ranked')::int as ranked, count(*) filter (where record->>'result' = 'win')::int as menang
+        from games where user_id = $1 and not offline and created_at >= $2 and (jsonb_array_length(record->'moves') >= $3 or record->>'reason' = 'checkmate')`, [p.id, from, MISSION_PLIES]),
+      await q('select mission from claims where user_id = $1 and day = $2', [p.id, day]),
+    ]
+    const done: Record<string, number> = { hadir: 1, teka: (p.puzzle?.last ?? 0) >= day ? 1 : 0, main: g.main, ranked: g.ranked, menang: g.menang }
+    done.lengkap = MISSIONS.filter((m) => m.id !== 'lengkap' && done[m.id] >= m.need).length
+    return { coin: w?.coin ?? 0, token: w?.token ?? 0, day, topup: trial(p), missions: MISSIONS.map((m) => ({ id: m.id, n: Math.min(m.need, done[m.id]), taken: claims.some((c) => c.mission === m.id) })) }
+  }
+  const deal = async (q: Query, profile: Profile): Promise<Deal> => ({ wallet: await wallet(q, profile), profile })
+
+  /**
+   * Menjalankan satu transaksi pemain. `ref` dibuat aplikasi sekali untuk tiap tekanan tombol: bila jawabannya hilang di jalan dan
+   * permintaannya dikirim lagi, hasil yang lama yang dikembalikan.
+   */
+  const once = <T extends object>(id: string, ref: string, run: (q: Query, p: Profile) => Promise<{ profile: Profile; out: T }>, before?: (q: Query) => Promise<string[]>): Promise<Deal & T> => db.tx(async (q) => {
+    const also = before ? await before(q) : []
+    const p = (await lock(q, id, ...also)).get(id)!
+    const [old] = await q('select result from deeds where user_id = $1 and ref = $2', [id, ref])
+    if (old) return { ...(await deal(q, p)), ...(old.result as T) }
+    const { profile, out } = await run(q, p)
+    await q('insert into deeds (user_id, ref, result) values ($1, $2, $3)', [id, ref, JSON.stringify(out)])
+    return { ...(await deal(q, profile)), ...out }
+  })
+
+  const LIST = `select l.id, l.item, l.price, l.seller, l.created_at, u.profile->>'name' as name from listings l join users u on u.id = l.seller where l.status = 'buka'`
+  const listing = (r: Record<string, any>, me: string): Listing => ({ id: r.id, item: r.item, price: r.price, seller: r.name, sellerId: r.seller, mine: r.seller === me, at: new Date(r.created_at).toISOString() })
+
+  return {
+    wallet: (p: Profile) => wallet(db.query, p),
+    async ledger(id: string): Promise<LedgerRow[]> {
+      return (await db.query('select coin, token, kind, note, created_at from ledger where user_id = $1 order by id desc limit 50', [id])).map((r) => ({ coin: r.coin, token: r.token, kind: r.kind, note: r.note, at: new Date(r.created_at).toISOString() }))
+    },
+
+    claim: (id: string, mission: string): Promise<Deal> => db.tx(async (q) => {
+      const p = (await lock(q, id)).get(id)!, w = await wallet(q, p), m = MISSIONS.find((x) => x.id === mission), at = w.missions.find((x) => x.id === mission)
+      if (!m || !at) throw new BankError('Misi ini sudah berganti')
+      if (at.n < m.need) throw new BankError('Misi ini belum selesai')
+      if ((await q('insert into claims (user_id, day, mission) values ($1, $2, $3) on conflict do nothing returning day', [id, w.day, m.id])).length) await pay(q, id, { token: m.token }, 'misi', m.id)
+      return deal(q, p)
+    }),
+
+    /* ---------- Shop ---------- */
+    /** Mencatat pesanan top up. Coin baru masuk lewat settleOrder, setelah pembayarannya terbukti. */
+    async order(id: string, pack: string): Promise<string> {
+      const c = COIN_PACKS.find((x) => x.id === pack)
+      if (!c) throw new BankError('Paket ini tidak tersedia')
+      const order = randomUUID()
+      await db.query('insert into orders (id, user_id, pack, coin, price) values ($1, $2, $3, $4, $5)', [order, id, c.id, c.coin + c.bonus, c.price])
+      return order
+    },
+    /** Dipanggil oleh penyedia pembayaran. Aman dipanggil ulang untuk pesanan yang sama. */
+    settleOrder: (order: string): Promise<Deal | null> => db.tx(async (q) => {
+      const [o] = await q(`update orders set status = 'lunas', paid_at = now() where id = $1 and status = 'menunggu' returning user_id, coin, pack`, [order])
+      if (!o) return null
+      const p = (await lock(q, o.user_id)).get(o.user_id)!
+      await pay(q, o.user_id, { coin: o.coin }, 'topup', o.pack)
+      return deal(q, p)
+    }),
+    buyToken: (id: string, pack: string, ref: string) => once(id, ref, async (q, profile) => {
+      const t = TOKEN_PACKS.find((x) => x.id === pack)
+      if (!t) throw new BankError('Paket ini tidak tersedia')
+      await pay(q, id, { coin: -t.coin, token: t.token }, 'tukar', t.id)
+      return { profile, out: {} }
+    }),
+    buyItem: (id: string, key: string, ref: string) => once(id, ref, async (q, p) => {
+      const c = collectible(key)
+      if (!c?.coin) throw new BankError('Item ini tidak dijual di Shop')
+      await pay(q, id, { coin: -c.coin }, 'shop', key)
+      return { profile: await give(q, p, key, 1), out: {} }
+    }),
+
+    /* ---------- Magic Roulette ---------- */
+    async roulette(id: string): Promise<RouletteView> {
+      const ev = eventNow()
+      if (!ev) return { event: null, pity: NO_PITY, history: [] }
+      const [pity] = await db.query('select epic, legend, total from pity where user_id = $1 and event = $2', [id, ev.id])
+      const rows = await db.query('select item, created_at from spins where user_id = $1 and event = $2 order by id desc limit 50', [id, ev.id])
+      return { event: ev.id, pity: (pity as Pity) ?? NO_PITY, history: rows.map((r) => ({ item: r.item, at: new Date(r.created_at).toISOString() })) }
+    },
+    spin: (id: string, event: string, n: 1 | 10, ref: string): Promise<SpinResult> => once(id, ref, async (q, p) => {
+      const ev = EVENTS.find((e) => e.id === event)
+      if (!ev || eventNow() !== ev) throw new BankError('Event ini sudah berakhir')
+      await pay(q, id, { coin: -SPIN_COST[n] }, 'roulette', n === 1 ? '1' : '10')
+      const [old] = await q('select epic, legend, total from pity where user_id = $1 and event = $2', [id, ev.id])
+      let pity = (old as Pity) ?? NO_PITY, profile = p
+      const won: ItemKey[] = []
+      for (let i = 0; i < n; i++) {
+        const r = spin(ev, pity, (k) => randomInt(k))
+        pity = r.pity; won.push(r.key); profile = moveItem(profile, r.key, 1)
+        await q('insert into spins (user_id, event, item) values ($1, $2, $3)', [id, ev.id, r.key])
+      }
+      await q('update users set profile = $2 where id = $1', [id, JSON.stringify(profile)])
+      await q('insert into pity (user_id, event, epic, legend, total) values ($1, $2, $3, $4, $5) on conflict (user_id, event) do update set epic = $3, legend = $4, total = $5', [id, ev.id, pity.epic, pity.legend, pity.total])
+      return { profile, out: { won, pity } }
+    }),
+
+    /* ---------- Market ---------- */
+    async market(me: string, slot: string): Promise<MarketView> {
+      const [list, mine, low, last] = await Promise.all([
+        db.query(`${LIST} and l.seller <> $1 and ($2 = '' or l.item like $2 || '.%') order by l.price, l.created_at limit 120`, [me, slot]),
+        db.query(`${LIST} and l.seller = $1 order by l.created_at desc`, [me]),
+        db.query(`select item, min(price)::int as n from listings where status = 'buka' group by item`),
+        db.query(`select distinct on (item) item, price as n from listings where status = 'laku' order by item, closed_at desc`),
+      ])
+      const prices: MarketView['prices'] = {}
+      for (const r of low) prices[r.item] = { low: r.n, last: null }
+      for (const r of last) prices[r.item] = { low: prices[r.item]?.low ?? null, last: r.n }
+      return { list: list.map((r) => listing(r, me)), mine: mine.map((r) => listing(r, me)), prices }
+    },
+    /** Barang yang dijual dititipkan ke Market sampai laku atau ditarik. */
+    sell: (id: string, key: string, price: number, ref: string) => once(id, ref, async (q, p) => {
+      if (!collectible(key) || !countOf(p, key)) throw new BankError('Kamu tidak punya item ini')
+      if (!Number.isInteger(price) || price < PRICE_MIN || price > PRICE_MAX) throw new BankError('Harga harus 10 sampai 1.000.000 Token One')
+      const [{ n }] = await q(`select count(*)::int as n from listings where seller = $1 and status = 'buka'`, [id])
+      if (n >= LISTING_LIMIT) throw new BankError('Kamu sudah menjual 10 item. Tarik salah satunya dulu.')
+      const profile = await give(q, p, key, -1)
+      await q('insert into listings (id, seller, item, price) values ($1, $2, $3, $4)', [randomUUID(), id, key, price])
+      return { profile, out: {} }
+    }),
+    cancel: (id: string, lot: string): Promise<Deal> => db.tx(async (q) => {
+      const [l] = await q(`update listings set status = 'ditarik', closed_at = now() where id = $1 and seller = $2 and status = 'buka' returning item`, [lot, id])
+      if (!l) throw new BankError('Item ini sudah laku atau sudah ditarik')
+      return deal(q, await give(q, (await lock(q, id)).get(id)!, l.item, 1))
+    }),
+    /** `price` adalah harga yang dilihat pembeli. Mengembalikan penjualnya supaya bisa diberi kabar. */
+    buy: (id: string, lot: string, price: number, ref: string) => once<{ sold: { to: string; net: number } }>(id, ref, async (q, p) => {
+      const [l] = await q('select seller, item, price, status from listings where id = $1', [lot])
+      if (!l || l.status !== 'buka') throw new BankError('Item ini sudah laku atau sudah ditarik')
+      if (l.seller === id) throw new BankError('Ini itemmu sendiri')
+      if (l.price !== price) throw new BankError('Harganya sudah berubah. Muat ulang Market.')
+      const net = netOf(l.price)
+      await pay(q, id, { token: -l.price }, 'beli', l.item)
+      await pay(q, l.seller, { token: net }, 'jual', l.item)
+      await q(`update listings set status = 'laku', buyer = $2, closed_at = now() where id = $1`, [lot, id])
+      return { profile: await give(q, p, l.item, 1), out: { sold: { to: l.seller, net } } }
+    // Baris dagangan dikunci sebelum pemain, sama seperti cancel, jadi dua pembeli tidak bisa saling mengunci.
+    }, async (q) => (await q('select seller from listings where id = $1 for update', [lot])).map((r) => r.seller as string).filter((s) => s !== id)),
+  }
+}
+export type Bank = ReturnType<typeof createBank>
