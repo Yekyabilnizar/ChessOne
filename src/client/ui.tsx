@@ -1,3 +1,4 @@
+import { tr } from './lang'
 import { useEffect, useRef, type ReactNode } from 'react'
 import { TIERS, tierIndex, type Color } from '../shared/progress'
 import { artUrl, hdPiece } from './art'
@@ -15,6 +16,7 @@ const ICONS: Record<string, string> = {
   globe: 'M12 2.5a9.5 9.5 0 1 0 0 19 9.5 9.5 0 0 0 0-19Zm6.9 8.5h-3a14 14 0 0 0-1.5-5.3A7.5 7.5 0 0 1 18.9 11ZM12 4.8c.9 1.2 1.7 3.3 1.9 6.2h-3.8c.2-2.9 1-5 1.9-6.2ZM5.1 13h3a14 14 0 0 0 1.5 5.3A7.5 7.5 0 0 1 5.1 13Zm3-2h-3a7.5 7.5 0 0 1 4.5-5.3A14 14 0 0 0 8.1 11Zm3.9 8.2c-.9-1.2-1.7-3.3-1.9-6.2h3.8c-.2 2.9-1 5-1.9 6.2Zm2.4-.9a14 14 0 0 0 1.5-5.3h3a7.5 7.5 0 0 1-4.5 5.3Z',
   sound: 'M4 9v6h4l5 4.5v-15L8 9Zm12-1.5v9a5 5 0 0 0 0-9Z',
   music: 'M9 3.5 20 2v14.200a3.3 3.3 0 1 1-2.500-3.200V7.200l-6 .8v10.200A3.3 3.3 0 1 1 9 15Z',
+  gear: 'M10.2 2h3.6l.6 2.7 1.9.8 2.4-1.5 2.5 2.5-1.5 2.4.8 1.9 2.7.6v3.6l-2.7.6-.8 1.9 1.5 2.4-2.5 2.5-2.4-1.5-1.9.8-.6 2.7h-3.6l-.6-2.7-1.9-.8-2.4 1.5-2.5-2.5 1.5-2.4-.8-1.9-2.7-.6v-3.6l2.7-.6.8-1.9-1.5-2.4 2.5-2.5 2.4 1.5 1.9-.8ZM12 8.5a3.5 3.5 0 1 0 0 7 3.5 3.5 0 0 0 0-7Z',
   mute: 'M4 9v6h4l5 4.5v-15L8 9Zm11.5.400L17 8l2 2 2-2 1.4 1.4L20.4 11.5l2 2L21 15l-2-2-2 2-1.5-1.5 2-2Z',
   flag: 'M5 2.5h2V4h12l-3 5 3 5H7v7.5H5Z',
   undo: 'M9 4v4h5.5a6 6 0 0 1 0 12H7v-3h7.5a3 3 0 0 0 0-6H9v4L2.5 9.5Z',
@@ -58,7 +60,7 @@ export function Modal({ title, onClose, children, className = '' }: { title: str
   return (
     <dialog ref={ref} className={`modal ${className}`} aria-label={title} onCancel={(e) => { e.preventDefault(); onClose?.() }} onClick={(e) => { if (e.target === ref.current) onClose?.() }}>
       <div className="modal-in">
-        <header><h2>{title}</h2>{onClose && <button type="button" className="x" aria-label="Tutup" onClick={onClose}><Icon n="close" /></button>}</header>
+        <header><h2>{title}</h2>{onClose && <button type="button" className="x" aria-label={tr`Tutup`} onClick={onClose}><Icon n="close" /></button>}</header>
         {children}
       </div>
     </dialog>
@@ -69,7 +71,7 @@ export function Confirm({ title, text, yes, onYes, onNo }: { title: string; text
   return (
     <Modal title={title} onClose={onNo} className="small">
       <p>{text}</p>
-      <div className="row"><button type="button" className="btn plain" onClick={onNo}>Batal</button><button type="button" className="btn red" onClick={onYes}>{yes}</button></div>
+      <div className="row"><button type="button" className="btn plain" onClick={onNo}>{tr`Batal`}</button><button type="button" className="btn red" onClick={onYes}>{yes}</button></div>
     </Modal>
   )
 }
@@ -86,7 +88,7 @@ const MEDAL = ['p', 'p', 'n', 'b', 'r', 'q', 'k', 'k']
 /** Lencana tingkatan: bidak di atas warna skin tingkat itu. */
 export function Medal({ cp, color = 'w', frame }: { cp: number; color?: Color; frame?: string | null }) {
   const i = tierIndex(cp), t = TIERS[i]
-  return <span className={`medal ${frame ? `f-${frame}` : ''}`} title={t.name}><img src={hdPiece(MEDAL[i], color, t.skin.id)} alt={`Tingkat ${t.name}`} /></span>
+  return <span className={`medal ${frame ? `f-${frame}` : ''}`} title={t.name}><img src={hdPiece(MEDAL[i], color, t.skin.id)} alt={tr`Tingkat ${t.name}`} /></span>
 }
 export const Bar = ({ v, className = '' }: { v: number; className?: string }) => <span className={`bar ${className}`}><i style={{ width: `${Math.max(0, Math.min(1, v)) * 100}%` }} /></span>
 export const Segments = <T extends string | number>({ value, options, onChange, label }: { value: T; options: [T, string][]; onChange: (v: T) => void; label: string }) => (

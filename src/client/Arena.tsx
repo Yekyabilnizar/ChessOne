@@ -4,6 +4,7 @@ import { calm, type Mood } from './Jaka'
 import type { Rig, Setup } from './jaka/arena'
 import type { Motion } from './jaka/motion'
 import { play } from './sound'
+import { speak } from './voice'
 import { useStore } from './store'
 import { mascotOf } from '../shared/progress'
 
@@ -53,7 +54,7 @@ export function Arena() {
     l.stage.redraw(canvas.current!)
     l.motion.setMood(s.mood ?? 'santai')
   }, [s])
-  useEffect(() => { if (s.say) live.current?.motion.say(s.say) }, [s.say])
+  useEffect(() => { if (s.say && !speak(s.say, (t) => live.current?.motion.talkFor(t))) live.current?.motion.say(s.say) }, [s.say])
   // Gerak kursor di mana pun ikut menggeser kamera, juga saat kursor ada di atas tombol.
   useEffect(() => {
     const on = (e: PointerEvent) => { const r = live.current?.rig; if (r && e.pointerType === 'mouse') r.aim = [(e.clientX / innerWidth - .5) * 2, (e.clientY / innerHeight - .5) * 2] }

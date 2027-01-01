@@ -1,3 +1,4 @@
+import { tr } from './lang'
 import { Chess, type Move, type Square } from 'chess.js'
 import { useEffect, useLayoutEffect, useMemo, useRef, useState, type CSSProperties, type PointerEvent } from 'react'
 import type { Color } from '../shared/progress'
@@ -5,7 +6,7 @@ import { boardUrl, hdPiece, pieceUri } from './art'
 import { moveFx } from './fx'
 import { hush } from './jaka/hush'
 
-const NAMES: Record<string, string> = { p: 'pion', n: 'kuda', b: 'gajah', r: 'benteng', q: 'menteri', k: 'raja' }
+const NAMES: Record<string, string> = { p: tr`pion`, n: tr`kuda`, b: tr`gajah`, r: tr`benteng`, q: tr`menteri`, k: tr`raja` }
 interface Unit { id: string; type: string; color: Color; sq: string }
 
 /** Mengikuti tiap bidak dari petak awalnya, supaya perpindahannya bisa dianimasikan. */
@@ -140,7 +141,7 @@ export function Board({ chess, moves, skin, pieces = skin, start, flip = false, 
           {cells.map((sq) => {
             const p = chess.get(sq as Square)
             const cls = [last && (sq === last.from || sq === last.to) && 'last', sq === sel && 'sel', sq === checked && 'check', targets.has(sq) && (p ? 'take' : 'dot'), hint && (sq === hint.from || sq === hint.to) && 'hint'].filter(Boolean).join(' ')
-            return <button key={sq} type="button" className={cls} aria-label={`${sq}${p ? `, ${NAMES[p.type]} ${p.color === 'w' ? 'putih' : 'hitam'}` : ''}`} onClick={(e) => { if (e.detail === 0) choose(sq) }} />
+            return <button key={sq} type="button" className={cls} aria-label={`${sq}${p ? `, ${NAMES[p.type]} ${p.color === 'w' ? tr`putih` : tr`hitam`}` : ''}`} onClick={(e) => { if (e.detail === 0) choose(sq) }} />
           })}
         </div>
         <div ref={under} className="fx under" aria-hidden />
@@ -148,15 +149,15 @@ export function Board({ chess, moves, skin, pieces = skin, start, flip = false, 
           <img key={u.id} data-sq={u.sq} className={`piece ${u.sq === sel ? 'up' : ''} ${mate && u.sq === checked ? 'mated' : ''}`} alt="" draggable={false} src={pieceUri(u.type, u.color, pieces)} style={place(u.sq)} />
         ))}
         <div ref={layer} className="fx" aria-hidden />
-        {last && checked && <b key={moves.length} className="shout" aria-hidden>{mate ? 'Skakmat!' : 'Skak!'}</b>}
+        {last && checked && <b key={moves.length} className="shout" aria-hidden>{mate ? tr`Skakmat!` : tr`Skak!`}</b>}
         {promo && (
-          <div className="promo" role="dialog" aria-label="Pilih promosi">
+          <div className="promo" role="dialog" aria-label={tr`Pilih promosi`}>
             {(['q', 'r', 'b', 'n'] as const).map((t) => (
               <button key={t} type="button" aria-label={NAMES[t]} onPointerDown={(e) => e.stopPropagation()} onClick={() => { setPromo(null); onMove(promo.from + promo.to + t) }}>
                 <img src={pieceUri(t, active ?? 'w', pieces)} alt="" />
               </button>
             ))}
-            <button type="button" className="promo-x" onPointerDown={(e) => e.stopPropagation()} onClick={() => setPromo(null)}>Batal</button>
+            <button type="button" className="promo-x" onPointerDown={(e) => e.stopPropagation()} onClick={() => setPromo(null)}>{tr`Batal`}</button>
           </div>
         )}
       </div>

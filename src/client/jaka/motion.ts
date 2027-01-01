@@ -114,6 +114,8 @@ export class Motion {
 
   setMood(m: Mood) { if (m !== this.mood) { this.mood = m; this.since = 0; this.act = null; this.actAt = 4 + Math.random() * 3 } }
   say(text: string) { this.talk = Math.min(4, .4 + text.length * .045) }
+  /** Mulut bergerak selama rekaman suaranya terdengar. */
+  talkFor(secs: number) { this.talk = secs }
   /** Melirik ke suatu arah layar, -1 sampai 1. */
   glance(x: number, y: number, seconds = 1.3) { this.eye = [x, y, 0]; this.glanceFor = seconds; this.nextEye = seconds }
 

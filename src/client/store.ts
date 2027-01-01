@@ -1,3 +1,4 @@
+import { fromServer, tr } from './lang'
 import { useSyncExternalStore } from 'react'
 import { applyGame, applyPuzzle, newProfile, type Gain, type GameRecord, type Gear, type Profile } from '../shared/progress'
 import { native, serverUrl, uuid } from './env'
@@ -15,6 +16,8 @@ interface Saved {
   recent: GameRecord[]
   sound: boolean
   music: boolean
+  /** Suara ucapan maskot. */
+  voice: boolean
   /** Gaya bidak di perangkat ini. */
   pieces: 'hd' | '2d'
 }
@@ -29,9 +32,9 @@ export interface State extends Saved {
 
 const KEY = 'chessone.v1'
 const load = (): Saved => {
-  const fresh: Saved = { token: null, base: null, pending: [], patch: {}, puzzles: [], recent: [], sound: true, music: true, pieces: 'hd' }
+  const fresh: Saved = { token: null, base: null, pending: [], patch: {}, puzzles: [], recent: [], sound: true, music: true, voice: true, pieces: 'hd' }
   // Pemain lama yang sudah mematikan suara tidak tiba-tiba mendapat musik.
-  try { const old = JSON.parse(localStorage.getItem(KEY) ?? '{}'); return { ...fresh, music: old.sound ?? true, ...old } } catch { return fresh }
+  try { const old = JSON.parse(localStorage.getItem(KEY) ?? '{}'); return { ...fresh, music: old.sound ?? true, voice: old.sound ?? true, ...old } } catch { return fresh }
 }
 const derive = (s: Saved): Profile | null => {
   if (!s.base) return null
@@ -48,8 +51,8 @@ export const useStore = () => useSyncExternalStore((f) => { subs.add(f); return 
 function set(next: Partial<State>) {
   state = { ...state, ...next }
   if ('base' in next || 'pending' in next || 'patch' in next || 'puzzles' in next) state.profile = derive(state)
-  const { token, base, pending, patch, puzzles, recent, sound, music, pieces } = state
-  try { localStorage.setItem(KEY, JSON.stringify({ token, base, pending, patch, puzzles, recent, sound, music, pieces })) } catch { /* penyimpanan penuh atau diblokir */ }
+  const { token, base, pending, patch, puzzles, recent, sound, music, voice, pieces } = state
+  try { localStorage.setItem(KEY, JSON.stringify({ token, base, pending, patch, puzzles, recent, sound, music, voice, pieces })) } catch { /* penyimpanan penuh atau diblokir */ }
   subs.forEach((f) => f())
 }
 
@@ -60,11 +63,12 @@ export function toast(text: string) {
   toastTimer = window.setTimeout(() => set({ toast: null }), 3800)
 }
 export const setPieces = (pieces: Saved['pieces']) => set({ pieces })
+export const toggleVoice = () => set({ voice: !state.voice })
 export const toggleMusic = () => set({ music: !state.music })
 export const toggleSound = () => set({ sound: !state.sound })
 
 /* ---------- API ---------- */
-export class ApiError extends Error { constructor(readonly status: number, message: string) { super(message) } }
+export class ApiError extends Error { constructor(readonly status: number, message: string) { super(fromServer(message)) } }
 export async function api<T>(method: string, path: string, body?: unknown, timeout = 20000): Promise<T> {
   const r = await fetch(serverUrl + path, {
     method, signal: AbortSignal.timeout(timeout),
@@ -72,7 +76,7 @@ export async function api<T>(method: string, path: string, body?: unknown, timeo
     ...(body !== undefined && { body: JSON.stringify(body) }),
   })
   const data = await r.json().catch(() => null)
-  if (!r.ok || !data) throw new ApiError(r.status, data?.error ?? 'Server tidak merespons')
+  if (!r.ok || !data) throw new ApiError(r.status, data?.error ?? tr`Server tidak merespons`)
   return data
 }
 
@@ -116,7 +120,7 @@ export function sync(): Promise<void> {
         if (state.patch === patch) set({ patch: {} })
       } else set({ base: await api<Profile>('GET', '/api/me') })
     } catch (e) {
-      if (e instanceof ApiError && e.status === 401) { signOutLocal(); toast('Sesi berakhir. Silakan masuk lagi.') }
+      if (e instanceof ApiError && e.status === 401) { signOutLocal(); toast(tr`Sesi berakhir. Silakan masuk lagi.`) }
       else if (!(e instanceof ApiError)) set({ net: 'offline' })
     } finally { syncing = null }
   })())
@@ -139,13 +143,13 @@ export async function loginGoogle() {
 export async function finishGoogle(code: string) {
   const verifier = localStorage.getItem('chessone.verifier')
   localStorage.removeItem('chessone.verifier')
-  if (!verifier || code === 'gagal') return toast('Login Google dibatalkan atau gagal. Coba lagi.')
+  if (!verifier || code === 'gagal') return toast(tr`Login Google dibatalkan atau gagal. Coba lagi.`)
   try {
     const r = await api<{ token: string; profile: Profile }>('POST', '/api/auth/exchange', { code, verifier }, 70000)
     set({ token: r.token, base: r.profile, patch: {}, net: 'online' })
     await sync()
-    toast(`Selamat datang, ${r.profile.name}!`)
-  } catch (e) { toast(e instanceof ApiError ? e.message : 'Tidak bisa menghubungi server.') }
+    toast(tr`Selamat datang, ${r.profile.name}!`)
+  } catch (e) { toast(e instanceof ApiError ? e.message : tr`Tidak bisa menghubungi server.`) }
 }
 export interface Session { token: string; profile: Profile; fresh?: boolean }
 export const sendCode = (email: string) => api('POST', '/api/auth/email', { email }, 70000)

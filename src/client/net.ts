@@ -1,3 +1,4 @@
+import { fromServer, tr } from './lang'
 import { useSyncExternalStore } from 'react'
 import type { ClientMsg, GameView, Seat, Seek, ServerMsg } from '../shared/protocol'
 import type { Gain, Mode } from '../shared/progress'
@@ -94,7 +95,7 @@ export function connect() {
     // Room tetap terbuka di server; kode dan yang menunggu dipulihkan setelah tersambung lagi.
     if (stay && lobby.wait) outbox.push({ t: 'join', code: lobby.wait.code })
     set({ link: 'off', queue: null, seeks: [], dare: null, invite: null, ...(!stay && { room: null, wait: null }) })
-    if (e.code === 4000) { wanted = false; outbox = []; set({ game: null }); return toast('ChessOne dibuka di perangkat atau tab lain.') }
+    if (e.code === 4000) { wanted = false; outbox = []; set({ game: null }); return toast(tr`ChessOne dibuka di perangkat atau tab lain.`) }
     if (e.code === 4001) { wanted = false; outbox = []; return }
     if (wanted) setTimeout(() => { if (wanted) connect() }, Math.min(8000, 500 * 2 ** tries++))
   }
@@ -124,14 +125,14 @@ function receive(m: ServerMsg) {
     case 'waiting': return set({ wait: { name: m.name, minutes: m.minutes, code: joining }, queue: null, room: null, dare: null })
     case 'challenging': return set({ dare: { name: m.name, minutes: m.minutes }, queue: null, room: null })
     case 'challenged': return set({ invite: { from: m.from, seat: m.seat, minutes: m.minutes } })
-    case 'withdrawn': if (lobby.invite?.from === m.from) { set({ invite: null }); toast('Tantangannya sudah dibatalkan') } return
-    case 'cup': set({ cups: lobby.cups + 1 }); if (m.text) toast(m.text); return
-    case 'social': set({ social: lobby.social + 1 }); if (m.text) toast(m.text); return
+    case 'withdrawn': if (lobby.invite?.from === m.from) { set({ invite: null }); toast(tr`Tantangannya sudah dibatalkan`) } return
+    case 'cup': set({ cups: lobby.cups + 1 }); if (m.text) toast(fromServer(m.text)); return
+    case 'social': set({ social: lobby.social + 1 }); if (m.text) toast(fromServer(m.text)); return
     case 'idle': return set({ queue: null, room: null, wait: null, dare: null })
     case 'game': return set({ game: { ...m.game, at: Date.now() }, queue: null, room: null, wait: null, dare: null, invite: null, ...(m.game.id !== lobby.game?.id && { gain: null, emote: null }) })
     case 'result': setServerProfile(m.profile); if (lobby.game?.id === m.id) set({ gain: m.gain }); return
     case 'emote': return set({ emote: { n: m.n, at: Date.now() } })
-    case 'error': if (lobby.wait) set({ wait: null }); return toast(m.text)
+    case 'error': if (lobby.wait) set({ wait: null }); return toast(fromServer(m.text))
   }
 }
 export function search(mode: Mode, minutes = 0) { connect(); send({ t: 'queue', mode, minutes }) }

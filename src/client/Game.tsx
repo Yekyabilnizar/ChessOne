@@ -1,3 +1,4 @@
+import { lang, tr } from './lang'
 import { Chess, type Move } from 'chess.js'
 import { useCallback, useEffect, useMemo, useRef, useState, type CSSProperties, type ReactNode } from 'react'
 import { BOT_LEVELS } from '../shared/engine'
@@ -53,13 +54,13 @@ function Side({ s, moves, turn, skin, at }: { at: 'foe-seat' | 'my-seat'; s: Sid
       <div className="who"><b>{s.name}</b><small>{s.sub}</small></div>
       <div className="taken">{taken.map((t, i) => <img key={i} alt="" src={pieceUri(t, other(s.color), skin)} />)}{lead > 0 && <em>+{lead}</em>}</div>
       {s.clock !== undefined && <time className={s.clock < 30000 ? 'low' : ''}>{fmt(s.clock)}</time>}
-      {s.busy && <span className="dots" aria-label="sedang berpikir"><i /><i /><i /></span>}
+      {s.busy && <span className="dots" aria-label={tr`sedang berpikir`}><i /><i /><i /></span>}
     </div>
   )
 }
 const fmt = (ms: number) => {
   const s = Math.max(0, ms) / 1000
-  return s < 10 ? s.toFixed(1).replace('.', ',') : `${Math.floor(Math.ceil(s) / 60)}:${String(Math.ceil(s) % 60).padStart(2, '0')}`
+  return s < 10 ? s.toFixed(1).replace('.', lang === 'id' ? ',' : '.') : `${Math.floor(Math.ceil(s) / 60)}:${String(Math.ceil(s) % 60).padStart(2, '0')}`
 }
 
 interface LayoutProps {
@@ -92,11 +93,11 @@ function Layout(p: LayoutProps) {
   return (
     <main className={`game arena-of-${p.look}`} style={{ '--scene': `url("${artUrl(`latar-${profile?.scene || 'senja'}`)}")` } as CSSProperties}>
       <header className="game-top">
-        <button type="button" className="round" aria-label="Keluar" onClick={p.onExit}><Icon n="left" /></button>
+        <button type="button" className="round" aria-label={tr`Keluar`} onClick={p.onExit}><Icon n="left" /></button>
         <h1>{p.title}</h1>
-        {p.net != null && <small className={`signal ${p.net === 'putus' || p.net > 400 ? 'bad' : p.net > 180 ? 'mid' : ''}`}>{p.net === 'putus' ? 'Menyambung…' : `${p.net} ms`}</small>}
+        {p.net != null && <small className={`signal ${p.net === 'putus' || p.net > 400 ? 'bad' : p.net > 180 ? 'mid' : ''}`}>{p.net === 'putus' ? tr`Menyambung…` : `${p.net} ms`}</small>}
         <MusicButton />
-        <button type="button" className="round" aria-label={sound ? 'Matikan suara' : 'Nyalakan suara'} onClick={toggleSound}><Icon n={sound ? 'sound' : 'mute'} /></button>
+        <button type="button" className="round" aria-label={sound ? tr`Matikan suara` : tr`Nyalakan suara`} onClick={toggleSound}><Icon n={sound ? 'sound' : 'mute'} /></button>
       </header>
       <Side at="foe-seat" s={p.top} moves={p.moves} turn={turn === p.top.color} skin={p.pieces} />
       <div className="table"><Board chess={shown.chess} moves={shown.moves} skin={p.skin} pieces={p.pieces} flip={p.bottom.color === 'b'} movable={ply === null ? p.movable : null} hint={ply === null ? p.hint : null} onMove={p.onMove} /></div>
@@ -105,18 +106,18 @@ function Layout(p: LayoutProps) {
       <aside className="panel">
         {p.below}
         {!p.bare && <div className="moves">
-          <div className="sheet-head" aria-hidden><b /><span><i />Putih</span><span className="b"><i />Hitam</span></div>
+          <div className="sheet-head" aria-hidden><b /><span><i />{tr`Putih`}</span><span className="b"><i />{tr`Hitam`}</span></div>
           <ol ref={list}>
-            {p.moves.length === 0 && <li className="none">Langkah akan tercatat di sini</li>}
+            {p.moves.length === 0 && <li className="none">{tr`Langkah akan tercatat di sini`}</li>}
             {p.moves.map((m, i) => <li key={i}>{i % 2 === 0 && <i>{i / 2 + 1}</i>}<button type="button" aria-current={n === i + 1} onClick={() => go(i + 1)}>{m.san}</button></li>)}
           </ol>
-          <div className="nav"><button type="button" aria-label="Langkah sebelumnya" disabled={n === 0} onClick={() => go(n - 1)}><Icon n="left" /></button><button type="button" aria-label="Langkah berikutnya" disabled={ply === null} onClick={() => go(n + 1)}><Icon n="right" /></button></div>
+          <div className="nav"><button type="button" aria-label={tr`Langkah sebelumnya`} disabled={n === 0} onClick={() => go(n - 1)}><Icon n="left" /></button><button type="button" aria-label={tr`Langkah berikutnya`} disabled={ply === null} onClick={() => go(n + 1)}><Icon n="right" /></button></div>
         </div>}
         <div className="actions">{p.actions}</div>
       </aside>
       {intro && p.top.big && p.bottom.big && <div className="versus" aria-hidden>
         <div><Big n={p.bottom.big} /><b>{p.bottom.name}</b><small>{p.bottom.sub}</small></div>
-        <strong>VS</strong>
+        <strong>{tr`VS`}</strong>
         <div><Big n={p.top.big} /><b>{p.top.name}</b><small>{p.top.sub}</small></div>
       </div>}
       {p.children}
@@ -147,7 +148,7 @@ export function LocalGame({ setup, resume, onExit, onAgain }: { setup: LocalSetu
   const [over, setOver] = useState<Over | null>(null)
   const [card, setCard] = useState(false)
   const [ask, setAsk] = useState(false)
-  const [say, setSay] = useState(setup.kind === 'duo' ? 'Putih jalan lebih dulu. Selamat bertanding.' : 'Selamat bertanding. Kuasai pusat papan sejak awal.')
+  const [say, setSay] = useState(setup.kind === 'duo' ? tr`Putih jalan lebih dulu. Selamat bertanding.` : tr`Selamat bertanding. Kuasai pusat papan sejak awal.`)
   const [mood, setMood] = useState<Mood>('halo')
   const { chess, moves } = useMemo(() => replay(ucis), [ucis])
   const bot = setup.kind === 'bot', lvl = BOT_LEVELS[setup.level - 1], you = setup.color
@@ -163,7 +164,7 @@ export function LocalGame({ setup, resume, onExit, onAgain }: { setup: LocalSetu
     })
     setOver({ result, winner, reason, mode: 'classic', gain, replay: result && !gain?.void ? `${id}.${me.id}` : null })
     setMood(result === 'win' ? 'sedih' : result === 'loss' ? 'senang' : 'santai')
-    setSay(result === 'win' ? 'Permainan yang bagus. Kamu pantas menang.' : result === 'loss' ? 'Kali ini aku unggul. Tinjau langkahmu, lalu coba lagi.' : result === 'draw' ? 'Seri. Pertandingan yang seimbang.' : 'Pertandingan selesai.')
+    setSay(result === 'win' ? tr`Permainan yang bagus. Kamu pantas menang.` : result === 'loss' ? tr`Kali ini aku unggul. Tinjau langkahmu, lalu coba lagi.` : result === 'draw' ? tr`Seri. Pertandingan yang seimbang.` : tr`Pertandingan selesai.`)
     play(result === 'loss' ? 'lose' : 'win')
     setTimeout(() => setCard(true), 1400)
   }, [bot, you, setup.level, lvl.name, me.id])
@@ -178,10 +179,10 @@ export function LocalGame({ setup, resume, onExit, onAgain }: { setup: LocalSetu
     if (end) return finish(end.winner, end.reason, next)
     if (!bot) return
     const mine = m.color === you
-    if (c.inCheck()) { setMood(mine ? 'kaget' : 'senang'); setSay(mine ? pick(['Skak yang bagus.', 'Rajaku terancam.']) : pick(['Skak. Amankan rajamu.', 'Skak.'])) }
-    else if (m.captured && WORTH[m.captured] >= 3) { setMood(mine ? 'sedih' : 'senang'); setSay(mine ? pick(['Pertukaran yang bagus untukmu.', 'Aku kehilangan perwira.']) : pick(['Perwiramu tidak terlindungi.', 'Aku unggul materi di sini.'])) }
-    else if (mine) { setMood('pikir'); setSay(pick(['Aku hitung dulu variasinya.', 'Langkah yang menarik.', 'Sedang menganalisis posisi.'])) }
-    else { setMood('santai'); setSay(pick(['Giliranmu.', 'Periksa dulu ancamannya.', 'Bagaimana rencanamu?'])) }
+    if (c.inCheck()) { setMood(mine ? 'kaget' : 'senang'); setSay(mine ? pick([tr`Skak yang bagus.`, tr`Rajaku terancam.`]) : pick([tr`Skak. Amankan rajamu.`, tr`Skak.`])) }
+    else if (m.captured && WORTH[m.captured] >= 3) { setMood(mine ? 'sedih' : 'senang'); setSay(mine ? pick([tr`Pertukaran yang bagus untukmu.`, tr`Aku kehilangan perwira.`]) : pick([tr`Perwiramu tidak terlindungi.`, tr`Aku unggul materi di sini.`])) }
+    else if (mine) { setMood('pikir'); setSay(pick([tr`Aku hitung dulu variasinya.`, tr`Langkah yang menarik.`, tr`Sedang menganalisis posisi.`])) }
+    else { setMood('santai'); setSay(pick([tr`Giliranmu.`, tr`Periksa dulu ancamannya.`, tr`Bagaimana rencanamu?`])) }
   }, [bot, you, finish])
 
   useEffect(() => { if (!over && ucis.length) keep({ setup, moves: ucis, hints }) }, [ucis, hints, over, setup])
@@ -201,28 +202,28 @@ export function LocalGame({ setup, resume, onExit, onAgain }: { setup: LocalSetu
 
   const undo = () => {
     const back = bot ? (chess.turn() === you ? 2 : 1) : 1
-    setHint(null); setUcis(ucis.slice(0, Math.max(0, ucis.length - back))); setMood('santai'); setSay('Langkah diulang.')
+    setHint(null); setUcis(ucis.slice(0, Math.max(0, ucis.length - back))); setMood('santai'); setSay(tr`Langkah diulang.`)
   }
   const help = async () => {
     setHints(hints - 1)
     const at = ucis
     const m = await think(chess.fen(), moves.map((x) => x.before), 4)
-    if (m && live.current === at) { setHint(m); setSay('Coba petak yang menyala.') }
+    if (m && live.current === at) { setHint(m); setSay(tr`Coba petak yang menyala.`) }
   }
   const strict = bot && setup.level === 5
-  const mine: SideInfo = { big: bot ? bigFor(me.cp, you) : 'jati-wn', color: you, name: bot ? me.name : you === 'w' ? 'Putih' : 'Hitam', sub: bot ? `Level ${levelOf(me.xp)}` : 'Pemain 1', avatar: bot ? <Medal cp={me.cp} frame={me.frame} /> : <img src={pieceUri('k', you, setOf(me))} alt="" /> }
-  const foe: SideInfo = { big: bot ? (you === 'w' ? 'jati-bk' : 'majapahit-wk') : 'bima-bn', color: other(you), name: bot ? `${mascotOf(getState().profile).name} ${lvl.name}` : 'Hitam', sub: bot ? `Tingkat ${setup.level} dari 5` : 'Pemain 2', avatar: bot ? <Jaka frame="wajah" mood={mood} /> : <img src={pieceUri('k', other(you), setOf(me))} alt="" />, busy: thinking }
+  const mine: SideInfo = { big: bot ? bigFor(me.cp, you) : 'jati-wn', color: you, name: bot ? me.name : you === 'w' ? tr`Putih` : tr`Hitam`, sub: bot ? tr`Level ${levelOf(me.xp)}` : tr`Pemain 1`, avatar: bot ? <Medal cp={me.cp} frame={me.frame} /> : <img src={pieceUri('k', you, setOf(me))} alt="" /> }
+  const foe: SideInfo = { big: bot ? (you === 'w' ? 'jati-bk' : 'majapahit-wk') : 'bima-bn', color: other(you), name: bot ? `${mascotOf(getState().profile).name} ${lvl.name}` : tr`Hitam`, sub: bot ? tr`Tingkat ${setup.level} dari 5` : tr`Pemain 2`, avatar: bot ? <Jaka frame="wajah" mood={mood} /> : <img src={pieceUri('k', other(you), setOf(me))} alt="" />, busy: thinking }
   const myTurn = !over && (!bot || chess.turn() === you)
   return (
-    <Layout look="classic" title={bot ? 'Classic lawan komputer' : 'Dua pemain'} chess={chess} moves={moves} skin={me.board} pieces={setOf(me)} bottom={mine} top={foe} movable={myTurn ? chess.turn() : null} hint={hint}
+    <Layout look="classic" title={bot ? tr`Classic lawan komputer` : tr`Dua pemain`} chess={chess} moves={moves} skin={me.board} pieces={setOf(me)} bottom={mine} top={foe} movable={myTurn ? chess.turn() : null} hint={hint}
       onMove={push} mood={mood} say={say} over={!!over} onExit={onExit}
-      actions={over ? <Act icon="cup" onClick={() => setCard(true)}>Lihat hasil</Act> : <>
-        {!strict && <Act icon="undo" onClick={undo} disabled={!myTurn || ucis.length < (bot ? 2 : 1)}>Ulangi</Act>}
-        {bot && !strict && <Act icon="bulb" onClick={help} disabled={!myTurn || hints < 1}>Petunjuk {hints}</Act>}
-        <Act icon="flag" onClick={() => setAsk(true)} disabled={ucis.length < 1}>Menyerah</Act>
+      actions={over ? <Act icon="cup" onClick={() => setCard(true)}>{tr`Lihat hasil`}</Act> : <>
+        {!strict && <Act icon="undo" onClick={undo} disabled={!myTurn || ucis.length < (bot ? 2 : 1)}>{tr`Ulangi`}</Act>}
+        {bot && !strict && <Act icon="bulb" onClick={help} disabled={!myTurn || hints < 1}>{tr`Petunjuk ${hints}`}</Act>}
+        <Act icon="flag" onClick={() => setAsk(true)} disabled={ucis.length < 1}>{tr`Menyerah`}</Act>
       </>}>
-      {ask && <Confirm title="Menyerah?" text={bot ? 'Pertandingan ini akan tercatat sebagai kekalahan.' : `${chess.turn() === 'w' ? 'Putih' : 'Hitam'} menyerah dan lawannya menang.`} yes="Menyerah" onNo={() => setAsk(false)} onYes={() => { setAsk(false); finish(bot ? other(you) : other(chess.turn()), 'resign', ucis) }} />}
-      {over && card && <ResultCard over={over} onClose={() => setCard(false)} onHome={onExit} again={{ label: 'Main lagi', run: onAgain }} />}
+      {ask && <Confirm title={tr`Menyerah?`} text={bot ? tr`Pertandingan ini akan tercatat sebagai kekalahan.` : tr`${chess.turn() === 'w' ? tr`Putih` : tr`Hitam`} menyerah dan lawannya menang.`} yes={tr`Menyerah`} onNo={() => setAsk(false)} onYes={() => { setAsk(false); finish(bot ? other(you) : other(chess.turn()), 'resign', ucis) }} />}
+      {over && card && <ResultCard over={over} onClose={() => setCard(false)} onHome={onExit} again={{ label: tr`Main lagi`, run: onAgain }} />}
     </Layout>
   )
 }
@@ -232,19 +233,19 @@ const START = new Chess()
 /** Papan sudah tertata dan pemain langsung duduk di room; pertandingan mulai sendiri begitu temannya masuk. */
 export function RoomPage({ onLeave }: { onLeave: () => void }) {
   const { profile } = useStore(), { room, wait, link } = useLobby(), me = profile!, at = room ?? wait!, mins = at.minutes * 60000
-  const copy = (text: string, ok: string) => navigator.clipboard.writeText(text).then(() => toast(ok), () => toast('Tidak bisa menyalin. Salin kodenya manual.'))
+  const copy = (text: string, ok: string) => navigator.clipboard.writeText(text).then(() => toast(ok), () => toast(tr`Tidak bisa menyalin. Salin kodenya manual.`))
   const share = () => {
-    const url = `${serverUrl}/#gabung=${at.code}`, text = `Main catur ${at.minutes} menit denganku di ChessOne. Kode: ${at.code}`
+    const url = `${serverUrl}/#gabung=${at.code}`, text = tr`Main catur ${at.minutes} menit denganku di ChessOne. Kode: ${at.code}`
     if (navigator.share && (native || matchMedia('(pointer: coarse)').matches)) navigator.share({ title: 'ChessOne', text, url }).catch(() => {})
-    else void copy(`${text} ${url}`, 'Undangan disalin. Tempel di chat temanmu.')
+    else void copy(`${text} ${url}`, tr`Undangan disalin. Tempel di chat temanmu.`)
   }
-  const say = link !== 'on' ? 'Menyambungkan lagi. Kodenya tetap berlaku.' : room ? 'Kita tunggu temanmu di sini. Papannya jalan sendiri begitu dia masuk.' : `Kodenya benar. ${wait!.name} sedang tidak membuka ChessOne, minta dia membukanya lagi.`
+  const say = link !== 'on' ? tr`Menyambungkan lagi. Kodenya tetap berlaku.` : room ? tr`Kita tunggu temanmu di sini. Papannya jalan sendiri begitu dia masuk.` : tr`Kodenya benar. ${wait!.name} sedang tidak membuka ChessOne, minta dia membukanya lagi.`
   return (
-    <Layout look="classic" title={room ? 'Room kamu' : `Room ${wait!.name}`} chess={START} moves={[]} skin={me.board} pieces={setOf(me)} movable={null} onMove={() => {}} mood={room ? 'santai' : 'pikir'} say={say} over={false} bare onExit={onLeave}
-      bottom={{ color: 'w', name: me.name, sub: `Level ${levelOf(me.xp)}`, avatar: <Medal cp={me.cp} frame={me.frame} />, clock: mins }}
-      top={{ color: 'b', name: room ? 'Menunggu teman' : wait!.name, sub: room ? 'Kursi ini kosong' : 'Sedang tidak online', avatar: <Icon n="user" />, clock: mins }}
-      below={room && <section className="invite"><h2>Undang temanmu</h2><output>{room.code}</output><button type="button" className="btn gold wide" onClick={share}><Icon n="share" />Bagikan undangan</button><p>Temanmu cukup membuka tautannya, atau memasukkan kode ini di Classic, Undang teman.</p></section>}
-      actions={<>{room && <Act icon="copy" onClick={() => void copy(room.code, 'Kode disalin')}>Salin kode</Act>}<Act icon="close" onClick={cancelLobby}>{room ? 'Tutup room' : 'Batalkan'}</Act></>} />
+    <Layout look="classic" title={room ? tr`Room kamu` : tr`Room ${wait!.name}`} chess={START} moves={[]} skin={me.board} pieces={setOf(me)} movable={null} onMove={() => {}} mood={room ? 'santai' : 'pikir'} say={say} over={false} bare onExit={onLeave}
+      bottom={{ color: 'w', name: me.name, sub: tr`Level ${levelOf(me.xp)}`, avatar: <Medal cp={me.cp} frame={me.frame} />, clock: mins }}
+      top={{ color: 'b', name: room ? tr`Menunggu teman` : wait!.name, sub: room ? tr`Kursi ini kosong` : tr`Sedang tidak online`, avatar: <Icon n="user" />, clock: mins }}
+      below={room && <section className="invite"><h2>{tr`Undang temanmu`}</h2><output>{room.code}</output><button type="button" className="btn gold wide" onClick={share}><Icon n="share" />{tr`Bagikan undangan`}</button><p>{tr`Temanmu cukup membuka tautannya, atau memasukkan kode ini di Classic, Undang teman.`}</p></section>}
+      actions={<>{room && <Act icon="copy" onClick={() => void copy(room.code, tr`Kode disalin`)}>{tr`Salin kode`}</Act>}<Act icon="close" onClick={cancelLobby}>{room ? tr`Tutup room` : tr`Batalkan`}</Act></>} />
   )
 }
 
@@ -278,35 +279,35 @@ export function OnlineGame({ onExit, onRequeue }: { onExit: () => void; onRequeu
   }, [sent])
   useEffect(() => { if (g.over) return; const t = setInterval(() => tick((n) => n + 1), 200); return () => clearInterval(t) }, [g.over])
   useEffect(() => { setCard(false); if (!g.over) return; play(g.over.winner === other(you) ? 'lose' : 'win'); const t = setTimeout(() => setCard(true), 1400); return () => clearTimeout(t) }, [!!g.over, g.id])
-  useEffect(() => { if (!emote) return; setBubble(EMOTES[emote.n]); const t = setTimeout(() => setBubble(null), 3500); return () => clearTimeout(t) }, [emote])
+  useEffect(() => { if (!emote) return; setBubble(tr(EMOTES[emote.n])); const t = setTimeout(() => setBubble(null), 3500); return () => clearTimeout(t) }, [emote])
 
   const turn = chess.turn()
   const clock = (c: Color) => g.clocks[c] - (!g.over && c === (g.moves.length % 2 ? 'b' : 'w') ? Date.now() - g.at : 0)
   const result: Result | null = g.over && (g.over.winner === null ? 'draw' : g.over.winner === you ? 'win' : 'loss')
-  const say = link !== 'on' ? 'Koneksi terputus. Menyambungkan lagi…'
-    : result === 'win' ? 'Kemenangan yang bagus.' : result === 'loss' ? 'Tinjau langkahmu, lalu coba lagi.' : result === 'draw' ? 'Seri. Pertandingan yang seimbang.'
-    : g.opponentAway ? 'Lawanmu terputus. Tunggu sebentar, kamu menang bila dia tidak kembali.'
-    : chess.inCheck() && turn === you ? 'Rajamu diskak!' : turn === you ? 'Giliranmu. Lihat dulu ancamannya.' : 'Lawan sedang berpikir…'
+  const say = link !== 'on' ? tr`Koneksi terputus. Menyambungkan lagi…`
+    : result === 'win' ? tr`Kemenangan yang bagus.` : result === 'loss' ? tr`Tinjau langkahmu, lalu coba lagi.` : result === 'draw' ? tr`Seri. Pertandingan yang seimbang.`
+    : g.opponentAway ? tr`Lawanmu terputus. Tunggu sebentar, kamu menang bila dia tidak kembali.`
+    : chess.inCheck() && turn === you ? tr`Rajamu diskak!` : turn === you ? tr`Giliranmu. Lihat dulu ancamannya.` : tr`Lawan sedang berpikir…`
   const mood: Mood = link !== 'on' ? 'kaget' : result ? (result === 'loss' ? 'sedih' : 'senang') : chess.inCheck() ? 'kaget' : turn === you ? 'santai' : 'pikir'
-  const seat = (s: typeof me, c: Color): SideInfo => ({ big: bigFor(s.cp, c), color: c, name: s.name, sub: s.bot ? `Bot tingkat ${s.level}` : `Level ${s.level}${g.mode === 'ranked' ? `, ${s.cp} CP` : ''}`, avatar: s.bot ? <Jaka frame="wajah" mood={mood === 'sedih' ? 'senang' : 'santai'} /> : <Medal cp={s.cp} color={c} />, clock: clock(c) })
+  const seat = (s: typeof me, c: Color): SideInfo => ({ big: bigFor(s.cp, c), color: c, name: s.name, sub: s.bot ? tr`Bot tingkat ${s.level}` : tr`Level ${s.level}${g.mode === 'ranked' ? `, ${s.cp} CP` : ''}`, avatar: s.bot ? <Jaka frame="wajah" mood={mood === 'sedih' ? 'senang' : 'santai'} /> : <Medal cp={s.cp} color={c} />, clock: clock(c) })
   const exit = () => (g.over ? (leaveGame(), onExit()) : setAsk(true))
-  const rematchLabel = g.rematch.offeredBy === you ? 'Menunggu lawan…' : g.rematch.offeredBy ? 'Terima tanding ulang' : 'Tanding ulang'
+  const rematchLabel = g.rematch.offeredBy === you ? tr`Menunggu lawan…` : g.rematch.offeredBy ? tr`Terima tanding ulang` : tr`Tanding ulang`
   return (
-    <Layout look={g.cup ? 'ranked' : g.mode} title={g.cup ? g.cup.name : g.mode === 'ranked' ? 'Ranked' : 'Classic online'} chess={chess} moves={moves} skin={profile!.board} pieces={setOf(profile!)} bottom={seat(me, you)} top={seat(foe, other(you))}
+    <Layout look={g.cup ? 'ranked' : g.mode} title={g.cup ? g.cup.name : g.mode === 'ranked' ? 'Ranked' : tr`Classic online`} chess={chess} moves={moves} skin={profile!.board} pieces={setOf(profile!)} bottom={seat(me, you)} top={seat(foe, other(you))}
       movable={!g.over && turn === you ? you : null} net={g.over ? undefined : link === 'on' ? ping : 'putus'} onMove={(u) => { setSent({ id: g.id, uci: u, ply: g.moves.length, epoch }); send({ t: 'move', id: g.id, uci: u }) }} mood={mood} say={say} over={!!g.over} onExit={exit}
       below={<>
         {bubble && <p className="emote"><b>{foe.name}</b> {bubble}</p>}
-        {g.drawOffer === other(you) && !g.over && <div className="offer"><span>{foe.name} menawarkan seri</span><button type="button" onClick={() => send({ t: 'draw' })}>Terima</button><button type="button" onClick={() => send({ t: 'nodraw' })}>Tolak</button></div>}
-        {talk && <div className="talk">{EMOTES.map((e, i) => <button key={e} type="button" onClick={() => { send({ t: 'emote', n: i }); setTalk(false); toast(`Terkirim: ${e}`) }}>{e}</button>)}</div>}
+        {g.drawOffer === other(you) && !g.over && <div className="offer"><span>{tr`${foe.name} menawarkan seri`}</span><button type="button" onClick={() => send({ t: 'draw' })}>{tr`Terima`}</button><button type="button" onClick={() => send({ t: 'nodraw' })}>{tr`Tolak`}</button></div>}
+        {talk && <div className="talk">{EMOTES.map((e, i) => <button key={e} type="button" onClick={() => { send({ t: 'emote', n: i }); setTalk(false); toast(tr`Terkirim: ${tr(e)}`) }}>{tr(e)}</button>)}</div>}
       </>}
-      actions={g.over ? <Act icon="cup" onClick={() => setCard(true)}>Lihat hasil</Act> : <>
-        {!foe.bot && <Act icon="chat" onClick={() => setTalk(!talk)}>Sapa</Act>}
-        {!foe.bot && <Act icon="shake" onClick={() => send({ t: 'draw' })} disabled={g.drawOffer === you || g.moves.length < 2}>{g.drawOffer === you ? 'Ditawarkan' : 'Seri'}</Act>}
-        <Act icon="flag" onClick={() => setAsk(true)}>Menyerah</Act>
+      actions={g.over ? <Act icon="cup" onClick={() => setCard(true)}>{tr`Lihat hasil`}</Act> : <>
+        {!foe.bot && <Act icon="chat" onClick={() => setTalk(!talk)}>{tr`Sapa`}</Act>}
+        {!foe.bot && <Act icon="shake" onClick={() => send({ t: 'draw' })} disabled={g.drawOffer === you || g.moves.length < 2}>{g.drawOffer === you ? tr`Ditawarkan` : tr`Seri`}</Act>}
+        <Act icon="flag" onClick={() => setAsk(true)}>{tr`Menyerah`}</Act>
       </>}>
-      {ask && !g.over && <Confirm title="Menyerah?" text={g.mode === 'ranked' ? 'Kamu akan kalah dan kehilangan Chess Point.' : 'Pertandingan ini akan tercatat sebagai kekalahan.'} yes="Menyerah" onNo={() => setAsk(false)} onYes={() => { setAsk(false); send({ t: 'resign' }) }} />}
+      {ask && !g.over && <Confirm title={tr`Menyerah?`} text={g.mode === 'ranked' ? tr`Kamu akan kalah dan kehilangan Chess Point.` : tr`Pertandingan ini akan tercatat sebagai kekalahan.`} yes={tr`Menyerah`} onNo={() => setAsk(false)} onYes={() => { setAsk(false); send({ t: 'resign' }) }} />}
       {g.over && card && <ResultCard over={{ result, winner: g.over.winner, reason: g.over.reason, mode: g.mode, gain, replay: gain && !gain.void ? `${g.id}.${profile!.id}` : null }} onClose={() => setCard(false)} onHome={() => { leaveGame(); onExit() }}
-        again={g.cup ? { label: 'Ke turnamen', run: () => { const c = g.cup!.id; leaveGame(); onExit(); location.hash = `turnamen=${c}` } } : g.rematch.possible ? { label: rematchLabel, disabled: g.rematch.offeredBy === you, run: () => send({ t: 'rematch' }) } : { label: g.mode === 'ranked' ? 'Cari lawan lagi' : 'Cari lawan baru', run: () => { leaveGame(); cancelLobby(); onRequeue() } }} />}
+        again={g.cup ? { label: tr`Ke turnamen`, run: () => { const c = g.cup!.id; leaveGame(); onExit(); location.hash = `turnamen=${c}` } } : g.rematch.possible ? { label: rematchLabel, disabled: g.rematch.offeredBy === you, run: () => send({ t: 'rematch' }) } : { label: g.mode === 'ranked' ? tr`Cari lawan lagi` : tr`Cari lawan baru`, run: () => { leaveGame(); cancelLobby(); onRequeue() } }} />}
     </Layout>
   )
 }

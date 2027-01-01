@@ -26,7 +26,7 @@ function knock(freq: number, at: number, len: number, vol: number) {
   src.connect(band).connect(g).connect(ctx!.destination)
   src.start(ctx!.currentTime + at)
 }
-/** Laras pelog yang sama dengan musiknya (scripts/musik.py), supaya setiap bunyi jatuh pada nada yang cocok. 0 = D4, 5 = D5. */
+/** Nada pelog; semuanya juga ada di Bes mayor, tangga nada musiknya (scripts/musik.py). 0 = D4, 5 = D5. */
 const nada = (i: number) => 293.66 * 2 ** (([0, 120, 265, 675, 790][((i % 5) + 5) % 5] + 1200 * Math.floor(i / 5)) / 1200)
 /** Bilah perunggu seperti gender pada musiknya. */
 function bilah(i: number, at: number, len: number, vol: number) {
@@ -54,10 +54,10 @@ export function musicBus() {
   if (!bus) { bus = c.createGain(); bus.connect(c.destination) }
   return bus
 }
-function duck(wait: number) {
+export function duck(wait: number, hold = 1.9) {
   if (!bus) return
   const g = bus.gain, t = ctx!.currentTime + wait
-  g.cancelScheduledValues(t); g.setTargetAtTime(0.35, t, 0.06); g.setTargetAtTime(1, t + 1.9, 0.7)
+  g.cancelScheduledValues(t); g.setTargetAtTime(0.35, t, 0.06); g.setTargetAtTime(1, t + hold, 0.7)
 }
 export function play(name: keyof typeof SOUNDS, wait = 0) {
   if (!getState().sound) return

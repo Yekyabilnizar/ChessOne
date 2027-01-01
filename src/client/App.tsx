@@ -1,3 +1,4 @@
+import { tr } from './lang'
 import { Fragment, useEffect, useState } from 'react'
 import { BOT_LEVELS } from '../shared/engine'
 import { cleanName, mascotOf, SUITS, type Color, type Mode } from '../shared/progress'
@@ -17,11 +18,13 @@ import { Replay } from './Replay'
 import { useFriendSync, useFriends } from './social'
 import { initMusic, playScene, syncMusic } from './music'
 import { play } from './sound'
+import { LangPicker } from './Settings'
+import { hush } from './voice'
 import { finishGoogle, getState, loginGoogle, loginGuest, toast, useStore } from './store'
 import { Big, bigTier, GoogleG, Icon, Medal, Modal, Segments } from './ui'
 import { Wardrobe } from './Wardrobe'
 
-const TABS = [['main', 'Lobi', 'crown'], ['tekateki', 'Teka-teki', 'puzzle'], ['komunitas', 'Komunitas', 'users'], ['lemari', 'Lemari', 'hanger'], ['profil', 'Profil', 'user']] as const
+const TABS = [['main', tr`Lobi`, 'crown'], ['tekateki', tr`Teka-teki`, 'puzzle'], ['komunitas', tr`Komunitas`, 'users'], ['lemari', tr`Lemari`, 'hanger'], ['profil', tr`Profil`, 'user']] as const
 type Tab = (typeof TABS)[number][0]
 interface Route { tab: Tab; part: Part; open: string | null; replay: string | null }
 /** Alamat seperti #lemari, #teman, #turnamen=KODE, dan #putar=ID.PEMAIN. */
@@ -29,8 +32,8 @@ const routeNow = (): Route => {
   const [key, value] = location.hash.slice(1).split('='), part = PARTS.find((p) => p === key)
   return { tab: part ? 'komunitas' : TABS.find((t) => t[0] === key)?.[0] ?? 'main', part: part ?? 'turnamen', open: part === 'turnamen' && value ? value : null, replay: key === 'putar' && value ? value : null }
 }
-const SEEK_MINUTES: [number, string][] = [[0, 'Bebas'], ...CLASSIC_MINUTES.map((m): [number, string] => [m, `${m} menit`])]
-const MINUTES: [number, string][] = CLASSIC_MINUTES.map((m) => [m, `${m} menit`])
+const SEEK_MINUTES: [number, string][] = [[0, tr`Bebas`], ...CLASSIC_MINUTES.map((m): [number, string] => [m, tr`${m} menit`])]
+const MINUTES: [number, string][] = CLASSIC_MINUTES.map((m) => [m, tr`${m} menit`])
 
 function Login() {
   const { google, email, net } = useStore()
@@ -40,15 +43,16 @@ function Login() {
   return (
     <main className="login">
       <div className="login-box">
-        <h1 className="logo">ChessOne</h1>
-        <p>Catur klasik dan ranked, online maupun offline.</p>
+        <h1 className="logo">{tr`ChessOne`}</h1>
+        <p>{tr`Catur klasik dan ranked, online maupun offline.`}</p>
         {email && <EmailLogin onStep={setStep} />}
-        {step === 'email' && google && <button type="button" className="btn white wide" onClick={() => void loginGoogle()}><GoogleG />Masuk dengan Google</button>}
-        {!google && !email && <p className="fine">{!serverUrl ? 'Versi ini berjalan offline. Masuk sebagai tamu untuk mulai main.' : net === 'connecting' ? 'Menghubungi server untuk login email…' : net === 'offline' ? 'Kamu sedang offline. Login email tersedia saat tersambung.' : 'Login email belum dinyalakan di server ini.'}</p>}
+        {step === 'email' && google && <button type="button" className="btn white wide" onClick={() => void loginGoogle()}><GoogleG />{tr`Masuk dengan Google`}</button>}
+        {!google && !email && <p className="fine">{!serverUrl ? tr`Versi ini berjalan offline. Masuk sebagai tamu untuk mulai main.` : net === 'connecting' ? tr`Menghubungi server untuk login email…` : net === 'offline' ? tr`Kamu sedang offline. Login email tersedia saat tersambung.` : tr`Login email belum dinyalakan di server ini.`}</p>}
         {step === 'email' && <form className="asguest" onSubmit={(e) => { e.preventDefault(); if (ok) { setBusy(true); void loginGuest(ok) } }}>
-          <label htmlFor="guest">Atau main sebagai tamu</label>
-          <div className="join"><input id="guest" placeholder="Nama panggilanmu" value={name} maxLength={16} autoComplete="nickname" onChange={(e) => setName(e.target.value)} /><button type="submit" className={`btn ${email ? 'plain' : 'gold'}`} disabled={!ok || busy}>Mulai</button></div>
+          <label htmlFor="guest">{tr`Atau main sebagai tamu`}</label>
+          <div className="join"><input id="guest" placeholder={tr`Nama panggilanmu`} value={name} maxLength={16} autoComplete="nickname" onChange={(e) => setName(e.target.value)} /><button type="submit" className={`btn ${email ? 'plain' : 'gold'}`} disabled={!ok || busy}>{tr`Mulai`}</button></div>
         </form>}
+        <LangPicker />
       </div>
     </main>
   )
@@ -64,28 +68,28 @@ function ClassicSheet({ onClose, onLocal }: { onClose: () => void; onLocal: (s: 
   const [way, setWay] = useState<'bot' | 'duo' | 'online' | 'friend'>(net === 'online' ? 'online' : 'bot')
   const [level, setLevel] = useState(2), [color, setColor] = useState<Color | 'acak'>('acak'), [minutes, setMinutes] = useState<number>(10), [seek, setSeek] = useState<number>(0), [code, setCode] = useState('')
   const lvl = BOT_LEVELS[level - 1]
-  const ways = [['online', 'majapahit-wn', 'Cari lawan', 'Online'], ['friend', 'candi-wr', 'Undang teman', 'Pakai kode'], ['bot', 'jati-bk', 'Lawan komputer', 'Offline'], ['duo', 'pandan-wp', 'Dua pemain', 'Satu perangkat']] as const
+  const ways = [['online', 'majapahit-wn', tr`Cari lawan`, 'Online'], ['friend', 'candi-wr', tr`Undang teman`, tr`Pakai kode`], ['bot', 'jati-bk', tr`Lawan komputer`, 'Offline'], ['duo', 'pandan-wp', tr`Dua pemain`, tr`Satu perangkat`]] as const
   return (
     <Modal title="Classic" onClose={onClose}>
       <div className="ways">{ways.map(([id, piece, name, sub]) => <button key={id} type="button" aria-pressed={way === id} onClick={() => setWay(id)}><Big n={piece} /><b>{name}</b><small>{sub}</small></button>)}</div>
       {way === 'bot' && <>
-        <div className="foe"><Jaka mood={level > 3 ? 'pikir' : 'santai'} /><div><b>{lvl.name}</b><p>{lvl.blurb}</p><small>Tingkat {level} dari 5. Menang memberi {20 + 15 * level} XP.</small></div></div>
-        <div className="levels" role="group" aria-label="Kekuatan lawan">{BOT_LEVELS.map((l, i) => <button key={l.name} type="button" aria-pressed={level === i + 1} onClick={() => setLevel(i + 1)}><Big n={STRENGTH[i]} />{l.name}</button>)}</div>
-        <Segments label="Warna bidakmu" value={color} options={[['w', 'Putih'], ['acak', 'Acak'], ['b', 'Hitam']]} onChange={setColor} />
-        <button type="button" className="btn gold wide" onClick={() => onLocal({ kind: 'bot', level, color: color === 'acak' ? (Math.random() < 0.5 ? 'w' : 'b') : color })}>Mulai</button>
+        <div className="foe"><Jaka mood={level > 3 ? 'pikir' : 'santai'} /><div><b>{lvl.name}</b><p>{lvl.blurb}</p><small>{tr`Tingkat ${level} dari 5. Menang memberi ${20 + 15 * level} XP.`}</small></div></div>
+        <div className="levels" role="group" aria-label={tr`Kekuatan lawan`}>{BOT_LEVELS.map((l, i) => <button key={l.name} type="button" aria-pressed={level === i + 1} onClick={() => setLevel(i + 1)}><Big n={STRENGTH[i]} />{l.name}</button>)}</div>
+        <Segments label={tr`Warna bidakmu`} value={color} options={[['w', tr`Putih`], ['acak', tr`Acak`], ['b', tr`Hitam`]]} onChange={setColor} />
+        <button type="button" className="btn gold wide" onClick={() => onLocal({ kind: 'bot', level, color: color === 'acak' ? (Math.random() < 0.5 ? 'w' : 'b') : color })}>{tr`Mulai`}</button>
       </>}
-      {way === 'duo' && <><p>Bergantian di layar yang sama, tanpa internet. Mode ini tidak menambah XP.</p><button type="button" className="btn gold wide" onClick={() => onLocal({ kind: 'duo', level: 1, color: 'w' })}>Mulai</button></>}
-      {(way === 'online' || way === 'friend') && (net !== 'online' ? <Offline what="Main online" /> : <>
+      {way === 'duo' && <><p>{tr`Bergantian di layar yang sama, tanpa internet. Mode ini tidak menambah XP.`}</p><button type="button" className="btn gold wide" onClick={() => onLocal({ kind: 'duo', level: 1, color: 'w' })}>{tr`Mulai`}</button></>}
+      {(way === 'online' || way === 'friend') && (net !== 'online' ? <Offline what={tr`Main online`} /> : <>
         {way === 'online' ? <>
-          <Segments label="Waktu tiap pemain" value={seek} options={SEEK_MINUTES} onChange={setSeek} />
-          <p>{seek ? `Kamu dipasangkan dengan pemain yang juga mau main ${seek} menit.` : 'Kamu dipasangkan dengan siapa pun yang sedang mencari. Paling cepat dapat lawan.'}</p>
-          <button type="button" className="btn gold wide" onClick={() => { search('classic', seek); onClose() }}>Cari lawan</button>
+          <Segments label={tr`Waktu tiap pemain`} value={seek} options={SEEK_MINUTES} onChange={setSeek} />
+          <p>{seek ? tr`Kamu dipasangkan dengan pemain yang juga mau main ${seek} menit.` : tr`Kamu dipasangkan dengan siapa pun yang sedang mencari. Paling cepat dapat lawan.`}</p>
+          <button type="button" className="btn gold wide" onClick={() => { search('classic', seek); onClose() }}>{tr`Cari lawan`}</button>
         </> : <>
-          <Segments label="Waktu tiap pemain" value={minutes} options={MINUTES} onChange={setMinutes} />
-          <button type="button" className="btn gold wide" onClick={() => { connect(); send({ t: 'room', minutes }); onClose() }}>Buat kode baru</button>
+          <Segments label={tr`Waktu tiap pemain`} value={minutes} options={MINUTES} onChange={setMinutes} />
+          <button type="button" className="btn gold wide" onClick={() => { connect(); send({ t: 'room', minutes }); onClose() }}>{tr`Buat kode baru`}</button>
           <form onSubmit={(e) => { e.preventDefault(); connect(); send({ t: 'join', code }) }}>
-            <label htmlFor="code">Punya kode dari teman?</label>
-            <div className="join"><input id="code" className="code" placeholder="ABCDE" autoCapitalize="characters" autoComplete="off" value={code} onChange={(e) => setCode(tidy(e.target.value))} /><button type="submit" className="btn plain" disabled={code.trim().length !== 5}>Gabung</button></div>
+            <label htmlFor="code">{tr`Punya kode dari teman?`}</label>
+            <div className="join"><input id="code" className="code" placeholder="ABCDE" autoCapitalize="characters" autoComplete="off" value={code} onChange={(e) => setCode(tidy(e.target.value))} /><button type="submit" className="btn plain" disabled={code.trim().length !== 5}>{tr`Gabung`}</button></div>
           </form></>}
       </>)}
     </Modal>
@@ -96,9 +100,9 @@ function RankedSheet({ onClose }: { onClose: () => void }) {
   const { net, profile } = useStore()
   return (
     <Modal title="Ranked" onClose={onClose}>
-      <div className="stake"><Big n={bigTier(profile!.cp)} /><div><small>Chess Point yang dipertaruhkan</small><b>{profile!.cp}</b><p>Menang menambah CP, kalah menguranginya. Mengalahkan lawan yang lebih kuat memberi lebih banyak.</p></div></div>
-      <ul className="facts"><li><Icon n="bolt" />{RANKED_MINUTES} menit untuk tiap pemain</li><li><Icon n="star" />Menang 100 XP, seri 50, kalah 30</li><li><Icon n="board" />Papan baru terbuka di tiap tingkat dan tidak akan hilang</li></ul>
-      {net !== 'online' ? <Offline what="Ranked" /> : <button type="button" className="btn red wide" onClick={() => { search('ranked'); onClose() }}>Cari lawan</button>}
+      <div className="stake"><Big n={bigTier(profile!.cp)} /><div><small>{tr`Chess Point yang dipertaruhkan`}</small><b>{profile!.cp}</b><p>{tr`Menang menambah CP, kalah menguranginya. Mengalahkan lawan yang lebih kuat memberi lebih banyak.`}</p></div></div>
+      <ul className="facts"><li><Icon n="bolt" />{tr`${RANKED_MINUTES} menit untuk tiap pemain`}</li><li><Icon n="star" />{tr`Menang 100 XP, seri 50, kalah 30`}</li><li><Icon n="board" />{tr`Papan baru terbuka di tiap tingkat dan tidak akan hilang`}</li></ul>
+      {net !== 'online' ? <Offline what="Ranked" /> : <button type="button" className="btn red wide" onClick={() => { search('ranked'); onClose() }}>{tr`Cari lawan`}</button>}
     </Modal>
   )
 }
@@ -108,18 +112,18 @@ function Waiting() {
   const [now, setNow] = useState(Date.now())
   useEffect(() => { const t = setInterval(() => setNow(Date.now()), 500); return () => clearInterval(t) }, [])
   if (dare) return (
-    <Modal title={`Menunggu ${dare.name}`} onClose={cancelLobby} className="small wait">
-      <Jaka mood="pikir" /><p>Tantangan classic {dare.minutes} menit sudah dikirim. Papannya terbuka begitu diterima.</p>
-      <button type="button" className="btn plain wide" onClick={cancelLobby}>Batalkan</button>
+    <Modal title={tr`Menunggu ${dare.name}`} onClose={cancelLobby} className="small wait">
+      <Jaka mood="pikir" /><p>{tr`Tantangan classic ${dare.minutes} menit sudah dikirim. Papannya terbuka begitu diterima.`}</p>
+      <button type="button" className="btn plain wide" onClick={cancelLobby}>{tr`Batalkan`}</button>
     </Modal>
   )
   if (!queue) return null
   const s = Math.max(0, Math.floor((now - queue.since) / 1000))
   return (
-    <Modal title="Mencari lawan" onClose={cancelLobby} className="small wait">
-      <Jaka mood="pikir" /><p>{link === 'on' ? `Sudah ${s} detik. ${online > 1 ? `${online - 1} pemain lain sedang online dan melihat bahwa kamu mencari lawan.` : 'Belum ada pemain lain yang online. Kamu langsung dipasangkan begitu ada yang mencari.'}` : 'Menyambungkan…'}</p>
-      {queue.mode === 'ranked' && now >= queue.botAt && <><p>Tidak mau menunggu? Lawan bot dengan setengah Chess Point.</p><button type="button" className="btn red wide" onClick={() => send({ t: 'botfill' })}>Lawan bot sekarang</button></>}
-      <button type="button" className="btn plain wide" onClick={cancelLobby}>Batal</button>
+    <Modal title={tr`Mencari lawan`} onClose={cancelLobby} className="small wait">
+      <Jaka mood="pikir" /><p>{link === 'on' ? tr`Sudah ${s} detik. ${online > 1 ? tr`${online - 1} pemain lain sedang online dan melihat bahwa kamu mencari lawan.` : tr`Belum ada pemain lain yang online. Kamu langsung dipasangkan begitu ada yang mencari.`}` : tr`Menyambungkan…`}</p>
+      {queue.mode === 'ranked' && now >= queue.botAt && <><p>{tr`Tidak mau menunggu? Lawan bot dengan setengah Chess Point.`}</p><button type="button" className="btn red wide" onClick={() => send({ t: 'botfill' })}>{tr`Lawan bot sekarang`}</button></>}
+      <button type="button" className="btn plain wide" onClick={cancelLobby}>{tr`Batal`}</button>
     </Modal>
   )
 }
@@ -128,15 +132,15 @@ function Invite() {
   const { invite } = useLobby()
   if (!invite) return null
   return (
-    <Modal title={`${invite.seat.name} menantangmu`} onClose={() => answer(false)} className="small wait">
-      <Jaka mood="halo" /><p>Classic {invite.minutes} menit. Level {invite.seat.level}, {invite.seat.cp} Chess Point.</p>
-      <div className="row"><button type="button" className="btn plain" onClick={() => answer(false)}>Tolak</button><button type="button" className="btn gold" onClick={() => answer(true)}>Terima</button></div>
+    <Modal title={tr`${invite.seat.name} menantangmu`} onClose={() => answer(false)} className="small wait">
+      <Jaka mood="halo" /><p>{tr`Classic ${invite.minutes} menit. Level ${invite.seat.level}, ${invite.seat.cp} Chess Point.`}</p>
+      <div className="row"><button type="button" className="btn plain" onClick={() => answer(false)}>{tr`Tolak`}</button><button type="button" className="btn gold" onClick={() => answer(true)}>{tr`Terima`}</button></div>
     </Modal>
   )
 }
 
 export function App() {
-  const { profile, token, net, music, toast: note } = useStore()
+  const { profile, token, net, music, sound, voice, toast: note } = useStore()
   const lobby = useLobby()
   const [route, setRoute] = useState(routeNow), { tab } = route
   const incoming = useFriends()?.incoming.length ?? 0
@@ -185,6 +189,7 @@ export function App() {
   const fighting = !!lobby.game || !!local
   useEffect(() => playScene(fighting ? 'tanding' : 'lobi'), [fighting])
   useEffect(syncMusic, [music])
+  useEffect(() => { if (!sound || !voice) hush() }, [sound, voice])
 
   const startLocal = (setup: LocalSetup, resume: ReturnType<typeof savedGame> = null) => { setSheet(null); scrollTo(0, 0); setLocal({ setup, resume, key: Date.now() }) }
   let view
@@ -192,17 +197,17 @@ export function App() {
   else if (!profile) view = <Login />
   else if (lobby.game) view = <OnlineGame key={lobby.game.id} onExit={() => scrollTo(0, 0)} onRequeue={() => setSheet(lobby.game!.mode)} />
   else if (local) view = <LocalGame key={local.key} setup={local.setup} resume={local.resume} onExit={() => { setLocal(null); scrollTo(0, 0) }} onAgain={() => startLocal({ ...local.setup, color: local.setup.color === 'w' && local.setup.kind === 'bot' ? 'b' : 'w' })} />
-  else if (inRoom) view = <RoomPage onLeave={() => { if (lobby.room) { setLeft(lobby.room.code); toast('Room tetap terbuka. Kodenya masih berlaku.') } else cancelLobby() }} />
+  else if (inRoom) view = <RoomPage onLeave={() => { if (lobby.room) { setLeft(lobby.room.code); toast(tr`Room tetap terbuka. Kodenya masih berlaku.`) } else cancelLobby() }} />
   else view = (
     <>
       <nav className="tabs">
         {[TABS.slice(0, 3), TABS.slice(3)].map((half, side) => <Fragment key={side}>
-          {side === 1 && <a href="#main" className="logo"><svg className="crown" viewBox="0 0 30 18" aria-hidden><path d="m3 15-2-11 7 5 7-9 7 9 7-5-2 11ZM3 16h24v2H3Z" /></svg><span>ChessOne</span></a>}
+          {side === 1 && <a href="#main" className="logo"><svg className="crown" viewBox="0 0 30 18" aria-hidden><path d="m3 15-2-11 7 5 7-9 7 9 7-5-2 11ZM3 16h24v2H3Z" /></svg><span>{tr`ChessOne`}</span></a>}
           <div className="tabs-half">
-        {half.map(([id, name, icon]) => <a key={id} href={`#${id}`} aria-current={tab === id ? 'page' : undefined}><Icon n={icon} /><span>{name}</span>{id === 'komunitas' && incoming > 0 && <i className="ping" aria-label={`${incoming} permintaan teman`}>{incoming}</i>}</a>)}
+        {half.map(([id, name, icon]) => <a key={id} href={`#${id}`} aria-current={tab === id ? 'page' : undefined}><Icon n={icon} /><span>{name}</span>{id === 'komunitas' && incoming > 0 && <i className="ping" aria-label={tr`${incoming} permintaan teman`}>{incoming}</i>}</a>)}
             {side === 1 && <>
-        <a href="#profil" className="me-chip"><Medal cp={profile.cp} frame={profile.frame} /><span><b>{profile.name}</b><small>{profile.cp} CP</small></span></a>
-        <span className={`net ${net}`}>{net === 'online' ? 'Online' : net === 'connecting' ? 'Menyambung…' : 'Offline'}</span></>}
+        <a href="#profil" className="me-chip"><Medal cp={profile.cp} frame={profile.frame} /><span><b>{profile.name}</b><small>{tr`${profile.cp} CP`}</small></span></a>
+        <span className={`net ${net}`}>{net === 'online' ? 'Online' : net === 'connecting' ? tr`Menyambung…` : 'Offline'}</span></>}
           </div>
         </Fragment>)}
       </nav>

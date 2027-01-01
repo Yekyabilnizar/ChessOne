@@ -1,3 +1,4 @@
+import { tr } from './lang'
 import { Chess } from 'chess.js'
 import { useEffect, useMemo, useState } from 'react'
 import { dayNumber, PUZZLE_XP, puzzleStreak, uciToMove } from '../shared/progress'
@@ -11,7 +12,7 @@ import { Hero, Icon, Segments } from './ui'
 
 const KEY = 'chessone.latihan'
 const loadDone = (): Set<string> => { try { return new Set(JSON.parse(localStorage.getItem(KEY) ?? '[]')) } catch { return new Set() } }
-const HARI = ['Sen', 'Sel', 'Rab', 'Kam', 'Jum', 'Sab', 'Min']
+const HARI = [tr`Sen`, tr`Sel`, tr`Rab`, tr`Kam`, tr`Jum`, tr`Sab`, tr`Min`]
 
 export function PuzzlePage() {
   const p = useStore().profile!
@@ -31,15 +32,15 @@ export function PuzzlePage() {
   const streak = puzzleStreak(p, today), week = today - ((today + 3) % 7)
   return (
     <div className="page puzzles">
-      <Hero title="Teka-teki" text={mode === 'daily' ? `Satu soal baru setiap hari. Jawab untuk mendapat ${PUZZLE_XP} XP.` : 'Asah hitunganmu, dari mat 1 sampai mat 3 langkah.'} look="teka" piece="jati-wn"><Segments label="Jenis teka-teki" value={mode} options={[['daily', 'Hari ini'], ['train', 'Latihan']]} onChange={setMode} /></Hero>
+      <Hero title={tr`Teka-teki`} text={mode === 'daily' ? tr`Satu soal baru setiap hari. Jawab untuk mendapat ${PUZZLE_XP} XP.` : tr`Asah hitunganmu, dari mat 1 sampai mat 3 langkah.`} look="teka" piece="jati-wn"><Segments label={tr`Jenis teka-teki`} value={mode} options={[['daily', tr`Hari ini`], ['train', tr`Latihan`]]} onChange={setMode} /></Hero>
       <Solver key={puzzle.fen} puzzle={puzzle} already={mode === 'daily' && solvedToday} onSolved={solved}
-        next={mode === 'train' ? () => setAt(at + 1) : () => setMode('train')} nextLabel={mode === 'train' ? 'Soal berikutnya' : 'Lanjut latihan'}>
+        next={mode === 'train' ? () => setAt(at + 1) : () => setMode('train')} nextLabel={mode === 'train' ? tr`Soal berikutnya` : tr`Lanjut latihan`}>
         {mode === 'daily' ? <section className="streak">
-          <div><strong>{streak}</strong><span>hari beruntun<small>Terbaik {p.puzzle?.best ?? 0}. Setiap jawaban harian memberi {PUZZLE_XP} XP.</small></span></div>
+          <div><strong>{streak}</strong><span>{tr`hari beruntun`}<small>{tr`Terbaik ${p.puzzle?.best ?? 0}. Setiap jawaban harian memberi ${PUZZLE_XP} XP.`}</small></span></div>
           <ol>{HARI.map((h, i) => { const d = week + i, hit = !!p.puzzle && d <= p.puzzle.last && d > p.puzzle.last - p.puzzle.streak; return <li key={h} className={`${hit ? 'hit' : ''} ${d === today ? 'now' : ''}`}><i>{hit && <Icon n="check" />}</i>{h}</li> })}</ol>
         </section> : <section className="train">
-          <Segments label="Panjang jawaban" value={mate} options={[[1, 'Mat 1'], [2, 'Mat 2'], [3, 'Mat 3']]} onChange={setMate} />
-          <p>{pool.filter((q) => done.has(q.fen)).length} dari {pool.length} soal terjawab</p>
+          <Segments label={tr`Panjang jawaban`} value={mate} options={[[1, tr`Mat 1`], [2, tr`Mat 2`], [3, tr`Mat 3`]]} onChange={setMate} />
+          <p>{tr`${pool.filter((q) => done.has(q.fen)).length} dari ${pool.length} soal terjawab`}</p>
         </section>}
       </Solver>
     </div>
@@ -51,7 +52,7 @@ function Solver({ puzzle, already, onSolved, next, nextLabel, children }: { puzz
   const [played, setPlayed] = useState<string[]>([]), [state, setState] = useState<'play' | 'wrong' | 'done'>('play'), [help, setHelp] = useState(0)
   const { chess, moves } = useMemo(() => { const chess = new Chess(puzzle.fen); return { chess, moves: played.map((u) => chess.move(uciToMove(u))) } }, [played, puzzle])
   useMoveSound(moves)
-  const mine = played.length % 2 === 0 && state !== 'done', side = puzzle.you === 'w' ? 'Putih' : 'Hitam'
+  const mine = played.length % 2 === 0 && state !== 'done', side = puzzle.you === 'w' ? tr`Putih` : tr`Hitam`
   // Balasan lawan mengikuti pertahanan terlama yang sudah dihitung.
   useEffect(() => {
     if (mine || state === 'done') return
@@ -66,17 +67,17 @@ function Solver({ puzzle, already, onSolved, next, nextLabel, children }: { puzz
     if (c.isCheckmate()) { setState('done'); play('win'); onSolved(all) } else setState('play')
   }
   const want = puzzle.line[played.length], left = Math.ceil((puzzle.line.length - played.length) / 2)
-  const say = state === 'done' ? 'Skakmat. Hitunganmu tepat.' : state === 'wrong' ? 'Belum tepat. Cari langkah yang tidak memberi lawan jalan keluar.' : played.length ? `Bagus. Selesaikan dalam ${left} langkah lagi.` : already ? 'Teka-teki hari ini sudah kamu jawab. Boleh dicoba lagi.' : 'Periksa semua skak dulu, lalu hitung balasannya.'
+  const say = state === 'done' ? tr`Skakmat. Hitunganmu tepat.` : state === 'wrong' ? tr`Belum tepat. Cari langkah yang tidak memberi lawan jalan keluar.` : played.length ? tr`Bagus. Selesaikan dalam ${left} langkah lagi.` : already ? tr`Teka-teki hari ini sudah kamu jawab. Boleh dicoba lagi.` : tr`Periksa semua skak dulu, lalu hitung balasannya.`
   const mood: Mood = state === 'done' ? 'senang' : state === 'wrong' ? 'kaget' : played.length ? 'senang' : 'pikir'
   return (
     <div className="solver">
       <div className={`solver-board ${state}`}><Board chess={chess} moves={moves} start={puzzle.fen} skin={me.board} pieces={setOf(me)} flip={puzzle.you === 'b'} movable={mine ? puzzle.you : null}
         hint={help && mine ? { from: want.slice(0, 2), to: help > 1 ? want.slice(2, 4) : want.slice(0, 2) } : null} onMove={move} /></div>
       <aside>
-        <div className="task"><Jaka mood={mood} say={say} /><div><h2>{side} jalan, skakmat dalam {puzzle.mate} langkah</h2><p aria-live="polite">{say}</p></div></div>
+        <div className="task"><Jaka mood={mood} say={say} /><div><h2>{tr`${side} jalan, skakmat dalam ${puzzle.mate} langkah`}</h2><p aria-live="polite">{say}</p></div></div>
         <div className="row">
-          {state === 'done' ? <><button type="button" className="btn plain" onClick={() => { setPlayed([]); setState('play') }}><Icon n="undo" />Ulangi</button><button type="button" className="btn gold" onClick={next}>{nextLabel}</button></>
-            : <button type="button" className="btn plain" disabled={!mine || help > 1} onClick={() => setHelp(help + 1)}><Icon n="bulb" />{help ? 'Tunjukkan tujuannya' : 'Petunjuk'}</button>}
+          {state === 'done' ? <><button type="button" className="btn plain" onClick={() => { setPlayed([]); setState('play') }}><Icon n="undo" />{tr`Ulangi`}</button><button type="button" className="btn gold" onClick={next}>{nextLabel}</button></>
+            : <button type="button" className="btn plain" disabled={!mine || help > 1} onClick={() => setHelp(help + 1)}><Icon n="bulb" />{help ? tr`Tunjukkan tujuannya` : tr`Petunjuk`}</button>}
         </div>
         {children}
       </aside>

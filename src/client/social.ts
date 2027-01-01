@@ -1,3 +1,4 @@
+import { tr } from './lang'
 /** Daftar teman, dipakai bersama oleh menu, beranda, dan halaman Komunitas. */
 import { useEffect, useSyncExternalStore } from 'react'
 import type { CupRow, Friends } from '../shared/protocol'
@@ -28,7 +29,7 @@ export function useFriendSync() {
 }
 /** Menjalankan satu permintaan dan menampilkan alasannya bila gagal. */
 export async function attempt<T>(job: () => Promise<T>): Promise<T | null> {
-  try { return await job() } catch (e) { toast(e instanceof Error && e.name === 'Error' ? e.message : 'Tidak bisa menghubungi server.'); return null }
+  try { return await job() } catch (e) { toast(e instanceof Error && e.name === 'Error' ? e.message : tr`Tidak bisa menghubungi server.`); return null }
 }
 const change = (path: string, body: object) => attempt(() => api<Friends>('POST', path, body)).then((f) => { if (f && getState().token) put(f); return !!f })
 export const addFriend = (who: { code: string } | { id: string }) => change('/api/friends', who)

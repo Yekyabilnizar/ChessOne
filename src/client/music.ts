@@ -5,9 +5,9 @@ import { getState } from './store'
 
 // Lewat Web Audio, bukan <audio>, supaya putarannya mulus dan HP tidak menampilkan notifikasi pemutar musik.
 const TRACKS = { lobi: { url: lobi, vol: 0.75 }, tanding: { url: tanding, vol: 0.5 } }
-// Kedua berkas adalah gending yang sama (96 ketuk, 52 per menit) dengan lapisan berbeda, dan sedikit lebih panjang dari satu
+// Kedua berkas adalah lagu yang sama (128 ketuk, 76 per menit) dengan iringan berbeda, dan sedikit lebih panjang dari satu
 // putaran supaya sambungannya tidak terdengar.
-const LOOP = (96 * 60) / 52, EDGE = 0.5
+const LOOP = (128 * 60) / 76, EDGE = 0.5
 type Track = keyof typeof TRACKS
 interface Playing { track: Track; buf: AudioBuffer; src: AudioBufferSourceNode; gain: GainNode; from: number }
 

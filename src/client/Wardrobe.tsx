@@ -1,3 +1,4 @@
+import { tr } from './lang'
 import { useEffect, useState } from 'react'
 import { ACHIEVEMENTS, badgeCount, FRAMES, MASCOTS, mascotOf, owns, RARITIES, rarity, SCENES, SUITS, TIERS, titleName, type Gear } from '../shared/progress'
 import { useStage, useWide } from './Arena'
@@ -8,7 +9,7 @@ import { play } from './sound'
 import { setPieces, update, useStore } from './store'
 import { Bar, Emblem, Icon, Medal, Segments } from './ui'
 
-const SLOTS: [Gear, string, Shot][] = [['mascot', 'Maskot', 'utuh'], ['suit', 'Jas', 'utuh'], ['board', 'Papan', 'papan'], ['pieces', 'Bidak', 'bidak'], ['scene', 'Latar', 'lobi'], ['frame', 'Bingkai', 'dekat'], ['title', 'Gelar', 'dekat']]
+const SLOTS: [Gear, string, Shot][] = [['mascot', tr`Maskot`, 'utuh'], ['suit', tr`Jas`, 'utuh'], ['board', tr`Papan`, 'papan'], ['pieces', tr`Bidak`, 'bidak'], ['scene', tr`Latar`, 'lobi'], ['frame', tr`Bingkai`, 'dekat'], ['title', tr`Gelar`, 'dekat']]
 interface Item { id: string; name: string; need: string; have: [number, number]; blurb?: string }
 
 /** Garasi: semua perlengkapan pemain. Barang yang dipilih langsung dicoba di panggung, termasuk yang belum terbuka. */
@@ -23,12 +24,12 @@ export function Wardrobe() {
   useEffect(() => { if (!cheer) return; const t = setTimeout(() => setCheer(false), 2600); return () => clearTimeout(t) }, [cheer])
   const items: Record<Gear, Item[]> = {
     mascot: MASCOTS.map((m) => ({ ...m, need: '', have: [0, 0] })),
-    suit: SUITS.map((s) => ({ id: s.id, name: s.name, need: `Level ${s.level}`, have: [0, 0] })),
-    board: TIERS.map((t) => ({ id: t.skin.id, name: t.skin.name, blurb: t.skin.blurb, need: `Tingkat ${t.name}, ${t.cp} CP`, have: [p.cp, t.cp] })),
-    pieces: TIERS.map((t) => ({ id: t.skin.id, name: t.skin.name, need: `Tingkat ${t.name}, ${t.cp} CP`, have: [p.cp, t.cp] })),
-    scene: SCENES.map((s) => ({ id: s.id, name: s.name, blurb: s.blurb, need: `Level ${s.level}`, have: [0, 0] })),
-    frame: FRAMES.map((f) => ({ id: f.id, name: f.name, need: `${f.badges} pencapaian`, have: [badgeCount(p), f.badges] })),
-    title: [{ id: '', name: 'Tanpa gelar', need: '', have: [0, 0] }, ...ACHIEVEMENTS.map((a) => ({ id: a.id, name: a.name, need: a.blurb, have: a.goal?.(p) ?? [0, 0] } as Item))],
+    suit: SUITS.map((s) => ({ id: s.id, name: s.name, need: tr`Level ${s.level}`, have: [0, 0] })),
+    board: TIERS.map((t) => ({ id: t.skin.id, name: t.skin.name, blurb: t.skin.blurb, need: tr`Tingkat ${t.name}, ${t.cp} CP`, have: [p.cp, t.cp] })),
+    pieces: TIERS.map((t) => ({ id: t.skin.id, name: t.skin.name, need: tr`Tingkat ${t.name}, ${t.cp} CP`, have: [p.cp, t.cp] })),
+    scene: SCENES.map((s) => ({ id: s.id, name: s.name, blurb: s.blurb, need: tr`Level ${s.level}`, have: [0, 0] })),
+    frame: FRAMES.map((f) => ({ id: f.id, name: f.name, need: tr`${f.badges} pencapaian`, have: [badgeCount(p), f.badges] })),
+    title: [{ id: '', name: tr`Tanpa gelar`, need: '', have: [0, 0] }, ...ACHIEVEMENTS.map((a) => ({ id: a.id, name: a.name, need: a.blurb, have: a.goal?.(p) ?? [0, 0] } as Item))],
   }
   const art = (kind: Gear, id: string) => (
     kind === 'mascot' ? <img className="bust" alt="" src={artUrl(`${id}-santai`)} />
@@ -54,28 +55,28 @@ export function Wardrobe() {
 
   return (
     <div className="garage">
-      <h1 className="sr">Lemari</h1>
-      <div className="slots" role="group" aria-label="Perlengkapan">
+      <h1 className="sr">{tr`Lemari`}</h1>
+      <div className="slots" role="group" aria-label={tr`Perlengkapan`}>
         {SLOTS.map(([id, name]) => <button key={id} type="button" className={`slot r${rarity(id, look[id])}`} aria-pressed={slot === id} onClick={() => setSlot(id)}><span className="art">{art(id, look[id])}</span><span className="slot-text"><b>{name}</b><small>{items[id].find((i) => i.id === look[id])!.name}</small></span></button>)}
       </div>
       {(slot === 'frame' || slot === 'title') && <div className="nameplate"><Medal cp={p.cp} frame={look.frame} /><div><b>{p.name}</b>{look.title && <span className="title">{titleName(look.title)}</span>}</div></div>}
       <section className="closet">
-        <header><h2>{SLOTS.find((s) => s[0] === slot)![1]}</h2><span>{list.filter((i) => owns(p, slot, i.id)).length} dari {list.length} terbuka</span></header>
-        {slot === 'pieces' && <Segments label="Gaya bidak" value={style} options={[['hd', 'Bidak 3D'], ['2d', 'Bidak 2D']]} onChange={setPieces} />}
+        <header><h2>{SLOTS.find((s) => s[0] === slot)![1]}</h2><span>{tr`${list.filter((i) => owns(p, slot, i.id)).length} dari ${list.length} terbuka`}</span></header>
+        {slot === 'pieces' && <Segments label={tr`Gaya bidak`} value={style} options={[['hd', tr`Bidak 3D`], ['2d', tr`Bidak 2D`]]} onChange={setPieces} />}
         <div className={`rack of-${slot}`} key={slot}>
           {list.map((i) => {
             const has = owns(p, slot, i.id)
             return (
               <button key={i.id} type="button" aria-pressed={look[slot] === i.id} className={`item r${rarity(slot, i.id)} ${has ? '' : 'locked'}`} onClick={() => setTried({ ...tried, [slot]: i.id })}>
                 <span className="art">{art(slot, i.id)}</span><b>{i.name}</b>
-                {worn[slot] === i.id ? <span className="flag"><Icon n="check" /><span className="sr">Dipakai</span></span> : !has && <span className="flag"><Icon n="lock" /><span className="sr">Terkunci: {i.need}</span></span>}
+                {worn[slot] === i.id ? <span className="flag"><Icon n="check" /><span className="sr">{tr`Dipakai`}</span></span> : !has && <span className="flag"><Icon n="lock" /><span className="sr">{tr`Terkunci: ${i.need}`}</span></span>}
               </button>
             )
           })}
         </div>
         <footer className={`wear r${rare}`}>
-          <div><em>{RARITIES[rare]}</em><b>{cur.name}</b>{mine ? <small>{on ? 'Sedang dipakai' : cur.blurb ?? 'Sudah jadi milikmu'}</small> : <><small>Terbuka dengan: {cur.need}</small>{cur.have[1] > 1 && <Bar v={cur.have[0] / cur.have[1]} />}</>}</div>
-          <button type="button" className="btn gilt" disabled={!mine || on} onClick={() => { update({ [slot]: look[slot] }); setCheer(true); play('win') }}>{on ? 'Terpasang' : mine ? 'Pasang' : 'Terkunci'}</button>
+          <div><em>{RARITIES[rare]}</em><b>{cur.name}</b>{mine ? <small>{on ? tr`Sedang dipakai` : cur.blurb ?? tr`Sudah jadi milikmu`}</small> : <><small>{tr`Terbuka dengan: ${cur.need}`}</small>{cur.have[1] > 1 && <Bar v={cur.have[0] / cur.have[1]} />}</>}</div>
+          <button type="button" className="btn gilt" disabled={!mine || on} onClick={() => { update({ [slot]: look[slot] }); setCheer(true); play('win') }}>{on ? tr`Terpasang` : mine ? tr`Pasang` : tr`Terkunci`}</button>
         </footer>
       </section>
     </div>

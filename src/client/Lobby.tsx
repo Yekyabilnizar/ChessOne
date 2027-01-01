@@ -1,3 +1,4 @@
+import { tr } from './lang'
 import { useEffect, useState } from 'react'
 import { dayNumber, levelProgress, puzzleStreak, TIERS, tierIndex, titleName, type Mode } from '../shared/progress'
 import { RANKED_MINUTES } from '../shared/protocol'
@@ -9,6 +10,8 @@ import { savedGame } from './Game'
 import { useCups, useFriends } from './social'
 import { search, useLobby } from './net'
 import { MusicButton } from './MusicButton'
+import { SettingsButton } from './Settings'
+import { again } from './voice'
 import { setOf, useStore } from './store'
 import { Bar, Big, bigTier, Icon, Medal } from './ui'
 
@@ -23,60 +26,60 @@ export function Lobby({ onPlay, onResume, room, onRoom }: { /** Kode room yang m
   const here = friends?.friends.filter((f) => f.status !== 'offline') ?? [], open = cups?.filter((c) => c.status !== 'selesai') ?? [], online = net === 'online'
   // Jaka mengajak bicara sesuai keadaan pemain. Ketuk dia untuk kalimat berikutnya.
   const lines = [
-    saved && 'Pertandingan kita kemarin belum selesai.',
-    !solved && `Ada teka-teki mat dalam ${daily.mate}. Berani coba?`,
-    here.length > 0 && `${here[0].name} sedang online. Tantang saja.`,
-    mode === 'ranked' ? 'Ranked? Aku suka nyalimu.' : 'Papan sudah siap. Kamu jalan dulu?',
-    next && `${next.cp - p.cp} CP lagi, papan ${next.skin.name} jadi milikmu.`,
-    !p.mascot && 'Mau ditemani Rara? Pilih maskotmu di Lemari.',
-    streak > 1 && `${streak} hari beruntun. Jangan sampai putus.`,
+    saved && tr`Pertandingan kita kemarin belum selesai.`,
+    !solved && tr`Ada teka-teki mat dalam ${daily.mate}. Berani coba?`,
+    here.length > 0 && tr`${here[0].name} sedang online. Tantang saja.`,
+    mode === 'ranked' ? tr`Ranked? Aku suka nyalimu.` : tr`Papan sudah siap. Kamu jalan dulu?`,
+    next && tr`${next.cp - p.cp} CP lagi, papan ${next.skin.name} jadi milikmu.`,
+    !p.mascot && tr`Mau ditemani Rara? Pilih maskotmu di Lemari.`,
+    streak > 1 && tr`${streak} hari beruntun. Jangan sampai putus.`,
   ].filter((x) => !!x) as string[]
   const [turn, setTurn] = useState(0), [talk, setTalk] = useState(false), line = lines[turn % lines.length]
   useEffect(() => {
     if (talk) { const t = setTimeout(() => { setTalk(false); setTurn((n) => n + 1) }, 6000); return () => clearTimeout(t) }
     const t = setTimeout(() => setTalk(true), turn ? 9000 : 2600); return () => clearTimeout(t)
   }, [talk, turn])
-  useEffect(() => { tapped.run = () => { setTurn((n) => n + (talk ? 1 : 0)); setTalk(true) }; return () => { tapped.run = null } }, [talk])
+  useEffect(() => { tapped.run = () => { again(); setTurn((n) => n + (talk ? 1 : 0)); setTalk(true) }; return () => { tapped.run = null } }, [talk])
   const tier = tierIndex(p.cp), above = TIERS[tier + 1]
   useStage({ shot: 'lobi', heat: mode === 'ranked' ? 1.7 : 1, say: talk ? line : undefined, board: p.board, pieces: setOf(p), scene: p.scene || 'senja', ...(wide ? { far: .92, y: .1 } : { far: innerHeight < 700 ? 1.75 : 1.42, y: -.075 }) })
-  const pick = (m: Mode) => { if (m !== mode) { setTurn(lines.findIndex((l) => l.startsWith('Ranked?') || l.startsWith('Papan sudah'))); setTalk(true) } setMode(m); localStorage.setItem(KEY, m) }
+  const pick = (m: Mode) => { if (m !== mode) { setTurn(lines.findIndex((l) => l === tr`Ranked? Aku suka nyalimu.` || l === tr`Papan sudah siap. Kamu jalan dulu?`)); setTalk(true) } setMode(m); localStorage.setItem(KEY, m) }
   return (
     <div className="lobby">
       <a className="banner" href="#profil">
         <Medal cp={p.cp} frame={p.frame} /><Big n={bigTier(p.cp)} />
         <span className="banner-name"><b>{p.name}</b>{p.title && <small>{titleName(p.title)}</small>}</span>
-        <span className="who-level"><i>Level {lv.level}</i><Bar v={lv.ratio} /></span>
+        <span className="who-level"><i>{tr`Level ${lv.level}`}</i><Bar v={lv.ratio} /></span>
         <span className="banner-cp"><b>{p.cp}</b><small>{TIERS[tier].name}</small></span>
-        <small className="tier-line">{above ? `${above.cp - p.cp} CP lagi ke ${above.name}` : 'Tingkat tertinggi'}</small>
+        <small className="tier-line">{above ? tr`${above.cp - p.cp} CP lagi ke ${above.name}` : tr`Tingkat tertinggi`}</small>
         <span className="path" aria-hidden>{TIERS.map((t, i) => <i key={t.name} className={i < tier ? 'past' : i === tier ? 'now' : ''}><Medal cp={t.cp} /></i>)}</span>
       </a>
 
-      <MusicButton />
+      <div className="tools"><MusicButton /><SettingsButton /></div>
       <aside className="missions">
         <a className="mission" href="#tekateki">
           <Still fen={daily.fen} skin={p.board} pieces={setOf(p)} flip={daily.you === 'b'} /><Icon n="puzzle" />
-          <span><b>Teka-teki harian</b><small>{solved ? 'Terjawab' : `Mat dalam ${daily.mate}`}{streak > 0 ? `, ${streak} hari beruntun` : ''}</small></span>{!solved && <i className="ping">1</i>}
+          <span><b>{tr`Teka-teki harian`}</b><small>{solved ? tr`Terjawab` : tr`Mat dalam ${daily.mate}`}{streak > 0 ? tr`, ${streak} hari beruntun` : ''}</small></span>{!solved && <i className="ping">1</i>}
         </a>
         <a className="mission" href="#turnamen">
-          <Icon n="cup" /><Big n="parang-bk" /><span><b>Turnamen</b><small>{!online ? 'Butuh koneksi internet' : open.length ? `${open[0].name}, ${open[0].status === 'jalan' ? 'berjalan' : `${open[0].joined}/${open[0].size} pemain`}` : 'Buat turnamen sendiri'}</small></span>{open.length > 0 && <i className="ping">{open.length}</i>}
+          <Icon n="cup" /><Big n="parang-bk" /><span><b>{tr`Turnamen`}</b><small>{!online ? tr`Butuh koneksi internet` : open.length ? `${open[0].name}, ${open[0].status === 'jalan' ? tr`berjalan` : tr`${open[0].joined}/${open[0].size} pemain`}` : tr`Buat turnamen sendiri`}</small></span>{open.length > 0 && <i className="ping">{open.length}</i>}
         </a>
         <a className="mission" href="#teman">
-          <Icon n="users" /><Big n="banda-wn" /><span><b>Teman</b><small>{!online ? 'Butuh koneksi internet' : here.length ? `${here.length} online` : friends?.friends.length ? 'Belum ada yang online' : 'Tambah teman'}</small></span>{here.length > 0 && <i className="ping on">{here.length}</i>}
+          <Icon n="users" /><Big n="banda-wn" /><span><b>{tr`Teman`}</b><small>{!online ? tr`Butuh koneksi internet` : here.length ? tr`${here.length} online` : friends?.friends.length ? tr`Belum ada yang online` : tr`Tambah teman`}</small></span>{here.length > 0 && <i className="ping on">{here.length}</i>}
         </a>
         {wide && here.length > 0 && <ul className="people hud">{here.slice(0, 3).map((f) => <Person key={f.id} c={f} status={f.status} />)}</ul>}
-        {!wide && next && <a className="mission reward" href="#lemari"><MiniBoard skin={next.skin.id} /><span><b>{next.skin.name}</b><small>{next.cp - p.cp} CP lagi</small><Bar v={p.cp / next.cp} /></span></a>}
+        {!wide && next && <a className="mission reward" href="#lemari"><MiniBoard skin={next.skin.id} /><span><b>{next.skin.name}</b><small>{tr`${next.cp - p.cp} CP lagi`}</small><Bar v={p.cp / next.cp} /></span></a>}
       </aside>
 
       {talk && <p className="says" key={line}>{line}</p>}
 
-      <section className="launch" aria-label="Main">
-        {seeks.slice(0, wide ? 3 : 1).map((s) => <button key={s.id} type="button" className="hud seek" onClick={() => search(s.mode, s.mode === 'ranked' ? 0 : s.minutes)}><i /><span><b>{s.mode === 'ranked' ? 'Ada yang mencari lawan ranked' : `${s.name} mencari lawan`}</b><small>{s.mode === 'ranked' ? `${s.minutes} menit, memperebutkan CP` : `Classic ${s.minutes ? `${s.minutes} menit` : 'waktu bebas'}, level ${s.level}`}</small></span><em>Lawan</em></button>)}
-        {room && <button type="button" className="hud resume" onClick={onRoom}><Icon n="users" />Kembali ke room {room}</button>}
-        {saved && <button type="button" className="hud resume" onClick={onResume}><Icon n="undo" />Lanjutkan pertandingan</button>}
-        <div className="altar" role="group" aria-label="Pilih mode">
-          <button type="button" className="niche" aria-pressed={mode === 'classic'} onClick={() => pick('classic')}><Big n="jati-wn" /><span><b>Classic</b><small>Dapat XP</small></span></button>
-          <button type="button" className="niche" aria-pressed={mode === 'ranked'} onClick={() => pick('ranked')}><Big n="majapahit-wk" /><span><b>Ranked</b><small>Rebut CP</small></span></button>
-          <button type="button" className="go" onClick={() => onPlay(mode)}><b>Mulai</b><small>{mode === 'ranked' ? `Ranked, ${RANKED_MINUTES} menit` : 'Classic'}</small></button>
+      <section className="launch" aria-label={tr`Main`}>
+        {seeks.slice(0, wide ? 3 : 1).map((s) => <button key={s.id} type="button" className="hud seek" onClick={() => search(s.mode, s.mode === 'ranked' ? 0 : s.minutes)}><i /><span><b>{s.mode === 'ranked' ? tr`Ada yang mencari lawan ranked` : tr`${s.name} mencari lawan`}</b><small>{s.mode === 'ranked' ? tr`${s.minutes} menit, memperebutkan CP` : tr`Classic ${s.minutes ? tr`${s.minutes} menit` : tr`waktu bebas`}, level ${s.level}`}</small></span><em>{tr`Lawan`}</em></button>)}
+        {room && <button type="button" className="hud resume" onClick={onRoom}><Icon n="users" />{tr`Kembali ke room ${room}`}</button>}
+        {saved && <button type="button" className="hud resume" onClick={onResume}><Icon n="undo" />{tr`Lanjutkan pertandingan`}</button>}
+        <div className="altar" role="group" aria-label={tr`Pilih mode`}>
+          <button type="button" className="niche" aria-pressed={mode === 'classic'} onClick={() => pick('classic')}><Big n="jati-wn" /><span><b>{tr`Classic`}</b><small>{tr`Dapat XP`}</small></span></button>
+          <button type="button" className="niche" aria-pressed={mode === 'ranked'} onClick={() => pick('ranked')}><Big n="majapahit-wk" /><span><b>{tr`Ranked`}</b><small>{tr`Rebut CP`}</small></span></button>
+          <button type="button" className="go" onClick={() => onPlay(mode)}><b>{tr`Mulai`}</b><small>{mode === 'ranked' ? tr`Ranked, ${RANKED_MINUTES} menit` : 'Classic'}</small></button>
         </div>
       </section>
     </div>

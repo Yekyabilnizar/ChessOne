@@ -3,6 +3,7 @@ import { artUrl } from './art'
 import type { Motion } from './jaka/motion'
 import type { Frame } from './jaka/stage'
 import { mascotOf } from '../shared/progress'
+import { speak } from './voice'
 import { useStore } from './store'
 
 export type Mood = 'santai' | 'pikir' | 'senang' | 'sedih' | 'kaget' | 'halo'
@@ -42,7 +43,7 @@ export function Jaka({ mood = 'santai', frame = 'dada', say, look }: Props) {
   }, [frame])
 
   useEffect(() => { motion.current?.setMood(mood) }, [mood, live])
-  useEffect(() => { if (say) motion.current?.say(say) }, [say, live])
+  useEffect(() => { if (say && !speak(say, (s) => motion.current?.talkFor(s))) motion.current?.say(say) }, [say])
   useEffect(() => { if (look) motion.current?.glance(...look) }, [look?.[0], look?.[1]])
 
   return (
