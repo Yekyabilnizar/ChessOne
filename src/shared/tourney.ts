@@ -91,15 +91,20 @@ function swiss(s: CupState): CupMatch[] {
   return [...pairs.map(([a, b], i) => fair(s, a, b, i % 2 === 0)), ...out]
 }
 
+/** Pasangan liga di ronde `k` dengan metode lingkaran: pemain pertama diam, yang lain berputar satu kursi tiap ronde. */
+function ring(s: CupState, k: number) {
+  const seats: (string | null)[] = s.players.length % 2 ? [...s.players, null] : [...s.players], m = seats.length, rest = seats.slice(1)
+  const turn = [seats[0], ...rest.map((_, i) => rest[(i + k) % (m - 1)])]
+  return Array.from({ length: m / 2 }, (_, i) => [turn[i], turn[m - 1 - i]] as const)
+}
+/** Lawan liga di ronde `k`; null berarti libur. Sudah pasti sejak turnamen dimulai. */
+export const rivalIn = (s: CupState, id: string, k: number) => { const p = ring(s, k).find((x) => x.includes(id)); return p ? (p[0] === id ? p[1] : p[0]) : null }
+
 function nextRound(s: CupState): CupMatch[] {
   const k = s.rounds.length, n = s.players.length
   if (s.rules.format === 'swiss') return swiss(s)
   if (s.rules.format === 'liga') {
-    // Metode lingkaran: pemain pertama diam, yang lain berputar satu kursi tiap ronde.
-    const ring: (string | null)[] = n % 2 ? [...s.players, null] : [...s.players], m = ring.length, rest = ring.slice(1)
-    const turn = [ring[0], ...rest.map((_, i) => rest[(i + k) % (m - 1)])]
-    return Array.from({ length: m / 2 }, (_, i) => [turn[i], turn[m - 1 - i]] as const)
-      .map(([a, b], i) => (a && b ? fair(s, a, b, (i + k) % 2 === 0) : match((a ?? b)!, null)))
+    return ring(s, k).map(([a, b], i) => (a && b ? fair(s, a, b, (i + k) % 2 === 0) : match((a ?? b)!, null)))
   }
   if (k === 0) {
     const o = bracket(2 ** Math.ceil(Math.log2(n))).map((x) => s.players[x - 1] ?? null)
@@ -152,3 +157,29 @@ export function record(s: CupState, m: CupMatch, game: string, winner: string | 
   advance(s, now)
 }
 export const findMatch = (s: CupState, id: string) => s.rounds.at(-1)?.matches.find((m) => !m.win && sides(m).includes(id)) ?? null
+
+/** Satu kotak di peta babak gugur. `from` berisi dua pemain yang pemenangnya akan mengisi tempat itu. */
+export interface Slot { id: string | null; from: [string, string] | null }
+export interface Node { m: CupMatch | null; slots: [Slot, Slot] }
+/** Peta babak gugur sampai final. Kotak `j` selalu diisi pemenang kotak `2j` (atas) dan `2j + 1` (bawah) dari ronde sebelumnya. */
+export function tree(s: CupState): Node[][] {
+  const out: Node[][] = []
+  for (let k = 0; k < roundsOf(s); k++) {
+    const last = out[k - 1]
+    out.push(Array.from({ length: 2 ** (roundsOf(s) - k - 1) }, (_, j): Node => {
+      const m = s.rounds[k]?.matches[j] ?? null
+      if (!last) return { m, slots: [{ id: m?.w ?? null, from: null }, { id: m?.b ?? null, from: null }] }
+      const slot = ({ m, slots: [a, b] }: Node): Slot => ({ id: m?.win ?? null, from: a.id && b.id ? [a.id, b.id] : null })
+      return { m, slots: [slot(last[j * 2]), slot(last[j * 2 + 1])] }
+    }))
+  }
+  return out
+}
+/** Jalur seorang pemain di peta: nomor kotaknya tiap ronde, sampai dia kalah atau sampai final. */
+export function pathOf(s: CupState, id: string): number[] {
+  const at = s.rounds[0]?.matches.findIndex((m) => sides(m).includes(id)) ?? -1
+  if (at < 0) return []
+  const lost = s.rounds.findIndex((r) => r.matches.some((m) => m.win && m.win !== id && sides(m).includes(id)))
+  const end = lost >= 0 ? lost + 1 : s.gone.includes(id) ? s.rounds.length : roundsOf(s)
+  return Array.from({ length: end }, (_, k) => at >> k)
+}

@@ -110,7 +110,7 @@ export const CLUB_LIMIT = 50
 export const CRESTS = ['jati-wn', 'banda-bk', 'parang-wr', 'candi-wq', 'bromo-bn', 'bima-wb', 'majapahit-wk', 'pandan-wp'] as const
 
 /* ---------- Turnamen ---------- */
-export interface CupRow { id: string; name: string; format: CupRules['format']; minutes: number; size: number; access: CupRules['access']; status: CupState['status']; joined: number; startAt: string | null; host: string; mine: boolean; champion: string | null }
+export interface CupRow { id: string; name: string; format: CupRules['format']; minutes: number; size: number; access: CupRules['access']; status: CupState['status']; joined: number; startAt: string | null; host: string; mine: boolean; /** Ada pertandingan yang menunggumu. */ turn: boolean; champion: string | null }
 export interface CupView extends CupState {
   id: string; owner: string; club: { id: string; name: string } | null
   /** Hanya dikirim ke panitia dan peserta. */

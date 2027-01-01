@@ -3,7 +3,7 @@ import { mkdirSync } from 'node:fs'
 import { applyGame, newProfile, type Card, type GameRecord, type Gain, type Profile } from '../shared/progress'
 import { CLUB_LIMIT, type ClubRow, type CupRow, type Ranks, type Relation, type SharedGame } from '../shared/protocol'
 
-import type { CupState } from '../shared/tourney'
+import { findMatch, type CupState } from '../shared/tourney'
 import { BANK_SCHEMA, createBank, type BankOptions } from './bank'
 
 export interface CupRecord { id: string; code: string; owner: string; club: { id: string; name: string } | null; state: CupState; at: string }
@@ -299,12 +299,13 @@ export async function openStore(url: string | undefined, dir: string, bank: Bank
     }),
     async cups(me: string): Promise<CupRow[]> {
       const rows = await db.query(`select c.id, c.access, c.status, c.state->'rules' as rules, jsonb_array_length(c.state->'players') as joined, c.owner = $1 or jsonb_exists(c.state->'players', $1) as mine,
+          case when c.status = 'jalan' and jsonb_exists(c.state->'players', $1) then c.state end as state,
           o.profile->>'name' as host, w.profile->>'name' as champion
         from cups c join users o on o.id = c.owner left join users w on w.id = c.state->>'champion'
         where c.status <> 'batal' and (c.status <> 'selesai' or c.created_at > now() - interval '30 days')
           and (c.owner = $1 or jsonb_exists(c.state->'players', $1) or c.access = 'umum' or (c.access = 'klub' and c.club_id = (select club_id from club_members where user_id = $1)))
         order by mine desc, case c.status when 'buka' then 0 when 'jalan' then 1 else 2 end, c.created_at desc limit 60`, [me])
-      return rows.map((r) => ({ id: r.id, name: r.rules.name, format: r.rules.format, minutes: r.rules.minutes, size: r.rules.size, access: r.access, status: r.status, joined: r.joined, startAt: r.rules.startAt, host: r.host, mine: r.mine, champion: r.champion }))
+      return rows.map((r) => ({ id: r.id, name: r.rules.name, format: r.rules.format, minutes: r.rules.minutes, size: r.rules.size, access: r.access, status: r.status, joined: r.joined, startAt: r.rules.startAt, host: r.host, mine: r.mine, turn: !!r.state && !!findMatch(r.state as CupState, me), champion: r.champion }))
     },
     activeCups: async (): Promise<string[]> => (await db.query(`select id from cups where status in ('buka', 'jalan')`)).map((r) => r.id),
     hosting: async (me: string): Promise<number> => (await db.query(`select count(*)::int as n from cups where owner = $1 and status in ('buka', 'jalan')`, [me]))[0].n,
