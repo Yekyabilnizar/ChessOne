@@ -13,6 +13,8 @@ import { answer, cancelLobby, connect, disconnect, search, send, useLobby } from
 import { EmailLogin } from './Email'
 import { Community, PARTS, PlayerLayer, type Part } from './Community'
 import { Lobby } from './Lobby'
+import { LocalSelingan, OnlineSelingan, SelinganSheet, TableWait, type SelinganSetup } from './Selingan'
+import type { Kind, Match } from '../shared/selingan'
 import { Offline, ProfilePage } from './pages'
 import { PuzzlePage } from './Puzzle'
 import { Replay } from './Replay'
@@ -63,7 +65,7 @@ function Login() {
 
 /** Menerima kode yang ditempel dengan spasi, atau seluruh tautan undangan. */
 const tidy = (v: string) => (/gabung=(\w{5})/i.exec(v)?.[1] ?? v.replace(/[^a-z0-9]/gi, '').slice(0, 5)).toUpperCase()
-const INVITED = 'chessone.undangan'
+const INVITED = 'chessone.undangan', SEATED = 'chessone.meja'
 /** Kekuatan lawan digambarkan dengan bidak, dari pion sampai raja. */
 const STRENGTH = ['jati-wp', 'jati-wn', 'parang-wb', 'bromo-wq', 'majapahit-wk']
 function ClassicSheet({ onClose, onLocal }: { onClose: () => void; onLocal: (s: LocalSetup) => void }) {
@@ -160,6 +162,8 @@ export function App() {
   useFriendSync(); useWalletSync()
   const [sheet, setSheet] = useState<Mode | null>(null)
   const [invited, setInvited] = useState(() => sessionStorage.getItem(INVITED))
+  const [fun, setFun] = useState<Kind | null>(null), [seated, setSeated] = useState(() => sessionStorage.getItem(SEATED))
+  const [side, setSide] = useState<{ setup: SelinganSetup; resume?: Match } | null>(null), table = !!lobby.table?.match
   const [local, setLocal] = useState<{ setup: LocalSetup; resume: ReturnType<typeof savedGame>; key: number } | null>(null)
 
   useEffect(() => {
@@ -169,6 +173,8 @@ export function App() {
       // Tautan undangan: kodenya disimpan dulu, karena pemain baru harus masuk sebelum bisa bergabung.
       const j = /^#gabung=(\w{5})$/.exec(location.hash)
       if (j) { history.replaceState(null, '', '#main'); sessionStorage.setItem(INVITED, j[1].toUpperCase()); setInvited(j[1].toUpperCase()) }
+      const k = /^#meja=(\w{5})$/.exec(location.hash)
+      if (k) { history.replaceState(null, '', '#main'); sessionStorage.setItem(SEATED, k[1].toUpperCase()); setSeated(k[1].toUpperCase()) }
       setRoute(routeNow())
       scrollTo(0, 0)
     }
@@ -180,7 +186,7 @@ export function App() {
         if (code) { void import('@capacitor/browser').then(({ Browser }) => Browser.close()).catch(() => {}); void finishGoogle(code) }
       })
     })
-    const tap = (e: MouseEvent) => { if ((e.target as Element).closest?.('.btn, nav a, a.tile, .segments button, .niche, .go, .menu-lobi button, .ways button, .levels button, .slot, .item, .good, .pack, .gerai a')) play('tap') }
+    const tap = (e: MouseEvent) => { if ((e.target as Element).closest?.('.btn, nav a, a.tile, .segments button, .niche, .go, .menu-lobi button, .ways button, .levels button, .slot, .item, .good, .pack, .sl-doors button, .gerai a')) play('tap') }
     addEventListener('click', tap)
     const quiet = initMusic()
     return () => { quiet(); removeEventListener('hashchange', on); removeEventListener('click', tap) }
@@ -188,18 +194,19 @@ export function App() {
   // Koneksi tanding hanya dibuka saat masuk; server akan mengirim ulang pertandingan yang belum selesai.
   useEffect(() => { if (token && net === 'online') connect(); if (!token) disconnect() }, [token, net])
   useEffect(() => { if (!invited || !token || net !== 'online') return; sessionStorage.removeItem(INVITED); setInvited(null); connect(); send({ t: 'join', code: invited }) }, [invited, token, net])
+  useEffect(() => { if (!seated || !token || net !== 'online') return; sessionStorage.removeItem(SEATED); setSeated(null); connect(); send({ t: 'sit', code: seated }) }, [seated, token, net])
   // Maskot dan jasnya mengikuti pilihan di Lemari.
   useEffect(() => { void import('./jaka/stage').then((x) => x.choose(mascotOf(profile).id)) }, [profile?.mascot])
   useEffect(() => { const id = profile?.suit; void import('./jaka/stage').then((x) => x.wear(id && id !== 'hitam' ? suitColor(id) : null)) }, [profile?.suit])
-  useEffect(() => { if (lobby.game) { setSheet(null); setLocal(null) } }, [lobby.game?.id])
+  useEffect(() => { if (lobby.game || table) { setSheet(null); setFun(null); setLocal(null); setSide(null) } }, [lobby.game?.id, table])
 
   // Keluar dari room tidak menutupnya: kodenya tetap berlaku dan bisa dibuka lagi dari lobi.
   const [left, setLeft] = useState<string | null>(null)
   const inRoom = !!lobby.wait || (!!lobby.room && left !== lobby.room.code)
   useEffect(() => { if (inRoom) { setSheet(null); scrollTo(0, 0) } }, [inRoom])
-  useEffect(() => setPlaying(!!lobby.game || !!local || !!lobby.wait), [!!lobby.game, !!local, !!lobby.wait]) // room milik sendiri aman dimuat ulang, server menyimpannya
+  useEffect(() => setPlaying(!!lobby.game || !!local || !!side || !!lobby.table || !!lobby.wait), [!!lobby.game, !!local, !!side, !!lobby.table, !!lobby.wait]) // room milik sendiri aman dimuat ulang, server menyimpannya
 
-  const fighting = !!lobby.game || !!local
+  const fighting = !!lobby.game || !!local || !!side || table
   useEffect(() => playScene(fighting ? 'tanding' : 'lobi'), [fighting])
   useEffect(syncMusic, [music])
   useEffect(() => { if (!sound || !voice) hush() }, [sound, voice])
@@ -209,6 +216,8 @@ export function App() {
   if (route.replay && !lobby.game) view = <Replay id={route.replay} onExit={() => { location.hash = 'main' }} />
   else if (!profile) view = <Login />
   else if (lobby.game) view = <OnlineGame key={lobby.game.id} onExit={() => scrollTo(0, 0)} onRequeue={() => setSheet(lobby.game!.mode)} />
+  else if (table) view = <OnlineSelingan />
+  else if (side) view = <LocalSelingan setup={side.setup} resume={side.resume} onExit={() => { setSide(null); scrollTo(0, 0) }} />
   else if (local) view = <LocalGame key={local.key} setup={local.setup} resume={local.resume} onExit={() => { setLocal(null); scrollTo(0, 0) }} onAgain={() => startLocal({ ...local.setup, color: local.setup.color === 'w' && local.setup.kind === 'bot' ? 'b' : 'w' })} />
   else if (inRoom) view = <RoomPage onLeave={() => { if (lobby.room) { setLeft(lobby.room.code); toast(tr`Room tetap terbuka. Kodenya masih berlaku.`) } else cancelLobby() }} />
   else view = (
@@ -225,7 +234,7 @@ export function App() {
         </Fragment>)}
       </nav>
       <main>
-        {tab === 'main' && <Lobby room={lobby.room?.code} onRoom={() => setLeft(null)} onPlay={setSheet} onResume={() => { const g = savedGame(); if (g) startLocal(g.setup, g) }} />}
+        {tab === 'main' && <Lobby onSelingan={setFun} room={lobby.room?.code} onRoom={() => setLeft(null)} onPlay={setSheet} onResume={() => { const g = savedGame(); if (g) startLocal(g.setup, g) }} />}
         {tab === 'tekateki' && <PuzzlePage />}
         {tab === 'komunitas' && <Community part={route.part} open={route.open} onRanked={() => setSheet('ranked')} />}
         {tab === 'shop' && <ShopTab stall={route.stall} />}
@@ -235,15 +244,16 @@ export function App() {
     </>
   )
   // Panggung tetap terpasang di antara lobi, garasi, dan profil; halaman lain dan pertandingan tidak memakainya.
-  const staged = !(route.replay && !lobby.game) && !(profile && (lobby.game || local || inRoom)) && (!profile || tab === 'main' || tab === 'lemari' || tab === 'profil')
+  const staged = !(route.replay && !lobby.game) && !(profile && (fighting || inRoom)) && (!profile || tab === 'main' || tab === 'lemari' || tab === 'profil')
   return (
     <>
       {staged && <Arena />}
       {view}
       {profile && !lobby.game && !local && sheet === 'classic' && <ClassicSheet onClose={() => setSheet(null)} onLocal={(s) => startLocal(s)} />}
       {profile && !lobby.game && !local && sheet === 'ranked' && <RankedSheet onClose={() => setSheet(null)} />}
-      {getState().token && !lobby.game && <><Waiting /><Invite /></>}
-      {profile && !lobby.game && <PlayerLayer />}
+      {profile && !fighting && fun && <SelinganSheet kind={fun} onClose={() => setFun(null)} onLocal={(setup, resume) => { setFun(null); scrollTo(0, 0); setSide({ setup, resume }) }} />}
+      {getState().token && !lobby.game && !table && <><Waiting /><TableWait /><Invite /></>}
+      {profile && !lobby.game && !table && <PlayerLayer />}
       {note && <div className="toast" role="status" popover="manual" ref={(e) => { if (e && !e.matches(':popover-open')) e.showPopover() }}>{note}</div>}
     </>
   )

@@ -5,7 +5,7 @@ import { afterAll, beforeAll, describe, expect, it } from 'vitest'
 import { WebSocket } from 'ws'
 import { createApp } from '../src/server/app'
 import { openStore, type Store } from '../src/server/db'
-import type { ClientMsg, GameView, ServerMsg } from '../src/shared/protocol'
+import type { ClientMsg, GameView, ServerMsg, TableView } from '../src/shared/protocol'
 import { dayNumber, type Profile } from '../src/shared/progress'
 import { dailyPuzzle } from '../src/shared/puzzles'
 
@@ -29,7 +29,7 @@ beforeAll(async () => {
   await new Promise<void>((r) => fake.listen(0, r))
   store = await openStore(undefined, 'memory://')
   app = createApp({
-    store, webDir: '/nonexistent', emailUrl: `http://localhost:${(fake.address() as AddressInfo).port}/mail`, publicUrl: 'http://web.test', hub: { botAfterMs: 400, awayMs: 300 },
+    store, webDir: '/nonexistent', emailUrl: `http://localhost:${(fake.address() as AddressInfo).port}/mail`, publicUrl: 'http://web.test', hub: { botAfterMs: 400, awayMs: 300, table: { pace: 0, turnMs: 1500, holdMs: 400 } },
     google: { clientId: 'cid', clientSecret: 's', tokenUrl: `http://localhost:${(fake.address() as AddressInfo).port}/` },
   })
   await new Promise<void>((r) => app.server.listen(0, r))
@@ -308,4 +308,81 @@ describe('komunitas', () => {
     for (let i = 1; i < 5; i++) await app.cups.tick(Date.now() + i * 3600e3)
     expect((await api('GET', `/api/cup?id=${cup.id}`, undefined, a.token)).body.status).toBe('selesai')
   })
+})
+
+describe('Ludo dan Ular Tangga online', () => {
+  const last = (p: Player) => (p.log.findLast((m) => m.t === 'table') as Extract<ServerMsg, { t: 'table' }> | undefined)?.table ?? null
+  const table = (p: Player, ok: (t: TableView) => boolean) => p.until('table', (m) => !!m.table && ok(m.table)).then((m) => m.table!)
+  /** Bermain sampai selesai: kocok saat giliran sendiri, lalu jalankan bidak pertama yang boleh. */
+  async function playOut(ps: Player[], round = 1) {
+    const { options } = await import('../src/shared/selingan'), sent = new Map<Player, number>()
+    for (const end = Date.now() + 20000; Date.now() < end;) {
+      for (const p of ps) {
+        const t = last(p), m = t?.match
+        if (!t || !m || t.round !== round || m.winner !== null || m.turn !== t.you || sent.get(p) === m.n) continue
+        sent.set(p, m.n)
+        if (m.dice === null) p.send({ t: 'roll', n: m.n }); else p.send({ t: 'step', n: m.n, piece: options(m)[0] })
+      }
+      if (ps.every((p) => last(p)?.round === round && last(p)?.match?.winner != null)) return
+      await new Promise((r) => setTimeout(r, 105)) // di bawah batas pesan per detik
+    }
+    throw new Error('Permainan tidak selesai')
+  }
+
+  it('dua pencari meja yang sama dipertemukan, bermain sampai selesai, lalu main lagi', async () => {
+    const [a, b] = [await seat('Ani'), await seat('Budi')]
+    a.send({ t: 'table', kind: 'ular', size: 2, pawns: 4, open: true })
+    await table(a, (t) => !t.match)
+    b.send({ t: 'table', kind: 'ular', size: 2, pawns: 4, open: true })
+    const [ta, tb] = [await table(a, (t) => !!t.match), await table(b, (t) => !!t.match)]
+    expect(ta.code).toBe(tb.code); expect(ta.you).not.toBe(tb.you); expect(ta.match!.at).toEqual([[0], [0]])
+    await playOut([a, b])
+    a.send({ t: 'again' }); await table(b, (t) => t.seats.some((s) => s.again))
+    b.send({ t: 'again' }); await table(a, (t) => t.round === 2)
+    a.ws.close(); b.ws.close()
+  }, 30000)
+
+  it('kode teman, kursi kosong diisi komputer, langkah curang ditolak, dan catur menunggu', async () => {
+    const [a, b, c] = [await seat('Ani'), await seat('Budi'), await seat('Cici')]
+    a.send({ t: 'table', kind: 'ludo', size: 4, pawns: 2, open: false })
+    const { code } = await table(a, () => true)
+    c.send({ t: 'table', kind: 'ludo', size: 4, pawns: 2, open: true })
+    expect((await table(c, () => true)).code).not.toBe(code) // meja pribadi tidak ikut pencarian
+    b.send({ t: 'sit', code: code.toLowerCase() })
+    await table(a, (t) => t.seats.length === 2)
+    b.send({ t: 'fill' }); a.send({ t: 'fill' })
+    const t = await table(b, (x) => !!x.match)
+    expect(t.seats.map((s) => s.bot).sort()).toEqual([false, false, true, true])
+    await table(a, (x) => !!x.match)
+    // Mengocok di luar giliran tidak mengubah apa pun; giliran manusia ditahan 1,5 detik oleh server.
+    for (const end = Date.now() + 5000; Date.now() < end; await new Promise((r) => setTimeout(r, 20))) {
+      const x = last(a)!, m = x.match!
+      if (m.dice !== null || x.seats[m.turn].bot) continue
+      const other = m.turn === x.you ? b : a
+      other.send({ t: 'roll', n: m.n }); await new Promise((r) => setTimeout(r, 200))
+      expect(last(a)!.match!.n).toBe(m.n)
+      break
+    }
+    a.send({ t: 'queue', mode: 'classic' }); await new Promise((r) => setTimeout(r, 200))
+    expect(a.log.some((m) => m.t === 'queued')).toBe(false)
+    c.send({ t: 'sit', code }); await c.until('error', (m) => m.text.includes('sudah penuh'))
+    // Satu pemain pergi: komputer meneruskan, yang lain tetap menyelesaikan permainan.
+    b.send({ t: 'stand' }); await b.until('table', (m) => m.table === null)
+    a.ws.close(); c.ws.close(); b.ws.close()
+  }, 30000)
+
+  it('pemain yang terputus kembali ke mejanya, dan giliran yang didiamkan dijalankan sendiri', async () => {
+    const a = await seat('Ani')
+    a.send({ t: 'table', kind: 'ludo', size: 2, pawns: 2, open: false }); await table(a, () => true)
+    a.send({ t: 'fill' })
+    const t = await table(a, (x) => !!x.match)
+    a.ws.close(); await new Promise((r) => setTimeout(r, 100))
+    const back = new Player(a.token), again = await table(back, () => true)
+    expect(again.code).toBe(t.code)
+    await table(back, (x) => x.match!.turn === x.you && x.match!.dice === null)
+    const n = last(back)!.match!.n
+    await table(back, (x) => x.match!.n > n + 1)
+    back.send({ t: 'stand' }); await back.until('table', (m) => m.table === null)
+    back.ws.close()
+  }, 30000)
 })
