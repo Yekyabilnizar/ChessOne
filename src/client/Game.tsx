@@ -76,7 +76,7 @@ function Layout(p: LayoutProps) {
   const list = useRef<HTMLOListElement>(null)
   // Pembuka hanya untuk pertandingan yang benar-benar baru, lalu dilepas dari halaman.
   const [intro, setIntro] = useState(!p.bare && p.moves.length === 0)
-  useEffect(() => { const t = setTimeout(() => setIntro(false), 2100); return () => clearTimeout(t) }, [])
+  useEffect(() => { if (intro) play('start'); const t = setTimeout(() => setIntro(false), 2100); return () => clearTimeout(t) }, [])
   useMoveSound(p.moves)
   useEffect(() => { setPly(null) }, [p.moves.length])
   useEffect(() => { const l = list.current; if (l) { l.scrollTop = l.scrollHeight; l.scrollLeft = l.scrollWidth } }, [p.moves.length])
@@ -103,6 +103,7 @@ function Layout(p: LayoutProps) {
       <aside className="panel">
         {p.below}
         {!p.bare && <div className="moves">
+          <div className="sheet-head" aria-hidden><b /><span><i />Putih</span><span className="b"><i />Hitam</span></div>
           <ol ref={list}>
             {p.moves.length === 0 && <li className="none">Langkah akan tercatat di sini</li>}
             {p.moves.map((m, i) => <li key={i}>{i % 2 === 0 && <i>{i / 2 + 1}</i>}<button type="button" aria-current={n === i + 1} onClick={() => go(i + 1)}>{m.san}</button></li>)}

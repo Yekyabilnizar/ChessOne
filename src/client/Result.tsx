@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react'
+import { useEffect, useState, type CSSProperties } from 'react'
 import { ACHIEVEMENTS, levelProgress, TIERS, type EndReason } from '../shared/progress'
 import { MiniBoard } from './Board'
 import type { Over } from './Game'
@@ -21,12 +21,12 @@ export function ResultCard({ over, onClose, onHome, again }: { over: Over; onClo
   const skins = TIERS.filter((t) => gain?.skins.includes(t.skin.id))
   return (
     <Modal title={title} onClose={onClose} className={`result ${result ?? 'win'}`}>
-      <div className="result-top"><i className="rays" aria-hidden /><Jaka say={title} mood={result === 'loss' ? 'sedih' : 'senang'} /><p>Berakhir karena {REASONS[over.reason]}.</p></div>
+      <div className="result-top"><i className="rays" aria-hidden />{result === 'win' && Array.from({ length: 14 }, (_, i) => <i key={i} className="spark" style={{ '--i': i, '--j': (i * 5) % 7 } as CSSProperties} aria-hidden />)}<Jaka say={title} mood={result === 'loss' ? 'sedih' : 'senang'} /><p>Berakhir karena {REASONS[over.reason]}.</p></div>
       {gain?.void && <p className="note">Pertandingan terlalu singkat, jadi tidak dihitung.</p>}
       {gain && !gain.void && <>
         <div className="gains">
           <span className="xp"><b>+{gain.xp}</b> XP</span>
-          {over.mode === 'ranked' && <span className="cp"><b>{gain.cp >= 0 ? '+' : '−'}{Math.abs(gain.cp)}</b> CP</span>}
+          {over.mode === 'ranked' && <span className={`cp ${gain.cp < 0 ? 'minus' : ''}`}><b>{gain.cp >= 0 ? '+' : '−'}{Math.abs(gain.cp)}</b> CP</span>}
         </div>
         <div className="levelup"><b>Level {after.level}{gain.levelAfter > gain.levelBefore && <em>Naik level!</em>}</b><Bar v={ratio} /><small>{after.into} dari {after.need} XP</small></div>
         {gain.tierAfter !== gain.tierBefore && <p className="note">{gain.tierAfter > gain.tierBefore ? 'Naik' : 'Turun'} ke tingkat {TIERS[gain.tierAfter].name}.</p>}

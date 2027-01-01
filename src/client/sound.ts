@@ -21,10 +21,12 @@ function knock(freq: number, at: number, len: number, vol: number) {
   src.start(ctx!.currentTime + at)
 }
 // Nada-nada akhir memakai tangga nada pelog, seperti gamelan kecil.
-const SOUNDS: Record<'move' | 'capture' | 'check' | 'promote' | 'win' | 'lose' | 'tap', (at: number) => void> = {
+const SOUNDS: Record<'move' | 'capture' | 'check' | 'promote' | 'start' | 'win' | 'lose' | 'tap', (at: number) => void> = {
   move: (t) => { knock(1500, t, 0.05, 0.9); tone(230, t, 0.1, 'sine', 0.5, 120) },
   capture: (t) => { knock(900, t, 0.11, 1.2); tone(190, t, 0.14, 'sine', 0.6, 80); knock(2300, t + 0.05, 0.05, 0.5); knock(1700, t + 0.11, 0.04, 0.3) },
   check: (t) => { tone(740, t, 0.14, 'triangle', 0.18); tone(988, t + 0.09, 0.24, 'triangle', 0.18) },
+  // Gong rendah saat kedua pemain diperkenalkan.
+  start: (t) => { [98, 147, 233, 311].forEach((f, i) => tone(f, t, 1.9 - i * 0.35, 'sine', 0.3 / (i + 1), f * 0.985)); knock(420, t, 0.09, 0.7) },
   promote: (t) => [440, 466, 587, 880].forEach((f, i) => tone(f, t + i * 0.07, 0.5, 'sine', 0.16)),
   win: () => [294, 311, 440, 466, 587, 880].forEach((f, i) => { tone(f, i * 0.11, 0.7, 'sine', 0.24); tone(f * 2.76, i * 0.11, 0.25, 'sine', 0.05) }),
   lose: () => [466, 440, 311, 294].forEach((f, i) => tone(f, i * 0.17, 0.6, 'sine', 0.2)),

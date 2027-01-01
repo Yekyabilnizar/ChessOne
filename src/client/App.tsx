@@ -20,7 +20,7 @@ import { finishGoogle, getState, loginGoogle, loginGuest, toast, useStore } from
 import { Big, bigTier, GoogleG, Icon, Medal, Modal, Segments } from './ui'
 import { Wardrobe } from './Wardrobe'
 
-const TABS = [['main', 'Lobi', 'home'], ['tekateki', 'Teka-teki', 'puzzle'], ['komunitas', 'Komunitas', 'users'], ['lemari', 'Lemari', 'hanger'], ['profil', 'Profil', 'user']] as const
+const TABS = [['main', 'Lobi', 'crown'], ['tekateki', 'Teka-teki', 'puzzle'], ['komunitas', 'Komunitas', 'users'], ['lemari', 'Lemari', 'hanger'], ['profil', 'Profil', 'user']] as const
 type Tab = (typeof TABS)[number][0]
 interface Route { tab: Tab; part: Part; open: string | null; replay: string | null }
 /** Alamat seperti #lemari, #teman, #turnamen=KODE, dan #putar=ID.PEMAIN. */
@@ -162,7 +162,7 @@ export function App() {
         if (code) { void import('@capacitor/browser').then(({ Browser }) => Browser.close()).catch(() => {}); void finishGoogle(code) }
       })
     })
-    const tap = (e: MouseEvent) => { if ((e.target as Element).closest?.('.btn, nav a, a.tile, .segments button, .chips button')) play('tap') }
+    const tap = (e: MouseEvent) => { if ((e.target as Element).closest?.('.btn, nav a, a.tile, .segments button, .niche, .go, .mission, .ways button, .levels button, .slot, .item')) play('tap') }
     addEventListener('click', tap)
     return () => { removeEventListener('hashchange', on); removeEventListener('click', tap) }
   }, [])
