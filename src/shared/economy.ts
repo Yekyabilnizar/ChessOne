@@ -120,7 +120,9 @@ export const missionDay = (now = Date.now()) => Math.floor((now + 7 * 3600e3) / 
 export const nextMissions = (day: number) => (day + 1) * 86400e3 - 7 * 3600e3
 
 /* ---------- Data yang dikirim server ---------- */
-export interface Wallet { coin: number; token: number; /** Kemajuan misi hari ini. */ missions: { id: string; n: number; taken: boolean }[]; day: number; /** Apakah pemain ini sudah bisa top up. */ topup: boolean }
+export interface Wallet { coin: number; token: number; /** Kemajuan misi hari ini. */ missions: { id: string; n: number; taken: boolean }[]; day: number; /** Apakah pemain ini sudah bisa top up. */ topup: boolean; /** Halaman bayarnya percobaan, tanpa uang asli. */ sandbox: boolean }
+/** Keadaan pesanan top up. */
+export interface OrderView { status: 'menunggu' | 'lunas' | 'batal'; coin: number; price: number; url: string | null; wallet: Wallet }
 /** Jawaban setiap transaksi: saldo dan profil terbaru. */
 export interface Deal { wallet: Wallet; profile: Profile }
 export interface SpinResult extends Deal { won: ItemKey[]; pity: Pity }

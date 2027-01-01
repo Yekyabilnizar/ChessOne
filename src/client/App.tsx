@@ -183,6 +183,7 @@ export function App() {
     if (native) void import('@capacitor/app').then(({ App: Native }) => {
       void Native.addListener('appUrlOpen', ({ url }) => {
         const code = /^chessone:\/\/auth\/?\?code=([\w-]+)$/.exec(url)?.[1]
+        if (url.startsWith('chessone://auth?bayar')) { void import('@capacitor/browser').then(({ Browser }) => Browser.close()).catch(() => {}); location.hash = 'shop' }
         if (code) { void import('@capacitor/browser').then(({ Browser }) => Browser.close()).catch(() => {}); void finishGoogle(code) }
       })
     })

@@ -20,7 +20,7 @@ const call = async (path: string, token: string, body?: object) => { const r = a
 async function player(name: string, coin = 0) {
   const { token, profile } = await store.guest(name)
   await store.edit(profile.id, (p) => ({ ...p, guest: false }))
-  for (let left = coin; left > 0; left -= 100) await store.bank.settleOrder(await store.bank.order(profile.id, 'c100'))
+  for (let left = coin; left > 0; left -= 100) await store.bank.settleOrder((await store.bank.order(profile.id, 'c100')).id)
   return { token, id: profile.id }
 }
 /** Saldo selalu sama dengan jumlah buku kas. */
@@ -64,7 +64,7 @@ describe('Shop', () => {
     expect((await call('/api/shop/token', t.token, { pack: 't-100', ref: ref() })).status).toBe(400)
   })
   it('pesanan yang sama hanya dibayar sekali', async () => {
-    const a = await player('Cici'), o = await store.bank.order(a.id, 'c500')
+    const a = await player('Cici'), { id: o } = await store.bank.order(a.id, 'c500')
     expect((await store.bank.settleOrder(o))?.wallet.coin).toBe(540); expect(await store.bank.settleOrder(o)).toBe(null)
     expect((await audit(a.id)).coin).toBe(540)
   })

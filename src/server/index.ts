@@ -5,15 +5,18 @@ import { openStore } from './db'
 const env = process.env
 const port = Number(env.PORT ?? 8787)
 const publicUrl = env.PUBLIC_URL ?? env.RENDER_EXTERNAL_URL ?? `http://localhost:${port}`
-// Sebelum penyedia pembayaran dipasang, hanya email di TOPUP_UJI (dipisah koma) yang bisa top up, tanpa membayar. "semua" untuk server uji coba.
+// Uang asli hanya diterima bila MIDTRANS_LIVE=1. Dengan server key saja, halaman bayarnya sandbox dan khusus penguji, karena kartu contohnya bisa dipakai siapa pun.
+const midtrans = env.MIDTRANS_SERVER_KEY ? { serverKey: env.MIDTRANS_SERVER_KEY.trim(), live: env.MIDTRANS_LIVE === '1' } : null
+// Penguji: email di TOPUP_UJI (dipisah koma), atau "semua" untuk server uji coba. Tanpa Midtrans, mereka top up tanpa membayar.
 const testers = (env.TOPUP_UJI ?? '').toLowerCase().split(',').map((s) => s.trim()).filter(Boolean)
-const store = await openStore(env.DATABASE_URL, env.DATA_DIR ?? './data/pg', { trial: (p) => testers.includes('semua') || (!!p.email && testers.includes(p.email.toLowerCase())) })
+const store = await openStore(env.DATABASE_URL, env.DATA_DIR ?? './data/pg', { pay: midtrans ? (midtrans.live ? 'live' : 'sandbox') : undefined, trial: (p) => testers.includes('semua') || (!!p.email && testers.includes(p.email.toLowerCase())) })
 const google = env.GOOGLE_CLIENT_ID && env.GOOGLE_CLIENT_SECRET ? { clientId: env.GOOGLE_CLIENT_ID, clientSecret: env.GOOGLE_CLIENT_SECRET } : null
 
-const app = createApp({ store, google, emailUrl: env.EMAIL_AUTH_URL, publicUrl, trustProxy: !!env.RENDER || env.TRUST_PROXY === '1', webDir: fileURLToPath(new URL('../web', import.meta.url)) })
+const app = createApp({ store, google, midtrans, emailUrl: env.EMAIL_AUTH_URL, publicUrl, trustProxy: !!env.RENDER || env.TRUST_PROXY === '1', webDir: fileURLToPath(new URL('../web', import.meta.url)) })
 app.server.listen(port, () => {
   console.log(`ChessOne berjalan di ${publicUrl}`)
   if (!google) console.log('Login Google nonaktif: isi GOOGLE_CLIENT_ID dan GOOGLE_CLIENT_SECRET untuk menyalakannya.')
+  console.log(midtrans ? (midtrans.live ? 'Top up terbuka dengan uang asli.' : 'Top up memakai sandbox Midtrans, khusus penguji.') : 'Top up tertutup: isi MIDTRANS_SERVER_KEY untuk menyambungkan Midtrans.')
   if (!env.EMAIL_AUTH_URL) console.log('Login email nonaktif: isi EMAIL_AUTH_URL dengan alamat Neon Auth untuk menyalakannya.')
   if (!env.DATABASE_URL) console.log('Memakai database lokal di folder data. Isi DATABASE_URL untuk memakai Postgres.')
 })

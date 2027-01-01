@@ -1,13 +1,14 @@
 import { locale, tr } from './lang'
 import { useEffect, useState } from 'react'
-import { COIN_PACKS, COLLECTION, collectible, keyOf, MISSIONS, TOKEN_PACKS, type LedgerRow, type TokenPack } from '../shared/economy'
+import { COIN_PACKS, COLLECTION, collectible, keyOf, MISSIONS, TOKEN_PACKS, type CoinPack, type LedgerRow, type TokenPack } from '../shared/economy'
 import { artUrl } from './art'
 import { After, GoodCard, GoodModal, num, Price, Purse } from './Goods'
 import { MarketPage } from './Market'
 import { Offline } from './pages'
-import { trade, useWallet } from './purse'
+import { openPay, topup, trade, useOrder, useWallet } from './purse'
 import { RoulettePage } from './Roulette'
 import { play } from './sound'
+import { native } from './env'
 import { attempt } from './social'
 import { api, toast, useStore } from './store'
 import { Modal, Segments } from './ui'
@@ -39,13 +40,18 @@ function ShopPage() {
   const w = useWallet(), { profile } = useStore()
   const [busy, setBusy] = useState(''), [swap, setSwap] = useState<TokenPack | null>(null), [item, setItem] = useState<string | null>(null)
   const coin = w?.coin ?? 0, goods = COLLECTION.filter((c) => c.coin), cur = item ? collectible(item)! : null
-  const topup = (id: string) => { setBusy(id); void trade('shop/topup', { pack: id }).then((d) => { setBusy(''); if (d) { play('promote'); toast(tr`Coin One masuk ke saldomu`) } }) }
+  const { order, forget } = useOrder(), [pack, setPack] = useState<CoinPack | null>(null)
+  // Kembali dari halaman bayar dengan tombol kembali memulihkan halaman apa adanya, jadi tombolnya dibuka lagi.
+  useEffect(() => { const back = () => setBusy(''); addEventListener('pageshow', back); return () => removeEventListener('pageshow', back) }, [])
+  const pay = (p: CoinPack) => { setBusy(p.id); void topup(p.id).then((r) => { if (r !== 'bayar' || native) setBusy(''); if (r) setPack(null); if (r === 'masuk') { play('promote'); toast(tr`Coin One masuk ke saldomu`) } }) }
   return <>
     <section>
       <header className="bar-head"><h2>{tr`Top up Coin One`}</h2><p>{tr`Untuk membeli item di Shop dan memutar Magic Roulette.`}</p></header>
       {!w?.topup ? <p className="note">{tr`Pembayaran sedang disiapkan, jadi top up belum dibuka.`}</p> : profile!.guest && <p className="note">{tr`Simpan akunmu ke email atau Google di Profil sebelum top up, supaya Coin One tidak hilang.`}</p>}
+      {w?.topup && w.sandbox && <p className="note">{tr`Mode percobaan: halaman bayarnya contoh dan tidak memakai uang asli.`}</p>}
+      {order && <div className="kosong menunggu"><img src={artUrl('koin')} alt="" /><div><b>{tr`Menunggu pembayaran`}</b><p>{tr`${num(order.coin)} Coin One seharga ${rupiah(order.price)}. Coin masuk otomatis setelah pembayaranmu diterima.`}</p><div className="row">{order.url && <button type="button" className="btn gold slim" onClick={() => void openPay(order.url!)}>{tr`Lanjutkan bayar`}</button>}<button type="button" className="btn plain slim" onClick={forget}>{tr`Sembunyikan`}</button></div></div></div>}
       <ul className="packs">{COIN_PACKS.map((p, i) => (
-        <li key={p.id}><button type="button" className="pack" disabled={!w?.topup || !!busy} onClick={() => topup(p.id)}>
+        <li key={p.id}><button type="button" className="pack" disabled={!w?.topup || !!busy} onClick={() => setPack(p)}>
           <img src={artUrl(`koin-${i + 1}`)} alt="" loading="lazy" draggable={false} />
           <b>{num(p.coin)}</b><small>{p.bonus ? tr`+${num(p.bonus)} bonus` : 'Coin One'}</small><span className="pack-price">{rupiah(p.price)}</span>
         </button></li>
@@ -69,6 +75,12 @@ function ShopPage() {
     {cur && <GoodModal key={item} item={item!} title={tr`Beli item`} onClose={() => setItem(null)} act={{ label: coin < cur.coin! ? tr`Coin One belum cukup` : <>{tr`Beli`}<Price kind="koin" n={cur.coin!} /></>, disabled: coin < cur.coin!, run: () => trade('shop/item', { item }) }}>
       <After kind="koin" have={coin} cost={cur.coin!} />
     </GoodModal>}
+    {pack && <Modal title={tr`Top up Coin One`} onClose={() => setPack(null)} className="small tukar">
+      <div className="tukar-row"><Price kind="koin" n={pack.coin + pack.bonus} /></div>
+      <dl className="after"><div><dt>{tr`Harga`}</dt><dd><b>{rupiah(pack.price)}</b></dd></div><div><dt>{tr`Saldo setelahnya`}</dt><dd><Price kind="koin" n={coin + pack.coin + pack.bonus} /></dd></div></dl>
+      <p>{tr`Pembayaran dibuka di halaman Midtrans. Coin One tidak bisa diuangkan kembali.`}</p>
+      <button type="button" className="btn gold wide" disabled={profile!.guest || !!busy} onClick={() => pay(pack)}>{profile!.guest ? tr`Simpan akunmu dulu` : tr`Bayar ${rupiah(pack.price)}`}</button>
+    </Modal>}
     {swap && <Modal title={tr`Tukar ke Token One`} onClose={() => setSwap(null)} className="small tukar">
       <div className="tukar-row"><Price kind="koin" n={swap.coin} /><i aria-hidden /><Price kind="token" n={swap.token} /></div>
       <p>{tr`Penukaran ini tidak bisa dibatalkan.`}</p><After kind="koin" have={coin} cost={swap.coin} />

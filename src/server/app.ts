@@ -7,14 +7,15 @@ import { applyPuzzle, cleanName, cleanText, dayNumber, GEAR, owns, validOfflineG
 import { CRESTS, type Club, type Clubs, type Friends, type PlayerView, type Relation } from '../shared/protocol'
 import { dailyPuzzle, puzzleSolved } from '../shared/puzzles'
 import { ACCESS, CUP_MINUTES, CUP_SIZES, CUP_WINDOWS, FORMATS, type Access, type CupRules, type Format } from '../shared/tourney'
-import { eventNow } from '../shared/economy'
-import { BankError } from './bank'
+import { eventNow, type OrderView } from '../shared/economy'
+import { BankError, type Order } from './bank'
 import { createBot } from './bot'
 import { createCups, CupError } from './cups'
 import type { Store } from './db'
 import { cleanEmail, createEmail, EmailError } from './email'
 import { createGoogle, type GoogleConfig } from './google'
 import { createHub, type HubOptions } from './hub'
+import { createMidtrans, PayError, type MidtransConfig, type PayStatus } from './midtrans'
 
 const MIME: Record<string, string> = {
   '.html': 'text/html; charset=utf-8', '.js': 'text/javascript', '.css': 'text/css', '.svg': 'image/svg+xml', '.png': 'image/png',
@@ -22,7 +23,7 @@ const MIME: Record<string, string> = {
 }
 const APP_SCHEME = 'chessone://auth'
 
-export interface AppOptions { store: Store; webDir: string; publicUrl: string; google: GoogleConfig | null; /** Alamat layanan pengirim kode email. */ emailUrl?: string; trustProxy?: boolean; hub?: HubOptions }
+export interface AppOptions { store: Store; webDir: string; publicUrl: string; google: GoogleConfig | null; midtrans?: MidtransConfig | null; /** Alamat layanan pengirim kode email. */ emailUrl?: string; trustProxy?: boolean; hub?: HubOptions }
 
 class HttpError extends Error { constructor(readonly status: number, message: string) { super(message) } }
 
@@ -31,6 +32,7 @@ export function createApp(o: AppOptions) {
   const publicUrl = o.publicUrl.replace(/\/$/, '')
   const google = o.google ? createGoogle(o.google, `${publicUrl}/auth/google/callback`) : null
   const mail = o.emailUrl ? createEmail(o.emailUrl, publicUrl) : null
+  const till = o.midtrans ? createMidtrans(o.midtrans, `${publicUrl}/api/midtrans`) : null
   const bot = createBot()
   const cups = createCups(store, () => hub)
   const hub = createHub(store, bot, { ...o.hub, onCup: cups.done })
@@ -281,10 +283,37 @@ export function createApp(o: AppOptions) {
   bankRoute('missions/claim', (me, b) => bank.claim(me.id, String(b.id)))
   bankRoute('shop/topup', async (me, b) => {
     saved(me)
-    // Di sinilah penyedia pembayaran nanti dipasang: buat pesanan, kirim tautan bayarnya, lalu panggil settleOrder dari webhook yang tanda tangannya sudah diperiksa.
     if (!(await bank.wallet(me)).topup) throw new HttpError(503, 'Top up belum dibuka')
-    return bank.settleOrder(await bank.order(me.id, String(b.pack)))
+    if (till) limit(`topup:${me.id}`, 15, 600e3)
+    const order = await bank.order(me.id, String(b.pack))
+    if (!till) return bank.settleOrder(order.id)
+    const url = await till.open({ id: order.id, price: order.price, name: `${order.coin} Coin One` }, `${publicUrl}/auth/bayar${b.app === true ? '/app' : ''}`)
+    await bank.orderUrl(order.id, url)
+    return { order: order.id, url }
   })
+  /** Menanyakan status pesanan ke Midtrans, lalu memasukkan coin bila sudah dibayar. */
+  const checkOrder = async (x: Order): Promise<{ status: PayStatus; fresh: boolean }> => {
+    if (!till || x.status === 'lunas') return { status: x.status, fresh: false }
+    const status = await till.status(x)
+    if (status === 'batal') await bank.dropOrder(x.id)
+    return { status, fresh: status === 'lunas' && !!(await bank.settleOrder(x.id)) }
+  }
+  // Dipanggil saat pemain kembali ke Shop, jadi coin tetap masuk walau notifikasinya terlambat.
+  bankRoute('shop/check', async (me, b) => {
+    limit(`check:${me.id}`, 30, 60e3)
+    const id = idOf(b.order), x = await bank.findOrder(id)
+    if (!x || x.user !== me.id) throw new HttpError(404, 'Pesanan tidak ditemukan')
+    for (const y of await bank.openOrders(me.id)) if (y.id !== id) await checkOrder(y)
+    const { status } = await checkOrder(x)
+    return { status, coin: x.coin, price: x.price, url: x.url, wallet: await bank.wallet(me) } satisfies OrderView
+  })
+  // Notifikasi Midtrans hanya dipakai sebagai tanda untuk memeriksa; statusnya selalu ditanyakan langsung.
+  routes['POST /api/midtrans'] = async (req) => {
+    const { order_id: id } = await body(req)
+    const x = till && typeof id === 'string' && /^[0-9a-f-]{36}$/.test(id) ? await bank.findOrder(id) : null
+    if (x && (await checkOrder(x)).fresh) hub.tell(x.user, { t: 'wallet', text: `Pembayaran diterima. ${x.coin} Coin One masuk ke saldomu.` })
+    return { ok: true }
+  }
   bankRoute('shop/token', (me, b, ref) => bank.buyToken(me.id, String(b.pack), ref()))
   bankRoute('shop/item', (me, b, ref) => bank.buyItem(me.id, String(b.item), ref()))
   bankRoute('roulette/spin', (me, b, ref) => bank.spin(me.id, String(b.event ?? eventNow()?.id), b.n === 10 ? 10 : 1, ref()))
@@ -334,6 +363,9 @@ export function createApp(o: AppOptions) {
     try {
       const url = new URL(req.url ?? '/', 'http://x')
       if (url.pathname === '/healthz') { res.writeHead(200); return res.end('ok') }
+      // Halaman bayar Midtrans kembali ke sini. Isi alamatnya tidak dipakai, karena bisa diubah siapa pun.
+      if (url.pathname === '/auth/bayar') return redirect(res, `${publicUrl}/#shop`)
+      if (url.pathname === '/auth/bayar/app') return redirect(res, `${APP_SCHEME}?bayar=1`)
       if (url.pathname.startsWith('/auth/google/')) return await handleGoogle(url, res)
       if (url.pathname.startsWith('/api/')) {
         // Autentikasi memakai header, bukan cookie, jadi aplikasi Android boleh memanggil dari origin lain.
@@ -353,7 +385,7 @@ export function createApp(o: AppOptions) {
       try { path = decodeURIComponent(url.pathname) } catch { res.writeHead(400); return res.end() }
       serveFile(path === '/' ? '/index.html' : path, res, req.method === 'HEAD')
     } catch (e) {
-      const known = e instanceof HttpError || e instanceof EmailError || e instanceof CupError || e instanceof BankError, status = e instanceof HttpError || e instanceof EmailError ? e.status : known ? 400 : 500
+      const known = e instanceof HttpError || e instanceof EmailError || e instanceof CupError || e instanceof BankError || e instanceof PayError, status = e instanceof HttpError || e instanceof EmailError ? e.status : e instanceof PayError ? 503 : known ? 400 : 500
       if (!known) console.error(e)
       if (res.headersSent) return res.destroy()
       res.writeHead(status, { 'content-type': 'application/json' })

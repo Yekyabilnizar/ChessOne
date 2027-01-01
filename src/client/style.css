@@ -665,3 +665,4 @@ body::before { background: radial-gradient(80% 55% at 50% -6%, rgb(226 180 95 / 
 @media (max-width: 899px) and (max-height: 480px) { .launch:has(.sl-doors) { grid-template-columns: 150px minmax(0, 1fr); align-items: end; } .launch > :not(.sl-doors, .altar) { grid-column: 1 / -1; } .sl-doors { grid-template-columns: 1fr; gap: 4px; } .sl-doors button { min-height: 34px; font-size: 14px; } }
 /* nama pemain sewarna pionnya; hitam ditulis di atas pelat terang supaya tetap terbaca */
 .sl-nama.n0 { color: #fffaf0; } .sl-nama.n1 { color: #efbf62; } .sl-nama.n2 { color: #101114; background: linear-gradient(#eceae5, #c9c7c2); padding: 0 8px; border-radius: 3px; justify-self: start; max-width: 100%; } .sl-nama.n3 { color: #f0736c; }
+.menunggu { margin-bottom: 16px; } .menunggu .row { margin-top: 12px; flex-wrap: wrap; } .menunggu .row .btn { flex: 0 1 auto; } @media (max-width: 480px) { .menunggu { padding: 18px 16px; gap: 14px; } .menunggu img { width: 56px; } }

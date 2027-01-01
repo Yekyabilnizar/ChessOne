@@ -5,6 +5,7 @@ import {
 } from '../shared/economy'
 import type { Profile } from '../shared/progress'
 import type { Db, Query } from './db'
+import type { PayStatus } from './midtrans'
 
 export const BANK_SCHEMA = [
   `create table if not exists wallets (
@@ -22,6 +23,8 @@ export const BANK_SCHEMA = [
   `create table if not exists orders (
      id text primary key, user_id text not null references users(id) on delete cascade, pack text not null, coin int not null, price int not null,
      status text not null default 'menunggu', created_at timestamptz not null default now(), paid_at timestamptz)`,
+  `alter table orders add column if not exists url text`,
+  `create index if not exists orders_user on orders (user_id, created_at desc)`,
   `create table if not exists spins (
      id bigserial primary key, user_id text not null references users(id) on delete cascade, event text not null, item text not null, created_at timestamptz not null default now())`,
   `create index if not exists spins_user on spins (user_id, event, id desc)`,
@@ -36,11 +39,18 @@ export const BANK_SCHEMA = [
 
 export class BankError extends Error {}
 
-export interface BankOptions { /** Pemain yang boleh top up tanpa membayar, untuk uji coba sebelum penyedia pembayaran dipasang. */ trial?: (p: Profile) => boolean }
+export interface BankOptions {
+  /** Penguji: boleh top up selama pembayaran asli belum dibuka. */
+  trial?: (p: Profile) => boolean
+  /** `sandbox`: halaman bayar percobaan, khusus penguji. `live`: uang asli, untuk semua pemain. Kosong: penguji top up tanpa membayar. */
+  pay?: 'sandbox' | 'live'
+}
+export interface Order { id: string; user: string; coin: number; price: number; status: PayStatus; url: string | null }
 
 /** Semua uang dan barang. Setiap transaksi mengunci baris pemain lebih dulu, lalu mengubah saldo, barang, dan buku kas sekaligus. */
 export function createBank(db: Db, opts: BankOptions = {}) {
   const trial = opts.trial ?? (() => false)
+  const orderOf = (r: Record<string, any>): Order => ({ id: r.id, user: r.user_id, coin: r.coin, price: r.price, status: r.status, url: r.url })
 
   const lock = async (q: Query, ...ids: string[]) => {
     const rows = await q('select id, profile from users where id = any($1) order by id for update', [ids])
@@ -72,7 +82,7 @@ export function createBank(db: Db, opts: BankOptions = {}) {
     ]
     const done: Record<string, number> = { hadir: 1, teka: (p.puzzle?.last ?? 0) >= day ? 1 : 0, main: g.main, ranked: g.ranked, menang: g.menang }
     done.lengkap = MISSIONS.filter((m) => m.id !== 'lengkap' && done[m.id] >= m.need).length
-    return { coin: w?.coin ?? 0, token: w?.token ?? 0, day, topup: trial(p), missions: MISSIONS.map((m) => ({ id: m.id, n: Math.min(m.need, done[m.id]), taken: claims.some((c) => c.mission === m.id) })) }
+    return { coin: w?.coin ?? 0, token: w?.token ?? 0, day, topup: opts.pay === 'live' || trial(p), sandbox: opts.pay === 'sandbox', missions: MISSIONS.map((m) => ({ id: m.id, n: Math.min(m.need, done[m.id]), taken: claims.some((c) => c.mission === m.id) })) }
   }
   const deal = async (q: Query, profile: Profile): Promise<Deal> => ({ wallet: await wallet(q, profile), profile })
 
@@ -109,16 +119,21 @@ export function createBank(db: Db, opts: BankOptions = {}) {
 
     /* ---------- Shop ---------- */
     /** Mencatat pesanan top up. Coin baru masuk lewat settleOrder, setelah pembayarannya terbukti. */
-    async order(id: string, pack: string): Promise<string> {
+    async order(id: string, pack: string): Promise<Order> {
       const c = COIN_PACKS.find((x) => x.id === pack)
       if (!c) throw new BankError('Paket ini tidak tersedia')
       const order = randomUUID()
-      await db.query('insert into orders (id, user_id, pack, coin, price) values ($1, $2, $3, $4, $5)', [order, id, c.id, c.coin + c.bonus, c.price])
-      return order
+      const [r] = await db.query('insert into orders (id, user_id, pack, coin, price) values ($1, $2, $3, $4, $5) returning *', [order, id, c.id, c.coin + c.bonus, c.price])
+      return orderOf(r)
     },
+    orderUrl: async (order: string, url: string) => { await db.query('update orders set url = $2 where id = $1', [order, url]) },
+    async findOrder(order: string): Promise<Order | null> { const [r] = await db.query('select * from orders where id = $1', [order]); return r ? orderOf(r) : null },
+    /** Pesanan yang halaman bayarnya masih berlaku; lewat dari itu hanya notifikasi Midtrans yang bisa mengubahnya. */
+    async openOrders(id: string): Promise<Order[]> { return (await db.query(`select * from orders where user_id = $1 and status = 'menunggu' and url is not null and created_at > now() - interval '3 days' order by created_at desc limit 5`, [id])).map(orderOf) },
+    dropOrder: async (order: string) => { await db.query(`update orders set status = 'batal' where id = $1 and status = 'menunggu'`, [order]) },
     /** Dipanggil oleh penyedia pembayaran. Aman dipanggil ulang untuk pesanan yang sama. */
     settleOrder: (order: string): Promise<Deal | null> => db.tx(async (q) => {
-      const [o] = await q(`update orders set status = 'lunas', paid_at = now() where id = $1 and status = 'menunggu' returning user_id, coin, pack`, [order])
+      const [o] = await q(`update orders set status = 'lunas', paid_at = now() where id = $1 and status <> 'lunas' returning user_id, coin, pack`, [order])
       if (!o) return null
       const p = (await lock(q, o.user_id)).get(o.user_id)!
       await pay(q, o.user_id, { coin: o.coin }, 'topup', o.pack)
