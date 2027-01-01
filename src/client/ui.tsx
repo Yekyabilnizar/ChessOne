@@ -1,6 +1,6 @@
 import { tr } from './lang'
-import { useEffect, useRef, type ReactNode } from 'react'
-import { TIERS, tierIndex, type Color } from '../shared/progress'
+import { useEffect, useRef, type CSSProperties, type ReactNode } from 'react'
+import { TIERS, tierIndex } from '../shared/progress'
 import { artUrl, hdPiece } from './art'
 
 const ICONS: Record<string, string> = {
@@ -85,10 +85,17 @@ export const Hero = ({ title, text, look, piece, children }: { title: string; te
 )
 
 const MEDAL = ['p', 'p', 'n', 'b', 'r', 'q', 'k', 'k']
-/** Lencana tingkatan: bidak di atas warna skin tingkat itu. */
-export function Medal({ cp, color = 'w', frame }: { cp: number; color?: Color; frame?: string | null }) {
+/** Foto profil pemain: perisai tingkatnya di dalam bingkai pilihan. */
+export function Medal({ cp, frame }: { cp: number; frame?: string | null }) {
   const i = tierIndex(cp), t = TIERS[i]
-  return <span className={`medal ${frame ? `f-${frame}` : ''}`} title={t.name}><img src={hdPiece(MEDAL[i], color, t.skin.id)} alt={tr`Tingkat ${t.name}`} /></span>
+  return <span className={`medal ${frame ? `f-${frame}` : ''}`} title={t.name}><img src={artUrl(`pangkat-${i}-kecil`)} alt={tr`Tingkat ${t.name}`} /></span>
+}
+/** Letak permata pada gambar lambang (persen), tempat kilau muncul. */
+const GLINTS: Record<number, number[][]> = { 3: [[50, 83]], 4: [[50, 86], [24, 25], [76, 25]], 5: [[50, 87], [25, 28], [75, 28]], 6: [[50, 88], [27, 32], [73, 32], [50, 24]], 7: [[50, 85], [50, 11], [25, 28], [75, 28], [29, 58], [73, 46]] }
+/** Lambang tingkat lengkap dengan sayap dan mahkotanya. `live` menambahkan kilau. */
+export const Rank = ({ tier, live = false }: { tier: number; live?: boolean }) => {
+  const src = artUrl(`pangkat-${tier}`)
+  return <span className="lambang"><img src={src} alt="" draggable={false} />{live && tier > 2 && <><i className="sapu" style={{ '--bentuk': `url("${src}")` } as CSSProperties} />{GLINTS[tier].map(([x, y], i) => <i key={i} className="kerlip" style={{ left: `${x}%`, top: `${y}%`, '--i': i } as CSSProperties} />)}</>}</span>
 }
 export const Bar = ({ v, className = '' }: { v: number; className?: string }) => <span className={`bar ${className}`}><i style={{ width: `${Math.max(0, Math.min(1, v)) * 100}%` }} /></span>
 export const Segments = <T extends string | number>({ value, options, onChange, label }: { value: T; options: [T, string][]; onChange: (v: T) => void; label: string }) => (

@@ -5,7 +5,7 @@ import { MiniBoard } from './Board'
 import type { Over } from './Game'
 import { Jaka } from './Jaka'
 import { update, useStore } from './store'
-import { Bar, Emblem, Icon, Modal } from './ui'
+import { Bar, Emblem, Icon, Modal, Rank } from './ui'
 
 export const REASONS: Record<EndReason, string> = {
   checkmate: tr`skakmat`, resign: tr`menyerah`, timeout: tr`waktu habis`, abandon: tr`pemain meninggalkan permainan`, stalemate: tr`raja buntu (stalemate)`,
@@ -25,12 +25,12 @@ export function ResultCard({ over, onClose, onHome, again }: { over: Over; onClo
       <div className="result-top"><i className="rays" aria-hidden />{result === 'win' && Array.from({ length: 14 }, (_, i) => <i key={i} className="spark" style={{ '--i': i, '--j': (i * 5) % 7 } as CSSProperties} aria-hidden />)}<Jaka say={title} mood={result === 'loss' ? 'sedih' : 'senang'} /><p>{tr`Berakhir karena ${REASONS[over.reason]}.`}</p></div>
       {gain?.void && <p className="note">{tr`Pertandingan terlalu singkat, jadi tidak dihitung.`}</p>}
       {gain && !gain.void && <>
+        {gain.tierAfter !== gain.tierBefore && <div className={`naik-tingkat ${gain.tierAfter > gain.tierBefore ? 'up' : ''}`}><Rank tier={gain.tierAfter} live /><p>{tr`${gain.tierAfter > gain.tierBefore ? tr`Naik` : tr`Turun`} ke tingkat ${TIERS[gain.tierAfter].name}.`}</p></div>}
         <div className="gains">
           <span className="xp"><b>+{gain.xp}</b>{' '}{tr`XP`}</span>
           {over.mode === 'ranked' && <span className={`cp ${gain.cp < 0 ? 'minus' : ''}`}><b>{gain.cp >= 0 ? '+' : '−'}{Math.abs(gain.cp)}</b>{' '}{tr`CP`}</span>}
         </div>
         <div className="levelup"><b>{tr`Level ${after.level}`}{gain.levelAfter > gain.levelBefore && <em>{tr`Naik level!`}</em>}</b><Bar v={ratio} /><small>{tr`${after.into} dari ${after.need} XP`}</small></div>
-        {gain.tierAfter !== gain.tierBefore && <p className="note">{tr`${gain.tierAfter > gain.tierBefore ? tr`Naik` : tr`Turun`} ke tingkat ${TIERS[gain.tierAfter].name}.`}</p>}
         {skins.map((t) => (
           <div key={t.skin.id} className="unlock"><MiniBoard skin={t.skin.id} /><div><b>{tr`Papan baru: ${t.skin.name}`}</b><button type="button" className="btn gold" disabled={p.board === t.skin.id} onClick={() => update({ board: t.skin.id })}>{p.board === t.skin.id ? tr`Terpasang` : tr`Pasang`}</button></div></div>
         ))}

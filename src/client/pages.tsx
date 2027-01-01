@@ -7,7 +7,7 @@ import { SettingsButton } from './Settings'
 import { REASONS } from './Result'
 import { EmailLogin } from './Email'
 import { loginGoogle, logout, probe, setOf, update, useStore } from './store'
-import { Bar, Big, bigTier, Confirm, Emblem, GoogleG, Icon, Medal, Modal, Segments } from './ui'
+import { Bar, Confirm, Emblem, GoogleG, Icon, Medal, Modal, Rank, Segments } from './ui'
 
 /** Riwayat yang bisa dibuka untuk diputar ulang. */
 export function HistoryList({ list, user, onOpen }: { list: HistoryEntry[]; user: string; onOpen?: () => void }) {
@@ -83,10 +83,10 @@ export function ProfilePage() {
         <Segments label={tr`Bagian profil`} value={tab} options={[['ringkasan', tr`Ringkasan`], ['pencapaian', tr`Pencapaian ${won}/${ACHIEVEMENTS.length}`], ['riwayat', tr`Riwayat`]]} onChange={setTab} />
         {tab === 'ringkasan' && <>
           <div className="rank">
-            <Big n={bigTier(p.cp)} />
+            <Rank tier={tier} live />
             <div><small>{tr`Tingkat`}</small><b>{TIERS[tier].name}</b><strong>{p.cp}<small>{tr`Chess Point`}</small></strong>{next ? <><Bar v={(p.cp - TIERS[tier].cp) / (next.cp - TIERS[tier].cp)} className="big" /><small>{tr`${next.cp - p.cp} CP lagi ke ${next.name}`}</small></> : <small>{tr`Tingkat tertinggi`}</small>}</div>
           </div>
-          <ol className="ladder" aria-label={tr`Semua tingkat`}>{TIERS.map((t, i) => <li key={t.name} className={i === tier ? 'now' : p.cpPeak >= t.cp ? 'open' : ''}><Medal cp={t.cp} /><small>{t.name}</small></li>)}</ol>
+          <ol className="ladder" aria-label={tr`Semua tingkat`}>{TIERS.map((t, i) => <li key={t.name} className={i === tier ? 'now' : p.cpPeak >= t.cp ? 'open' : ''}><Rank tier={i} /><small>{t.name}</small></li>)}</ol>
           <dl className="stats">
             {([[tr`Menang`, `${pct(all)}%`], [tr`Pertandingan`, games(p)], [tr`Beruntun terbaik`, p.bestStreak], [tr`Piala turnamen`, p.cups ?? 0], [tr`CP tertinggi`, p.cpPeak], [tr`Teka-teki terjawab`, p.puzzle?.solved ?? 0], [tr`Pencapaian`, `${won}/${ACHIEVEMENTS.length}`], [tr`Level`, lv.level]] as const).map(([k, v]) => <div key={k}><dt>{k}</dt><dd>{v}</dd></div>)}
           </dl>

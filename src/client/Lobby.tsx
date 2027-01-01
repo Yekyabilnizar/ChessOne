@@ -13,7 +13,7 @@ import { MusicButton } from './MusicButton'
 import { SettingsButton } from './Settings'
 import { again } from './voice'
 import { setOf, useStore } from './store'
-import { Bar, Big, bigTier, Icon, Medal } from './ui'
+import { Bar, Big, Icon, Medal, Rank } from './ui'
 
 const KEY = 'chessone.mode'
 /** Lobi: Jaka di panggung, kartu pemain, misi, dan tombol Mulai. */
@@ -46,12 +46,12 @@ export function Lobby({ onPlay, onResume, room, onRoom }: { /** Kode room yang m
   return (
     <div className="lobby">
       <a className="banner" href="#profil">
-        <Medal cp={p.cp} frame={p.frame} /><Big n={bigTier(p.cp)} />
+        <Medal cp={p.cp} frame={p.frame} /><Rank tier={tier} live />
         <span className="banner-name"><b>{p.name}</b>{p.title && <small>{titleName(p.title)}</small>}</span>
         <span className="who-level"><i>{tr`Level ${lv.level}`}</i><Bar v={lv.ratio} /></span>
         <span className="banner-cp"><b>{p.cp}</b><small>{TIERS[tier].name}</small></span>
         <small className="tier-line">{above ? tr`${above.cp - p.cp} CP lagi ke ${above.name}` : tr`Tingkat tertinggi`}</small>
-        <span className="path" aria-hidden>{TIERS.map((t, i) => <i key={t.name} className={i < tier ? 'past' : i === tier ? 'now' : ''}><Medal cp={t.cp} /></i>)}</span>
+        <span className="path" aria-hidden>{TIERS.map((t, i) => <i key={t.name} className={i < tier ? 'past' : i === tier ? 'now' : ''}><Rank tier={i} /></i>)}</span>
       </a>
 
       <div className="tools"><MusicButton /><SettingsButton /></div>

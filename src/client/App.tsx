@@ -1,8 +1,9 @@
 import { tr } from './lang'
-import { Fragment, useEffect, useState } from 'react'
+import { Fragment, useEffect, useState, type CSSProperties } from 'react'
 import { BOT_LEVELS } from '../shared/engine'
-import { cleanName, mascotOf, SUITS, type Color, type Mode } from '../shared/progress'
+import { cleanName, levelOf, mascotOf, SUITS, TIERS, tierIndex, type Color, type Mode } from '../shared/progress'
 import { CLASSIC_MINUTES, RANKED_MINUTES } from '../shared/protocol'
+import { artUrl } from './art'
 import { native, serverUrl } from './env'
 import { setPlaying } from './fresh'
 import { LocalGame, OnlineGame, RoomPage, savedGame, type LocalSetup } from './Game'
@@ -21,7 +22,7 @@ import { play } from './sound'
 import { LangPicker } from './Settings'
 import { hush } from './voice'
 import { finishGoogle, getState, loginGoogle, loginGuest, toast, useStore } from './store'
-import { Big, bigTier, GoogleG, Icon, Medal, Modal, Segments } from './ui'
+import { Big, GoogleG, Icon, Medal, Modal, Rank, Segments } from './ui'
 import { Wardrobe } from './Wardrobe'
 
 const TABS = [['main', tr`Lobi`, 'crown'], ['tekateki', tr`Teka-teki`, 'puzzle'], ['komunitas', tr`Komunitas`, 'users'], ['lemari', tr`Lemari`, 'hanger'], ['profil', tr`Profil`, 'user']] as const
@@ -100,15 +101,17 @@ function RankedSheet({ onClose }: { onClose: () => void }) {
   const { net, profile } = useStore()
   return (
     <Modal title="Ranked" onClose={onClose}>
-      <div className="stake"><Big n={bigTier(profile!.cp)} /><div><small>{tr`Chess Point yang dipertaruhkan`}</small><b>{profile!.cp}</b><p>{tr`Menang menambah CP, kalah menguranginya. Mengalahkan lawan yang lebih kuat memberi lebih banyak.`}</p></div></div>
+      <div className="stake"><Rank tier={tierIndex(profile!.cp)} live /><div><small>{tr`Chess Point yang dipertaruhkan`}</small><b>{profile!.cp}</b><p>{tr`Menang menambah CP, kalah menguranginya. Mengalahkan lawan yang lebih kuat memberi lebih banyak.`}</p></div></div>
       <ul className="facts"><li><Icon n="bolt" />{tr`${RANKED_MINUTES} menit untuk tiap pemain`}</li><li><Icon n="star" />{tr`Menang 100 XP, seri 50, kalah 30`}</li><li><Icon n="board" />{tr`Papan baru terbuka di tiap tingkat dan tidak akan hilang`}</li></ul>
       {net !== 'online' ? <Offline what="Ranked" /> : <button type="button" className="btn red wide" onClick={() => { search('ranked'); onClose() }}>{tr`Cari lawan`}</button>}
     </Modal>
   )
 }
 
+const ROLL = ['besar-jati-wp', 'besar-banda-wn', 'besar-parang-wb', 'besar-candi-wr', 'besar-bromo-wq', 'besar-bima-wk']
+/** Layar cari lawan: pemain di kiri, calon lawan yang masih berganti-ganti di kanan. */
 function Waiting() {
-  const { queue, dare, online, link } = useLobby()
+  const { queue, dare, online, link } = useLobby(), { profile } = useStore()
   const [now, setNow] = useState(Date.now())
   useEffect(() => { const t = setInterval(() => setNow(Date.now()), 500); return () => clearInterval(t) }, [])
   if (dare) return (
@@ -118,12 +121,19 @@ function Waiting() {
     </Modal>
   )
   if (!queue) return null
-  const s = Math.max(0, Math.floor((now - queue.since) / 1000))
+  const s = Math.max(0, Math.floor((now - queue.since) / 1000)), ranked = queue.mode === 'ranked', me = profile!, tier = tierIndex(me.cp)
   return (
-    <Modal title={tr`Mencari lawan`} onClose={cancelLobby} className="small wait">
-      <Jaka mood="pikir" /><p>{link === 'on' ? tr`Sudah ${s} detik. ${online > 1 ? tr`${online - 1} pemain lain sedang online dan melihat bahwa kamu mencari lawan.` : tr`Belum ada pemain lain yang online. Kamu langsung dipasangkan begitu ada yang mencari.`}` : tr`Menyambungkan…`}</p>
+    <Modal title={tr`Mencari lawan`} onClose={cancelLobby} className={`cari ${ranked ? 'ranked' : ''}`}>
+      <div className="cari-bg" aria-hidden><i className="lantai" />{Array.from({ length: 16 }, (_, i) => <i key={i} className="bara" style={{ '--i': i, '--j': (i * 7) % 16 } as CSSProperties} />)}</div>
+      <div className="cari-arena">
+        <div className="cari-me">{ranked ? <Rank tier={tier} live /> : <Big n="jati-wn" />}<b>{me.name}</b><small>{ranked ? `${TIERS[tier].name}, ${me.cp} CP` : tr`Level ${levelOf(me.xp)}`}</small></div>
+        <div className="cari-mid"><i className="gelang" /><i className="gelang" /><i className="gelang" /><i className="radar" /><strong>{tr`VS`}</strong><time role="timer">{Math.floor(s / 60)}:{String(s % 60).padStart(2, '0')}</time></div>
+        <div className="cari-foe" aria-hidden><span className="reel">{(ranked ? TIERS.map((_, i) => `pangkat-${i}`) : ROLL).map((n, i, all) => <img key={n} src={artUrl(n)} alt="" style={{ animationDelay: `${i * .7 - all.length * .7}s`, animationDuration: `${all.length * .7}s`, animationName: `putar-${all.length}` }} />)}</span><b>? ? ?</b><small>{tr`Calon lawanmu`}</small></div>
+      </div>
+      <div className="cari-foot"><h3>{ranked ? tr`Ranked, ${RANKED_MINUTES} menit` : tr`Classic`}</h3>
+      <p>{link === 'on' ? (online > 1 ? tr`${online - 1} pemain lain sedang online dan melihat bahwa kamu mencari lawan.` : tr`Belum ada pemain lain yang online. Kamu langsung dipasangkan begitu ada yang mencari.`) : tr`Menyambungkan…`}</p>
       {queue.mode === 'ranked' && now >= queue.botAt && <><p>{tr`Tidak mau menunggu? Lawan bot dengan setengah Chess Point.`}</p><button type="button" className="btn red wide" onClick={() => send({ t: 'botfill' })}>{tr`Lawan bot sekarang`}</button></>}
-      <button type="button" className="btn plain wide" onClick={cancelLobby}>{tr`Batal`}</button>
+      <button type="button" className="btn plain wide" onClick={cancelLobby}>{tr`Batal`}</button></div>
     </Modal>
   )
 }

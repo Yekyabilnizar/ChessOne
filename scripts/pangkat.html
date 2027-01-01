@@ -1,0 +1,133 @@
+<!doctype html><meta charset="utf-8"><title>Lambang tingkat</title><body style="margin:0;background:#15171a">
+<script type="module">
+import * as THREE from 'three'
+import { loadPieces } from '/src/client/jaka/pieces.ts'
+const kit = await loadPieces(), gl = new THREE.WebGLRenderer({ antialias: true, alpha: true, preserveDrawingBuffer: true })
+gl.setClearColor(0, 0); gl.toneMapping = THREE.NeutralToneMapping; gl.shadowMap.enabled = true; gl.shadowMap.type = THREE.PCFSoftShadowMap
+const pm = new THREE.PMREMGenerator(gl)
+// Studio gelap dengan beberapa kotak cahaya: logam jadi punya gelap dan terang yang tegas.
+const studio = new THREE.Scene(); studio.add(new THREE.Mesh(new THREE.SphereGeometry(20, 32, 24), new THREE.ShaderMaterial({ side: THREE.BackSide, vertexShader: 'varying vec3 p; void main() { p = normalize( position ); gl_Position = projectionMatrix * modelViewMatrix * vec4( position, 1. ); }', fragmentShader: 'varying vec3 p; void main() { float u = p.y * .5 + .5; gl_FragColor = vec4( mix( vec3( .05, .045, .05 ), vec3( .62, .6, .6 ), smoothstep( .3, .95, u ) ), 1. ); }' })))
+const soft = (x, y, z, w, h, p, c = '#ffffff') => { const m = new THREE.Mesh(new THREE.PlaneGeometry(w, h), new THREE.MeshBasicMaterial({ color: new THREE.Color(c).multiplyScalar(p), side: THREE.DoubleSide })); m.position.set(x, y, z); m.lookAt(0, 0, 0); studio.add(m) }
+soft(-6, 7, 7, 5, 4, 9, '#fff4e2'); soft(8, 3, 4, 1.6, 9, 8); soft(-9, 0, 2, 1.4, 9, 5, '#dfe9ff'); soft(0, 10, 0, 9, 3, 5); soft(3, -7, 7, 7, 1.2, 2.2, '#ffd9a6'); soft(1.6, 2.2, 10, .7, 5, 2.4)
+const room = pm.fromScene(studio, .02).texture
+// Langit khusus permata: gelap dengan banyak lampu kecil, supaya tiap segi berkilau berbeda.
+const sky = new THREE.Scene(); sky.background = new THREE.Color('#5f7fa8')
+let seed = 7; const rnd = () => (seed = seed * 16807 % 2147483647) / 2147483647
+for (let i = 0; i < 70; i++) { const b = new THREE.Mesh(new THREE.BoxGeometry(1, 1, 1), new THREE.MeshBasicMaterial({ color: new THREE.Color().setHSL(rnd(), .25, .8).multiplyScalar(3 + rnd() * 9) })); b.position.randomDirection?.(); b.position.set(rnd() - .5, rnd() - .5, rnd() - .3).normalize().multiplyScalar(6); b.scale.setScalar(.5 + rnd() * 1.3); sky.add(b) }
+const sparkle = pm.fromScene(sky, 0).texture
+
+const metal = (color, rough = .22) => new THREE.MeshPhysicalMaterial({ color, metalness: 1, roughness: rough, envMap: room, envMapIntensity: 1.5 })
+const METAL = { besi: metal('#8d8880', .42), perunggu: metal('#b0713c', .3), perak: metal('#d5dae0', .2), baja: metal('#a9b9c9', .24), tembaga: metal('#d08a55', .22), emas: metal('#f0b452', .17), emasTua: metal('#b87f2c', .26), emasPutih: metal('#fbe6b8', .14) }
+const gem = (color) => new THREE.MeshPhysicalMaterial({ color, metalness: 1, roughness: .02, envMap: sparkle, envMapIntensity: 1.25, flatShading: true, emissive: color, emissiveIntensity: .1 })
+const GEM = { berlian: gem('#eef6ff'), nilam: gem('#2f7bff'), ungu: gem('#b155ff'), delima: gem('#ff2746'), zamrud: gem('#18d987') }
+const enamel = (a, b) => {
+  const c = document.createElement('canvas'), S = c.width = c.height = 1024, g = c.getContext('2d'), r = g.createRadialGradient(S / 2, S * .4, 10, S / 2, S * .46, S * .62)
+  r.addColorStop(0, a); r.addColorStop(1, b); g.fillStyle = r; g.fillRect(0, 0, S, S)
+  // Kawung tipis, motif yang sama dengan latar halaman.
+  g.strokeStyle = 'rgba(255,255,255,.11)'; g.lineWidth = 3; const k = S / 9
+  for (let y = -1; y < 10; y++) for (let x = -1; x < 10; x++) for (let q = 0; q < 4; q++) { g.save(); g.translate((x + .5) * k, (y + .5) * k); g.rotate(Math.PI / 4 + q * Math.PI / 2); g.beginPath(); g.ellipse(k * .34, 0, k * .27, k * .13, 0, 0, 7); g.stroke(); g.restore() }
+  const t = new THREE.CanvasTexture(c); t.colorSpace = THREE.SRGBColorSpace; t.repeat.set(1 / 2.7, 1 / 2.7); t.offset.set(.5, .52)
+  return new THREE.MeshPhysicalMaterial({ map: t, roughness: .32, metalness: .35, clearcoat: 1, clearcoatRoughness: .06, envMap: room, envMapIntensity: .8 })
+}
+
+// Separuh kanan tiap bentuk perisai; sisi kiri dicerminkan.
+const SHAPES = {
+  polos: [[0, .98], ['Q', .5, .98, .92, .98], ['C', .98, .1, .8, -.72, 0, -1.28]],
+  lengkung: [[0, .9], ['Q', .5, .9, .98, 1.08], ['C', .9, .5, 1.12, -.6, 0, -1.34]],
+  lancip: [[0, 1.16], ['Q', .32, .92, .7, .92], ['Q', .82, .92, .94, 1.06], ['Q', 1.1, .8, .95, .5], ['C', 1.14, -.1, .86, -.84, 0, -1.38]],
+  agung: [[0, 1.22], ['Q', .26, .96, .58, .96], ['Q', .8, .96, 1, 1.18], ['Q', 1.02, .88, .9, .66], ['Q', 1, .5, 1.1, .46], ['C', 1.06, -.26, .8, -.9, 0, -1.46]],
+}
+const outline = (name) => {
+  const d = SHAPES[name], pts = new THREE.Shape(); pts.moveTo(...d[0])
+  for (const [t, ...a] of d.slice(1)) t === 'Q' ? pts.quadraticCurveTo(...a) : pts.bezierCurveTo(...a)
+  const right = pts.getPoints(36)
+  return [...right, ...right.slice(1, -1).reverse().map((p) => new THREE.Vector2(-p.x, p.y))]
+}
+const away = (p, x, y) => { let m = 9; for (let i = 0; i < p.length; i++) { const a = p[i], b = p[(i + 1) % p.length], dx = b.x - a.x, dy = b.y - a.y, u = Math.max(0, Math.min(1, ((x - a.x) * dx + (y - a.y) * dy) / (dx * dx + dy * dy || 1))); m = Math.min(m, Math.hypot(x - a.x - u * dx, y - a.y - u * dy)) } return m }
+/** Garis sejauh d di dalam tepi, dicari sepanjang jari-jari dari tengah supaya sudut lancip tetap rapi. */
+const memo = new Map()
+const level = (name, p, d) => { const key = name + d.toFixed(4); if (!memo.has(key)) memo.set(key, p.map((q) => { let lo = .2, hi = 1; if (d <= 0) return q.clone(); for (let k = 0; k < 13; k++) { const m = (lo + hi) / 2; if (away(p, q.x * m, q.y * m) > d) lo = m; else hi = m } return q.clone().multiplyScalar(lo) })); return memo.get(key) }
+/** Permukaan dari pasangan [jarak dari tepi, tinggi]. */
+function loft(name, p, steps, closed) {
+  const P = [], U = [], I = [], n = p.length
+  for (const [d, z] of steps) for (const q of level(name, p, d)) { P.push(q.x, q.y, z); U.push(q.x, q.y) }
+  for (let r = 0; r < steps.length - 1; r++) for (let i = 0; i < n; i++) { const j = (i + 1) % n, a = r * n + i, b = r * n + j; I.push(a, a + n, b, b, a + n, b + n) }
+  if (closed) { const c = P.length / 3, r = (steps.length - 1) * n; P.push(0, 0, steps.at(-1)[1]); U.push(0, 0); for (let i = 0; i < n; i++) I.push(r + i, c, r + (i + 1) % n) }
+  const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(P, 3)); g.setAttribute('uv', new THREE.Float32BufferAttribute(U, 2)); g.setIndex(I); g.computeVertexNormals(); return g
+}
+const ex = (shape, depth, bevel, size = bevel) => new THREE.ExtrudeGeometry(shape, { depth, bevelEnabled: bevel > 0, bevelThickness: bevel, bevelSize: size, bevelOffset: -size, bevelSegments: 6, curveSegments: 24 })
+
+function brilliant(r) {
+  const P = [], tri = (a, b, c) => P.push(...a, ...b, ...c), ring = (R, z, n, o) => Array.from({ length: n }, (_, i) => [Math.cos((i + o) / n * 2 * Math.PI) * R * r, Math.sin((i + o) / n * 2 * Math.PI) * R * r, z * r])
+  const T = ring(.55, .42, 8, .5), M = ring(.8, .26, 8, 0), G = ring(1, .04, 16, 0), C = [0, 0, .42 * r]
+  for (let i = 0; i < 8; i++) { const j = (i + 1) % 8, h = (i + 7) % 8, g = i * 2
+    tri(C, T[i], T[j]); tri(T[h], M[i], T[i]); tri(M[i], G[g], G[(g + 1) % 16]); tri(M[i], G[(g + 15) % 16], G[g]); tri(T[i], M[i], G[(g + 1) % 16]); tri(T[i], G[(g + 1) % 16], M[j]) }
+  const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(P, 3)); g.computeVertexNormals(); return g
+}
+const scene = new THREE.Scene()
+const sun = new THREE.DirectionalLight('#fff2df', 2.6); sun.position.set(-2.2, 3.4, 5); sun.castShadow = true; sun.shadow.mapSize.set(2048, 2048); sun.shadow.radius = 5; Object.assign(sun.shadow.camera, { left: -3, right: 3, top: 3, bottom: -3, near: .1, far: 14 }); sun.shadow.bias = -.0006; sun.shadow.normalBias = .01
+const rim = new THREE.DirectionalLight('#ffffff', 2.2); rim.position.set(3, 1.5, 1.2); scene.add(sun, rim)
+const cam = new THREE.PerspectiveCamera(16, 1, .1, 60)
+
+const TIER = [
+  { shape: 'polos', rim: 'besi', field: ['#7b5a3c', '#2e1f14'], piece: 'p', body: 'besi', w: .1 },
+  { shape: 'lengkung', rim: 'perunggu', field: ['#3f8a52', '#0f2c1a'], piece: 'p', body: 'perunggu', w: .11, spears: 1 },
+  { shape: 'lancip', rim: 'baja', field: ['#2f7fc0', '#0b2747'], piece: 'n', body: 'perak', w: .11, wings: 2 },
+  { shape: 'lancip', rim: 'tembaga', field: ['#c0392f', '#430c0c'], piece: 'b', body: 'tembaga', w: .12, laurel: 1, gems: 'delima', count: 1 },
+  { shape: 'agung', rim: 'perak', field: ['#3f9aa0', '#0a2f36'], piece: 'r', body: 'perak', w: .12, wings: 3, laurel: 1, crown: 'benteng', gems: 'zamrud', count: 3 },
+  { shape: 'agung', rim: 'perak', inner: 'emas', field: ['#8847d0', '#260b4a'], piece: 'q', body: 'perak', w: .12, wings: 4, crown: 'kecil', gems: 'ungu', count: 5 },
+  { shape: 'agung', rim: 'emas', inner: 'emasPutih', field: ['#2b62e0', '#071346'], piece: 'k', body: 'emas', w: .13, wings: 5, crown: 'raja', gems: 'nilam', count: 7 },
+  { shape: 'agung', rim: 'emas', inner: 'emasPutih', field: ['#b3122f', '#26030b'], piece: 'k', body: 'emas', w: .2, wings: 6, second: true, crown: 'maharaja', gems: 'berlian', count: 0, pave: true, laurel: 1 },
+]
+function build(i, full) {
+  const t = TIER[i], g = new THREE.Group(), add = (geo, mat, x = 0, y = 0, z = 0, into = g) => { const m = new THREE.Mesh(geo, mat); m.position.set(x, y, z); m.castShadow = m.receiveShadow = true; into.add(m); return m }
+  const M = METAL[t.rim], edge = outline(t.shape), glints = []
+  const jewel = (kind, r, x, y, z, collar = M) => { add(new THREE.CylinderGeometry(r * 1.2, r * 1.3, r * .5, 32).rotateX(Math.PI / 2), collar, x, y, z - r * .1); const m = add(brilliant(r), GEM[kind], x, y, z + r * .1); m.castShadow = false; m.rotation.z = i * .3 + x; return m }
+  // Badan perisai: pelat belakang, bingkai logam bertingkat, bidang enamel.
+  const bar = (a, b, h, z = 0, n = 9) => Array.from({ length: n + 1 }, (_, i) => { const f = i / n; return [a + (b - a) * f, z + h * Math.sqrt(Math.max(0, 1 - (f * 2 - 1) ** 2))] })
+  const w = t.w, two = (m) => { const c = m.clone(); c.side = THREE.DoubleSide; return c }
+  const R = t.pave ? [[0, -.2], [0, 0], ...bar(0, .05, .05, .03), [.055, .03], [w - .055, .03], ...bar(w - .05, w, .05, .03), [w, -.04]] : [[0, -.2], [0, -.02], ...bar(0, w * .62, .07, .01), ...bar(w * .64, w, .035, 0), [w, -.05]]
+  add(loft(t.shape, edge, R), two(M))
+  if (t.inner) add(loft(t.shape, edge, bar(w + .025, w + .06, .035, -.02)), two(METAL[t.inner]))
+  const lens = two(enamel(...t.field)); add(loft(t.shape, edge, [[w - .01, -.05], ...Array.from({ length: 10 }, (_, i) => { const f = i / 9; return [w + f * .34, -.05 + .1 * (1 - (1 - f) ** 2)] })], true), lens)
+  if (t.pave) { const p = level(t.shape, edge, w / 2), path = new THREE.CatmullRomCurve3(p.map((q) => new THREE.Vector3(q.x, q.y, .05)), true), n = 58; path.arcLengthDivisions = 800; for (const q of path.getSpacedPoints(n).slice(0, n)) { const m = add(brilliant(.056), GEM.berlian, q.x, q.y, .045); m.rotation.z = rnd() * 3; m.castShadow = false } }
+  // Bidak di tengah perisai.
+  const shape = kit.shape[t.piece]; shape.computeBoundingBox(); const h = shape.boundingBox.max.y, k = Math.min(1.46 / h, .47)
+  const body = add(shape, METAL[t.body], t.piece === 'n' ? .04 : 0, -.08 - h * k / 2, .34); body.scale.set(k * 1.06, k, k * .55); body.rotation.x = .1
+  if (!full) return g
+  // Hiasan di belakang dan di atas.
+  /** Bilah bertulang tengah: dipakai untuk bulu sayap dan daun. */
+  const blade = (len, wide, bend, full, h) => { const P = [], I = [], n = 24; for (let j = 0; j <= n; j++) { const f = j / n, w = wide * Math.max(0, Math.sin(Math.PI * Math.min(1, f ** full)) * .5 + (full < 1 ? 0 : (1 - f) * .28)), y = bend * f * f; for (const [o, z] of [[-1, 0], [-.55, h * .75], [0, h], [.55, h * .75], [1, 0]]) P.push(len * f - bend * f * o * w * 1.5, y + o * w, z * Math.min(1, (1 - f) * 5 + .05)) } for (let j = 0; j < n; j++) for (let k = 0; k < 4; k++) { const q = j * 5 + k; I.push(q, q + 5, q + 1, q + 1, q + 5, q + 6) } const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(P, 3)); g.setIndex(I); g.computeVertexNormals(); return g }
+  const wing = (n, mat, z, grow, lift) => { for (const side of [-1, 1]) { const w = new THREE.Group(); w.scale.x = side; w.position.set(side * .62, .36 + lift, z); g.add(w)
+    for (let j = 0; j < n; j++) { const f = n === 1 ? 0 : j / (n - 1), m = add(blade((1.42 - f * .56) * grow, .24 * (.7 + grow * .3), .2 * grow, 1.25, .05), mat, .01 * j, -j * .66 / n, -j * .045, w); m.rotation.z = .8 - f * 1.02 } } }
+  const double = (m) => { const c = m.clone(); c.side = THREE.DoubleSide; return c }
+  if (t.wings) wing(t.wings + 2, double(M), -.26, .58 + t.wings * .085, 0)
+  if (t.second) wing(5, double(METAL.emasPutih), -.16, .78, -.2)
+  if (t.spears) for (const s of [-1, 1]) { const p = new THREE.Group(); p.rotation.z = s * .62; p.position.z = -.3 - (s + 1) * .05; g.add(p); add(new THREE.CylinderGeometry(.045, .045, 3.1, 20), M, 0, 0, 0, p); const tip = add(new THREE.ConeGeometry(.13, .46, 4), METAL.perak, 0, 1.72, 0, p); tip.scale.z = .5; add(new THREE.SphereGeometry(.085, 20, 14), M, 0, 1.47, 0, p); add(new THREE.SphereGeometry(.08, 20, 14), M, 0, -1.57, 0, p) }
+  if (t.laurel) { const mat = double(t.pave ? METAL.emas : t.rim === 'perak' ? METAL.perak : M), low = edge.slice(0, Math.ceil(edge.length / 2) + 1).reverse(), stem = new THREE.CatmullRomCurve3(low.filter((q) => q.y < .25).map((q) => new THREE.Vector3(q.x * 1.16 + .03, q.y * 1.07 - .03, -.14))), n = 10
+    for (const side of [-1, 1]) { const m = new THREE.Group(); m.scale.x = side; g.add(m); add(new THREE.TubeGeometry(stem, 60, .022, 8), mat, 0, 0, 0, m)
+      for (let j = 0; j < n; j++) { const q = stem.getPointAt((j + .5) / n), d = stem.getTangentAt((j + .5) / n), a = Math.atan2(d.y, d.x), L = .36 - j * .011; for (const o of [-1, 1]) { const l = add(blade(L, L * .36, 0, .8, .045), mat, q.x, q.y, q.z + (o < 0 ? .04 : 0), m); l.rotation.set(0, 0, a + o * .62) } } } }
+  if (t.crown) { const big = t.crown !== 'kecil', fort = t.crown === 'benteng', c = new THREE.Group(), gold = double(fort ? METAL.perak : METAL.emas), pale = fort ? METAL.perak : METAL.emasPutih, N = fort ? 10 : big ? 8 : 6, Rr = big ? .47 : .35, H = fort ? .36 : big ? .46 : .32, seg = N * 24, rows = 14; c.position.set(0, big ? 1.16 : 1.12, -.1); c.rotation.x = .2; g.add(c)
+    const at = (u, v) => { const wave = fort ? THREE.MathUtils.smoothstep(Math.cos(u * N), -.12, .12) : (.5 + .5 * Math.cos(u * N)) ** 1.6, h = H * (.36 + .64 * wave) * v, r = Rr * (1 + (fort ? .12 : .34) * (h / H) ** 1.4); return new THREE.Vector3(Math.sin(u) * r, h, Math.cos(u) * r) }
+    const P = [], I = []; for (let r = 0; r <= rows; r++) for (let i = 0; i <= seg; i++) P.push(...at(i / seg * 2 * Math.PI, r / rows).toArray()); for (let r = 0; r < rows; r++) for (let i = 0; i < seg; i++) { const q = r * (seg + 1) + i; I.push(q, q + 1, q + seg + 1, q + 1, q + seg + 2, q + seg + 1) }
+    const wall = new THREE.BufferGeometry(); wall.setAttribute('position', new THREE.Float32BufferAttribute(P, 3)); wall.setIndex(I); wall.computeVertexNormals(); add(wall, gold, 0, 0, 0, c)
+    add(new THREE.TubeGeometry(new THREE.CatmullRomCurve3(Array.from({ length: seg }, (_, i) => at(i / seg * 2 * Math.PI, 1)), true), seg * 2, .018, 8, true), pale, 0, 0, 0, c)
+    for (const y of [-.07, .07]) add(new THREE.TorusGeometry(Rr * 1.03, .032, 12, 96).rotateX(Math.PI / 2), pale, 0, y, 0, c); add(new THREE.CylinderGeometry(Rr * 1.03, Rr * 1.03, .14, 96, 1, true), gold, 0, 0, 0, c)
+    const cap = !fort && add(new THREE.SphereGeometry(Rr * .98, 48, 24, 0, 7, 0, Math.PI / 2), new THREE.MeshPhysicalMaterial({ color: t.field[0], roughness: .8, sheen: 1, sheenColor: new THREE.Color(t.field[0]), envMap: room, envMapIntensity: .5 }), 0, .03, 0, c); if (cap) cap.scale.y = H * .9 / Rr
+    for (let i = 0; i < N; i++) { const u = i / N * 2 * Math.PI, q = at(u, 1), front = Math.cos(u) > -.1, mid = i === 0, r = t.pave ? (mid ? .15 : .085) : big ? .062 : .048
+      if (t.pave && front) { const k = new THREE.Group(); k.position.set(q.x, q.y + r * .7, q.z); k.rotation.y = Math.atan2(Math.sin(u), Math.cos(u)) * .55; c.add(k); const m = add(brilliant(r), GEM.berlian, 0, 0, .03, k); m.castShadow = false; add(new THREE.TorusGeometry(r, .02, 10, 40), METAL.emas, 0, 0, .03, k) } else if (!fort) add(new THREE.SphereGeometry(r, 24, 18), pale, q.x, q.y + r * .6, q.z, c)
+      if (Math.cos(u) > .1) for (const [o, gr, kind] of [[0, big ? .066 : .052, t.pave ? 'delima' : t.gems], [Math.PI / N, .036, t.pave ? 'berlian' : t.gems]]) { const k = new THREE.Group(), e = u + o; k.position.set(Math.sin(e) * Rr * 1.05, 0, Math.cos(e) * Rr * 1.05); k.rotation.y = e; c.add(k); add(brilliant(gr), GEM[kind], 0, 0, .02, k).castShadow = false } } }
+  if (t.count) { const at = [[0, -1.2], [-.86, .84], [.86, .84], [-.93, .12], [.93, .12], [-.66, -.78], [.66, -.78]].slice(0, t.count); for (const [x, y] of at) jewel(t.gems, x === 0 ? .13 : .085, x, y, .12) }
+  if (t.pave) { jewel('berlian', .24, 0, -1.2, .16, METAL.emas); for (const s of [-1, 1]) jewel('delima', .1, s * .96, .98, .14, METAL.emas) }
+  return g
+}
+/** Satu lambang. `full` memakai sayap dan mahkota, tanpa itu hanya perisainya untuk ukuran kecil. */
+window.badge = (i, full, S) => {
+  seed = 99; const g = build(i, full); scene.add(g); gl.toneMappingExposure = 1
+  const b = new THREE.Box3().setFromObject(g), c = b.getCenter(new THREE.Vector3()), s = b.getSize(new THREE.Vector3())
+  const W = full ? Math.max(3.15, s.x * 1.03, s.y * 1.03) : Math.max(s.x, s.y) * 1.04, d = W / 2 / Math.tan(THREE.MathUtils.degToRad(8)); 
+  gl.setSize(S, S, false); cam.position.set(0, c.y, d); cam.lookAt(0, c.y, 0); gl.render(scene, cam)
+  const url = gl.domElement.toDataURL('image/png'); scene.remove(g); return [url, [s.x, s.y, c.y].map((x) => +x.toFixed(2)).join(' ')]
+}
+window.ready = true
+</script>
