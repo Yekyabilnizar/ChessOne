@@ -618,12 +618,12 @@ body::before { background: radial-gradient(80% 55% at 50% -6%, rgb(226 180 95 / 
 @media (max-width: 899px) and (max-height: 620px) { .menu-lobi :is(a, button) { height: 54px; gap: 2px; } .menu-lobi .gbr { height: 27px; } .says { display: none; } .altar { padding-top: 8px; } }
 @media (max-width: 899px) and (max-height: 480px) { .lobby { grid-template: auto minmax(0, 1fr) auto auto / minmax(0, 1fr) auto; gap: 7px; } .perkakas { grid-area: 1 / 2; } .sisi .menu-lobi { grid-area: 3 / 1 / 4 / 3; } .launch { grid-area: 4 / 1 / 5 / 3; } .altar { margin-left: 0; } .lobby .resume { min-height: 40px; } }
 :is(.btn, .niche, .ways button, .levels button, .actions button, .slot, .item):active:not(:disabled) { scale: .975; }
-@media (min-width: 900px) and (max-width: 999px) { .says { left: calc(50% + 52px); max-width: 158px; padding: 12px 14px; } }
+@media (min-width: 900px) and (max-width: 999px) { .says { left: calc(50% + 52px); max-width: 140px; padding: 12px; } }
 
 /* Ludo dan Ular Tangga (kelas sl-): papan, bidak, dan dadu bernuansa catur */
 .sl-doors { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; } .sl-doors button { min-height: 44px; display: flex; align-items: center; justify-content: center; gap: 8px; border: 0 solid; border-image: var(--ukir) 40 fill / 16px; font-size: 15px; transition: filter .2s; } .sl-doors button:hover { filter: brightness(1.25); } .sl-doors img { width: 36px; margin: -6px 0 -4px -8px; } .sl-doors b { font-weight: 620; }
 /* di laptop duduk tepat di atas tombol Mulai, di antara kedua relung, jadi tidak menambah tinggi lobi */
-@media (min-width: 900px) { .launch { position: relative; } .sl-doors { position: absolute; z-index: 2; left: 50%; bottom: 140px; translate: -50% 0; width: 322px; gap: 8px; } }
+
 @media (min-width: 900px) and (max-height: 740px) { .sl-doors { bottom: 117px; } .sl-doors button { min-height: 40px; } }
 @media (min-width: 900px) and (max-width: 1199px) { .sl-doors { width: 254px; gap: 6px; } .sl-doors button { font-size: 13px; gap: 3px; } .sl-doors img { width: 30px; } }
 .sl-board .field { cursor: default; background: #14120d; }
@@ -666,3 +666,13 @@ body::before { background: radial-gradient(80% 55% at 50% -6%, rgb(226 180 95 / 
 /* nama pemain sewarna pionnya; hitam ditulis di atas pelat terang supaya tetap terbaca */
 .sl-nama.n0 { color: #fffaf0; } .sl-nama.n1 { color: #efbf62; } .sl-nama.n2 { color: #101114; background: linear-gradient(#eceae5, #c9c7c2); padding: 0 8px; border-radius: 3px; justify-self: start; max-width: 100%; } .sl-nama.n3 { color: #f0736c; }
 .menunggu { margin-bottom: 16px; } .menunggu .row { margin-top: 12px; flex-wrap: wrap; } .menunggu .row .btn { flex: 0 1 auto; } @media (max-width: 480px) { .menunggu { padding: 18px 16px; gap: 14px; } .menunggu img { width: 56px; } }
+
+/* baris main di laptop: lima kartu sama tinggi dan sama jarak. Catur di tengah, Ludo dan Ular Tangga kecil di kedua ujungnya. */
+@media (min-width: 900px) {
+  .launch { --t: 148px; grid-template-columns: 132px minmax(0, 1fr) 310px minmax(0, 1fr) 132px; width: min(1300px, 100%); padding-top: 34px; row-gap: 0; } .launch > .hud { grid-column: 1 / -1; margin-bottom: 10px; } .launch > .hud:nth-last-child(3) { margin-bottom: 30px; } .launch :is(.altar, .sl-doors) { display: contents; }
+  .launch :is(.niche, .go, .sl-doors button) { grid-row: 9; height: var(--t); margin: 0; border-image-width: 30px; } .launch .go { grid-column: 3; } .launch .niche { grid-column: 2; } .launch .niche + .niche { grid-column: 4; } .niche img.big { height: 118%; }
+  .sl-doors button { grid-column: 1; display: grid; grid-template-rows: 1fr auto; justify-items: center; gap: 6px; padding: 18px 8px 20px; font-size: 16px; line-height: 1.2; animation: in-up .55s .5s cubic-bezier(.2, .8, .2, 1) backwards; } .sl-doors button + button { grid-column: 5; } .sl-doors button img { width: auto; height: 100%; min-height: 0; max-height: 74px; margin: 0; object-fit: contain; }
+}
+@media (min-width: 900px) and (max-height: 740px) { .launch { --t: 112px; padding-top: 24px; } .sl-doors button { padding-block: 13px 14px; } }
+@media (min-width: 900px) and (max-width: 1199px) { .launch { grid-template-columns: 98px minmax(0, 1fr) 236px minmax(0, 1fr) 98px; column-gap: 8px; } .launch .niche b { font-size: 24px; } .launch .niche[aria-pressed] img.big { height: 100%; } .launch .niche { padding-inline: 22px; } .launch .niche img.big { right: 8px; } .launch .niche + .niche img.big { right: auto; left: 8px; } .sl-doors button { font-size: 14px; padding-inline: 4px; } }
+@media (max-width: 899px) { .launch:has(.sl-doors) .altar { padding-top: 0; } }
