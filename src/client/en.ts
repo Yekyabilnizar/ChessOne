@@ -153,5 +153,5 @@ export const EN: Record<string, string> = {
   'Jas Tembaga Tua': 'Aged Copper Suit', 'Cokelat kemerahan seperti tembaga yang menua.': 'Reddish brown, like ageing copper.', 'Jas Hijau Zaitun': 'Olive Green Suit', 'Hijau zaitun yang kalem.': 'A calm olive green.',
   'Jas Biru Kabut': 'Mist Blue Suit', 'Biru keabuan seperti kabut pagi.': 'Greyish blue, like morning mist.', 'Bingkai Pualam': 'Alabaster Frame', 'Batu pualam putih yang dipoles.': 'Polished white alabaster.',
   'Pusaka Gerhana': 'Eclipse Heirlooms', 'Obsidian keraton, bara Merapi, dan langit gerhana emas.': 'Palace obsidian, Merapi embers, and a golden eclipse sky.', 'Buka ChessOne hari ini': 'Open ChessOne today', 'Jawab teka-teki harian': 'Solve the daily puzzle',
-  'Selesaikan 2 pertandingan online': 'Finish 2 online games', 'Selesaikan 1 pertandingan ranked': 'Finish 1 ranked game', 'Menangkan 1 pertandingan online': 'Win 1 online game', 'Selesaikan semua misi': 'Complete every mission',
+  'Selesaikan 5 pertandingan online': 'Finish 5 online games', 'Selesaikan 3 pertandingan ranked': 'Finish 3 ranked games', 'Menangkan 3 pertandingan online': 'Win 3 online games', 'Selesaikan semua misi': 'Complete every mission',
 }

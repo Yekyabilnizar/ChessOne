@@ -106,11 +106,11 @@ export const netOf = (price: number) => price - Math.ceil(price * MARKET_FEE)
 export interface Mission { id: string; name: string; icon: string; need: number; token: number; /** Halaman tempat misi ini dikerjakan. */ go: string }
 /** Hanya dihitung dari hal yang dicatat server: teka-teki harian dan pertandingan online, termasuk ranked lawan bot. */
 export const MISSIONS: Mission[] = [
-  { id: 'hadir', name: 'Buka ChessOne hari ini', icon: 'crown', need: 1, token: 10, go: '' },
-  { id: 'teka', name: 'Jawab teka-teki harian', icon: 'puzzle', need: 1, token: 20, go: 'tekateki' },
-  { id: 'main', name: 'Selesaikan 2 pertandingan online', icon: 'board', need: 2, token: 30, go: 'main' },
-  { id: 'ranked', name: 'Selesaikan 1 pertandingan ranked', icon: 'bolt', need: 1, token: 25, go: 'main' },
-  { id: 'menang', name: 'Menangkan 1 pertandingan online', icon: 'cup', need: 1, token: 40, go: 'main' },
+  { id: 'hadir', name: 'Buka ChessOne hari ini', icon: 'crown', need: 1, token: 5, go: '' },
+  { id: 'teka', name: 'Jawab teka-teki harian', icon: 'puzzle', need: 1, token: 10, go: 'tekateki' },
+  { id: 'main', name: 'Selesaikan 5 pertandingan online', icon: 'board', need: 5, token: 40, go: 'main' },
+  { id: 'ranked', name: 'Selesaikan 3 pertandingan ranked', icon: 'bolt', need: 3, token: 30, go: 'main' },
+  { id: 'menang', name: 'Menangkan 3 pertandingan online', icon: 'cup', need: 3, token: 40, go: 'main' },
   { id: 'lengkap', name: 'Selesaikan semua misi', icon: 'star', need: 5, token: 25, go: '' },
 ]
 /** Pertandingan yang terlalu singkat tidak dihitung, kecuali berakhir skakmat. */
