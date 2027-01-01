@@ -11,6 +11,8 @@ import { useCups, useFriends } from './social'
 import { search, useLobby } from './net'
 import { artUrl } from './art'
 import { Purse } from './Goods'
+import { SelinganDoors } from './Selingan'
+import type { Kind } from '../shared/selingan'
 import { MiniWheel } from './Roulette'
 import { Missions, useRipe } from './Missions'
 import { useWallet } from './purse'
@@ -24,7 +26,7 @@ const KEY = 'chessone.mode'
 /** Nama menu: lengkap dengan keterangan di laptop, pendek di HP. */
 const Label = ({ long, short = long, note }: { long: string; short?: string; note: string }) => <span className="teks"><b className="panjang">{long}</b><b className="pendek">{short}</b><small>{note}</small></span>
 /** Lobi: Jaka di panggung, kartu pemain, misi, dan tombol Mulai. */
-export function Lobby({ onPlay, onResume, room, onRoom }: { /** Kode room yang masih terbuka. */ room?: string; onRoom: () => void; onPlay: (m: Mode) => void; onResume: () => void }) {
+export function Lobby({ onPlay, onResume, onSelingan, room, onRoom }: { /** Membuka Ludo atau Ular Tangga. */ onSelingan: (k: Kind) => void; /** Kode room yang masih terbuka. */ room?: string; onRoom: () => void; onPlay: (m: Mode) => void; onResume: () => void }) {
   const { profile, net } = useStore(), friends = useFriends(), cups = useCups(), wide = useWide(), { seeks } = useLobby()
   const p = profile!, lv = levelProgress(p.xp), next = TIERS.find((t) => t.cp > p.cpPeak)
   const [mode, setMode] = useState<Mode>(() => (localStorage.getItem(KEY) === 'ranked' ? 'ranked' : 'classic'))
@@ -95,6 +97,7 @@ export function Lobby({ onPlay, onResume, room, onRoom }: { /** Kode room yang m
         {seeks.slice(0, wide ? 3 : 1).map((s) => <button key={s.id} type="button" className="hud seek" onClick={() => search(s.mode, s.mode === 'ranked' ? 0 : s.minutes)}><i /><span><b>{s.mode === 'ranked' ? tr`Ada yang mencari lawan ranked` : tr`${s.name} mencari lawan`}</b><small>{s.mode === 'ranked' ? tr`${s.minutes} menit, memperebutkan CP` : tr`Classic ${s.minutes ? tr`${s.minutes} menit` : tr`waktu bebas`}, level ${s.level}`}</small></span><em>{tr`Lawan`}</em></button>)}
         {room && <button type="button" className="hud resume" onClick={onRoom}><Icon n="users" />{tr`Kembali ke room ${room}`}</button>}
         {saved && <button type="button" className="hud resume" onClick={onResume}><Icon n="undo" />{tr`Lanjutkan pertandingan`}</button>}
+        <SelinganDoors onOpen={onSelingan} />
         <div className="altar" role="group" aria-label={tr`Pilih mode`}>
           <button type="button" className="niche" aria-pressed={mode === 'classic'} onClick={() => pick('classic')}><Big n="jati-wn" /><span><b>{tr`Classic`}</b><small>{tr`Dapat XP`}</small></span></button>
           <button type="button" className="niche" aria-pressed={mode === 'ranked'} onClick={() => pick('ranked')}><Big n="majapahit-wk" /><span><b>{tr`Ranked`}</b><small>{tr`Rebut CP`}</small></span></button>

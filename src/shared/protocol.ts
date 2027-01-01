@@ -1,3 +1,4 @@
+import type { Kind, Match } from './selingan'
 import type { CupRules, CupState, Standing } from './tourney'
 import type { Card, Color, EndReason, Gain, HistoryEntry, Mode, Profile } from './progress'
 
@@ -23,6 +24,20 @@ export const EMOTES = ['Selamat bertanding', 'Langkah bagus', 'Menarik', 'Hampir
 export const CLASSIC_MINUTES = [3, 10, 30] as const
 export const RANKED_MINUTES = 30
 
+/** Meja Ludo atau Ular Tangga. Kursi yang ditinggal atau kosong dijalankan komputer. */
+export interface TableSeat extends Seat { away: boolean; again: boolean }
+export interface TableView {
+  code: string; kind: Kind; size: number; pawns: number
+  /** Meja pencarian: siapa pun boleh duduk. */
+  open: boolean
+  you: number; seats: TableSeat[]
+  /** null selama menunggu pemain. */
+  match: Match | null
+  /** Berganti setiap permainan baru di meja yang sama. */
+  round: number
+  /** Sisa waktu giliran pemain (ms) saat pesan dikirim. */
+  left: number | null
+}
 export interface Seek { id: string; mode: Mode; minutes: number; name: string; level: number }
 
 export type ClientMsg =
@@ -41,6 +56,13 @@ export type ClientMsg =
   /** Menantang teman atau anggota klub yang sedang online. */
   | { t: 'challenge'; to: string; minutes: number }
   | { t: 'answer'; from: string; ok: boolean }
+  /** Ludo dan Ular Tangga: mencari meja terbuka, atau membuka meja sendiri dengan kode. */
+  | { t: 'table'; kind: Kind; size: number; pawns: number; open: boolean }
+  | { t: 'sit'; code: string }
+  /** Kursi kosong diisi komputer dan permainan dimulai. */
+  | { t: 'fill' }
+  | { t: 'roll'; n: number } | { t: 'step'; n: number; piece: number }
+  | { t: 'again' } | { t: 'stand' }
 
 export type ServerMsg =
   | { t: 'ready'; online: number }
@@ -64,6 +86,7 @@ export type ServerMsg =
   | { t: 'cup'; id: string; text?: string }
   /** Saldo berubah karena pemain lain, misalnya barangmu laku. */
   | { t: 'wallet'; text?: string }
+  | { t: 'table'; table: TableView | null }
   | { t: 'error'; text: string }
 
 /* ---------- Komunitas ---------- */

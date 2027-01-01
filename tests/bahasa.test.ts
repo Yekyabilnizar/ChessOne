@@ -7,6 +7,7 @@ import { BOT_LEVELS } from '../src/shared/engine'
 import { COLLECTION, EVENTS, MISSIONS } from '../src/shared/economy'
 import { ACHIEVEMENTS, FRAMES, MASCOTS, SCENES, SUITS, TIERS } from '../src/shared/progress'
 import { EMOTES } from '../src/shared/protocol'
+import { KINDS, SIDES } from '../src/shared/selingan'
 import { CUP_WINDOWS, FORMATS } from '../src/shared/tourney'
 
 const dir = 'src/client', files = readdirSync(dir).filter((f) => /\.tsx?$/.test(f) && f !== 'lang.ts')
@@ -29,12 +30,12 @@ it('setiap tulisan di aplikasi punya terjemahan Inggris', () => {
   const missing = new Set<string>()
   for (const f of files) { const s = readFileSync(join(dir, f), 'utf8').replace(/\/\*\*[\s\S]*?\*\//g, ''); for (const m of s.matchAll(/\btr`/g)) { const { key } = template(s, m.index + 3); if (!(key in EN)) missing.add(`${f}: ${key}`) } }
   const named = [...TIERS, ...TIERS.map((t) => t.skin), ...ACHIEVEMENTS, ...MASCOTS, ...SUITS, ...SCENES, ...FRAMES, ...BOT_LEVELS, ...Object.values(FORMATS), ...COLLECTION, ...EVENTS, ...MISSIONS] as { name: string; blurb?: string }[]
-  for (const x of [...named.flatMap((n) => [n.name, n.blurb]), ...EMOTES, ...CUP_WINDOWS.map((w) => w[1])]) if (x && !(x in EN)) missing.add(x)
+  for (const x of [...named.flatMap((n) => [n.name, n.blurb]), ...EMOTES, ...SIDES, ...Object.values(KINDS).flatMap((k) => [k.name, ...k.rules]), ...CUP_WINDOWS.map((w) => w[1])]) if (x && !(x in EN)) missing.add(x)
   expect([...missing]).toEqual([])
 })
 it('pesan galat server punya terjemahan Inggris', () => {
   const missing: string[] = []
-  for (const f of ['app', 'bank', 'cups', 'email', 'hub']) for (const m of readFileSync(`src/server/${f}.ts`, 'utf8').matchAll(/(?:HttpError\(\d+, |CupError\(|BankError\(|BankError\(coin < 0 \? |t: 'wallet', text: |EmailError\(\d+, |t: 'error', text: )(?:'([^']+)'|`([^`]+)`)/g)) {
+  for (const f of ['app', 'bank', 'cups', 'email', 'hub', 'tables']) for (const m of readFileSync(`src/server/${f}.ts`, 'utf8').matchAll(/(?:HttpError\(\d+, |CupError\(|BankError\(|BankError\(coin < 0 \? |t: 'wallet', text: |EmailError\(\d+, |t: 'error', text: )(?:'([^']+)'|`([^`]+)`)/g)) {
     let n = 0; const key = (m[1] ?? m[2]).replace(/\$\{[^}]*\}/g, () => `{${n++}}`)
     if (!(key in EN)) missing.push(key)
   }
