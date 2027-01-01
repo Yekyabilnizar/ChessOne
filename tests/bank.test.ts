@@ -2,8 +2,8 @@ import type { AddressInfo } from 'node:net'
 import { afterAll, beforeAll, describe, expect, it } from 'vitest'
 import { createApp } from '../src/server/app'
 import { openStore, type Store } from '../src/server/db'
-import { collectible, COLLECTION, countOf, EVENTS, keyOf, missionDay, moveItem, netOf, NO_PITY, ODDS, spin, SPIN_COST, SURE_EPIC, SURE_LEGEND } from '../src/shared/economy'
-import { applyPuzzle, newProfile, owns, type GameRecord, type Profile } from '../src/shared/progress'
+import { collectible, COLLECTION, countOf, EVENTS, keyOf, missionDay, moveItem, netOf, nextMissions, NO_PITY, ODDS, spin, SPIN_COST, SURE_EPIC, SURE_LEGEND } from '../src/shared/economy'
+import { applyPuzzle, dayNumber, newProfile, owns, type GameRecord, type Profile } from '../src/shared/progress'
 
 let store: Store, app: ReturnType<typeof createApp>, base = '', n = 0
 beforeAll(async () => {
@@ -20,7 +20,7 @@ const call = async (path: string, token: string, body?: object) => { const r = a
 async function player(name: string, coin = 0) {
   const { token, profile } = await store.guest(name)
   await store.edit(profile.id, (p) => ({ ...p, guest: false }))
-  for (let left = coin; left > 0; left -= 100) await store.bank.settleOrder(await store.bank.order(profile.id, 'c100'))
+  for (let left = coin; left > 0; left -= 100) await store.bank.settleOrder((await store.bank.order(profile.id, 'c100')).id)
   return { token, id: profile.id }
 }
 /** Saldo selalu sama dengan jumlah buku kas. */
@@ -64,7 +64,7 @@ describe('Shop', () => {
     expect((await call('/api/shop/token', t.token, { pack: 't-100', ref: ref() })).status).toBe(400)
   })
   it('pesanan yang sama hanya dibayar sekali', async () => {
-    const a = await player('Cici'), o = await store.bank.order(a.id, 'c500')
+    const a = await player('Cici'), { id: o } = await store.bank.order(a.id, 'c500')
     expect((await store.bank.settleOrder(o))?.wallet.coin).toBe(540); expect(await store.bank.settleOrder(o)).toBe(null)
     expect((await audit(a.id)).coin).toBe(540)
   })
@@ -132,6 +132,11 @@ describe('Market', () => {
   })
 })
 
+it('misi dan teka-teki berganti bersama pukul 07.00 WIB', () => {
+  const at = Date.parse('2027-01-02T07:00:00+07:00'), day = missionDay(at)
+  expect([missionDay(at - 1), missionDay(at - 7 * 3600e3), missionDay(at + 86400e3 - 1)]).toEqual([day - 1, day - 1, day])
+  expect(nextMissions(day - 1)).toBe(at); expect([dayNumber(new Date(at - 1)), dayNumber(new Date(at))]).toEqual([day - 1, day])
+})
 it('misi harian dihitung dari pertandingan online dan hanya diambil sekali', async () => {
   const a = await player('Mira'), claim = (id: string) => call('/api/missions/claim', a.token, { id })
   const rec = (id: string, mode: 'classic' | 'ranked', result: 'win' | 'loss', plies: number): GameRecord => ({ id, mode, versus: 'player', color: 'w', result, reason: 'resign', opponent: { name: 'X', cp: 0 }, moves: Array.from({ length: plies }, (_, i) => ['g1f3', 'g8f6', 'f3g1', 'f6g8'][i % 4]), at: new Date().toISOString() })

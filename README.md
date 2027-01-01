@@ -23,7 +23,7 @@ Main di https://chessone.getcomput.com
 - **Coin One dan Token One**: Coin One hanya dari top up, untuk membeli item di Shop dan memutar Magic Roulette. Token One dari misi harian atau ditukar dari Coin One, untuk jual beli item antarpemain di Market. Coin bisa menjadi token, tidak sebaliknya, dan keduanya tidak bisa diuangkan.
 - **Magic Roulette**: wadah event gacha dengan peluang yang ditampilkan dan jaminan Epik serta Legendaris. Event baru cukup ditambahkan ke `EVENTS`.
 - **Market**: pemain menjual item dengan harganya sendiri; 5% dipotong saat laku.
-- **Misi harian**: enam misi yang dihitung server, berganti tengah malam waktu Jakarta.
+- **Misi harian**: enam misi yang dihitung server, berganti pukul 00.00 UTC (07.00 WIB), bersama teka-teki harian.
 - **Profil**: statistik, grafik CP, 20 pencapaian, dan riwayat pertandingan.
 - **Offline**: hasil main offline disimpan di perangkat dan dikirim saat tersambung lagi.
 
@@ -71,7 +71,12 @@ Untuk mengembangkan, jalankan `npm run dev`. Pengujian: `npm test`.
 3. **Login email.** Nyalakan Neon Auth di project Neon, lalu isi `EMAIL_AUTH_URL` dengan Auth URL-nya. Untuk banyak pemain, pasang SMTP sendiri di pengaturan Neon Auth karena pengirim bawaannya dibatasi.
 4. **Login Google.** Di [Google Auth Platform](https://console.developers.google.com/auth/clients), buat client bertipe Web application. Isi Authorized redirect URI dengan `https://chessone.getcomput.com/auth/google/callback`. Salin Client ID dan Client secret ke `GOOGLE_CLIENT_ID` dan `GOOGLE_CLIENT_SECRET` di Render. Secret hanya ditampilkan sekali. Jangan pernah menyimpannya di repository.
 5. **Aplikasi Android.** APK dari workflow "Aplikasi Android" memakai server `https://chessone.getcomput.com` dan muncul di halaman Releases. Untuk server lain, isi variabel `SERVER_URL` di GitHub (Settings, Secrets and variables, Actions, Variables), lalu jalankan ulang workflow itu.
-6. **Top up.** Belum ada penyedia pembayaran, jadi top up tertutup untuk semua pemain. Untuk mencobanya tanpa membayar, isi `TOPUP_UJI` dengan email akun penguji (dipisah koma), atau `semua` di server uji coba. Penyedia pembayaran nanti dipasang di rute `shop/topup` dalam `src/server/app.ts`; webhook-nya memanggil `settleOrder`, yang aman dipanggil berulang.
+6. **Top up lewat Midtrans.** Selama `MIDTRANS_SERVER_KEY` kosong, top up tertutup untuk pemain.
+   - **Percobaan:** di dashboard Midtrans pilih Sandbox, salin Server Key dari Settings, Access Keys, lalu isi `MIDTRANS_SERVER_KEY` di Render. Isi juga `TOPUP_UJI` dengan email akun penguji (dipisah koma), atau `semua` di server uji coba. Hanya penguji yang bisa top up, karena kartu contoh sandbox bisa dipakai siapa pun.
+   - **Uang asli:** setelah akun disetujui, ganti dengan Server Key Production dan isi `MIDTRANS_LIVE` dengan `1`. Top up langsung terbuka untuk semua pemain yang akunnya tersimpan.
+   - **Notifikasi:** isi Payment Notification URL di dashboard, Sandbox dan Production, dengan `https://chessone.getcomput.com/api/midtrans`. Status pembayaran selalu ditanyakan langsung ke Midtrans, jadi notifikasi palsu tidak memberi coin.
+   - Pengembalian dana dari dashboard Midtrans tidak menarik Coin One kembali.
+   - Jangan pernah menyimpan Server Key di repository.
 
 APK dari workflow ditandatangani dengan kunci uji coba yang berganti tiap kali dibangun, jadi versi lama perlu dihapus sebelum memasang yang baru. Untuk Google Play, bangun versi release dengan kunci milik sendiri.
 
@@ -81,7 +86,7 @@ Server menyimpan antrean dan pertandingan yang berjalan di memori, jadi jalankan
 
 - `src/shared`: mesin catur, aturan XP dan CP, format pesan. Dipakai bersama oleh aplikasi dan server.
 - `src/shared/tourney.ts`: aturan turnamen. `src/shared/puzzles.json`: bank teka-teki, dibuat dan dibuktikan oleh `scripts/puzzles.ts`.
-- `src/shared/economy.ts`: item, harga, peluang, dan misi. `src/server/bank.ts`: semua perubahan saldo, tercatat di tabel `ledger`.
+- `src/shared/economy.ts`: item, harga, peluang, dan misi. `src/server/bank.ts`: semua perubahan saldo, tercatat di tabel `ledger`. `src/server/midtrans.ts`: pembayaran top up.
 - `src/shared/selingan.ts`: aturan Ludo dan Ular Tangga. `src/server/tables.ts`: meja onlinenya; dadu dikocok server.
 - `src/client`: tampilan (React). Gaya bidak bisa dipilih: 3D atau 2D.
 - `src/server`: akun, pertandingan online (WebSocket), dan database.
