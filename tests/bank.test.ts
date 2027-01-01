@@ -140,6 +140,8 @@ it('misi harian dihitung dari pertandingan online dan hanya diambil sekali', asy
   await store.settle(a.id, rec('misi-0002', 'classic', 'win', 5), false) // terlalu singkat
   expect((await call('/api/wallet', a.token)).body.missions.find((m: any) => m.id === 'main').n).toBe(0)
   await store.settle(a.id, rec('misi-0003', 'classic', 'loss', 12), false); await store.settle(a.id, rec('misi-0004', 'ranked', 'win', 12), false)
+  for (const id of ['main', 'ranked', 'menang']) expect((await claim(id)).status).toBe(400)
+  for (const n of [5, 6, 7]) await store.settle(a.id, rec(`misi-000${n}`, 'ranked', 'win', 12), false)
   expect((await claim('lengkap')).status).toBe(400)
   await store.edit(a.id, (p) => applyPuzzle(p, missionDay()))
   for (const id of ['hadir', 'teka', 'main', 'ranked', 'menang', 'lengkap', 'menang']) expect((await claim(id)).status).toBe(200)
