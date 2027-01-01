@@ -21,6 +21,8 @@ import { setOf, useStore } from './store'
 import { Bar, Big, Icon, Medal, Rank } from './ui'
 
 const KEY = 'chessone.mode'
+/** Nama menu: lengkap dengan keterangan di laptop, pendek di HP. */
+const Label = ({ long, short = long, note }: { long: string; short?: string; note: string }) => <span className="teks"><b className="panjang">{long}</b><b className="pendek">{short}</b><small>{note}</small></span>
 /** Lobi: Jaka di panggung, kartu pemain, misi, dan tombol Mulai. */
 export function Lobby({ onPlay, onResume, room, onRoom }: { /** Kode room yang masih terbuka. */ room?: string; onRoom: () => void; onPlay: (m: Mode) => void; onResume: () => void }) {
   const { profile, net } = useStore(), friends = useFriends(), cups = useCups(), wide = useWide(), { seeks } = useLobby()
@@ -60,29 +62,31 @@ export function Lobby({ onPlay, onResume, room, onRoom }: { /** Kode room yang m
         <span className="path" aria-hidden>{TIERS.map((t, i) => <i key={t.name} className={i < tier ? 'past' : i === tier ? 'now' : ''}><Rank tier={i} /></i>)}</span>
       </a>
 
-      <Purse />
-      <nav className="gerai" aria-label={tr`Toko`}>
-        <a href="#shop"><img src={artUrl('koin-2')} alt="" /><span>Shop</span></a>
-        <a href="#roulette"><MiniWheel /><span>Roulette</span></a>
-        <a href="#market"><img src={artUrl('token-2')} alt="" /><span>Market</span></a>
-      </nav>
-      <div className="tools"><MusicButton /><SettingsButton /></div>
-      <aside className="missions">
-        <button type="button" className="mission" onClick={() => setMisi(true)}>
-          <Icon n="gift" /><img className="big hadiah-misi" src={artUrl('token')} alt="" /><span><b>{tr`Misi harian`}</b><small>{!online ? tr`Butuh koneksi internet` : gifts ? tr`${gifts} hadiah siap diambil` : wallet ? tr`${wallet.missions.filter((m) => m.taken).length} dari ${wallet.missions.length} selesai` : tr`Dapat Token One`}</small></span>{gifts > 0 && <i className="ping">{gifts}</i>}
-        </button>
-        <a className="mission" href="#tekateki">
-          <Still fen={daily.fen} skin={p.board} pieces={setOf(p)} flip={daily.you === 'b'} /><Icon n="puzzle" />
-          <span><b>{tr`Teka-teki harian`}</b><small>{solved ? tr`Terjawab` : tr`Mat dalam ${daily.mate}`}{streak > 0 ? tr`, ${streak} hari beruntun` : ''}</small></span>{!solved && <i className="ping">1</i>}
-        </a>
-        <a className="mission" href="#turnamen">
-          <Icon n="cup" /><Big n="parang-bk" /><span><b>{tr`Turnamen`}</b><small>{!online ? tr`Butuh koneksi internet` : open.length ? `${open[0].name}, ${open[0].status === 'jalan' ? tr`berjalan` : tr`${open[0].joined}/${open[0].size} pemain`}` : tr`Buat turnamen sendiri`}</small></span>{open.length > 0 && <i className="ping">{open.length}</i>}
-        </a>
-        <a className="mission" href="#teman">
-          <Icon n="users" /><Big n="banda-wn" /><span><b>{tr`Teman`}</b><small>{!online ? tr`Butuh koneksi internet` : here.length ? tr`${here.length} online` : friends?.friends.length ? tr`Belum ada yang online` : tr`Tambah teman`}</small></span>{here.length > 0 && <i className="ping on">{here.length}</i>}
-        </a>
+      <div className="sisi">
+        <div className="perkakas"><Purse /><div className="tools"><MusicButton /><SettingsButton /></div></div>
+        <nav className="menu-lobi" aria-label={tr`Menu lobi`}>
+          <div className="daftar">
+            <button type="button" onClick={() => setMisi(true)}>
+              <span className="gbr"><img src={artUrl('token')} alt="" /></span><Label long={tr`Misi harian`} short={tr`Misi`} note={!online ? tr`Butuh koneksi internet` : gifts ? tr`${gifts} hadiah siap diambil` : wallet ? tr`${wallet.missions.filter((m) => m.taken).length} dari ${wallet.missions.length} selesai` : tr`Dapat Token One`} />{gifts > 0 && <i className="ping">{gifts}</i>}
+            </button>
+            <a href="#tekateki">
+              <span className="gbr"><Still fen={daily.fen} skin={p.board} pieces={setOf(p)} flip={daily.you === 'b'} /></span><Label long={tr`Teka-teki harian`} short={tr`Teka-teki`} note={`${solved ? tr`Terjawab` : tr`Mat dalam ${daily.mate}`}${streak > 0 ? tr`, ${streak} hari beruntun` : ''}`} />{!solved && <i className="ping">1</i>}
+            </a>
+            <a href="#turnamen">
+              <span className="gbr"><Big n="parang-bk" /></span><Label long={tr`Turnamen`} note={!online ? tr`Butuh koneksi internet` : open.length ? `${open[0].name}, ${open[0].status === 'jalan' ? tr`berjalan` : tr`${open[0].joined}/${open[0].size} pemain`}` : tr`Buat turnamen sendiri`} />{open.length > 0 && <i className="ping">{open.length}</i>}
+            </a>
+            <a href="#teman">
+              <span className="gbr"><Big n="banda-wn" /></span><Label long={tr`Teman`} note={!online ? tr`Butuh koneksi internet` : here.length ? tr`${here.length} online` : friends?.friends.length ? tr`Belum ada yang online` : tr`Tambah teman`} />{here.length > 0 && <i className="ping on">{here.length}</i>}
+            </a>
+          </div>
+          <div className="rak-toko">
+            <a href="#shop" className="di-tab"><span className="gbr"><img src={artUrl('koin-2')} alt="" /></span><b>Shop</b></a>
+            <a href="#roulette"><span className="gbr"><MiniWheel /></span><b>Roulette</b></a>
+            <a href="#market"><span className="gbr"><img src={artUrl('token-2')} alt="" /></span><b>Market</b></a>
+          </div>
+        </nav>
         {wide && here.length > 0 && <ul className="people hud">{here.slice(0, 3).map((f) => <Person key={f.id} c={f} status={f.status} />)}</ul>}
-      </aside>
+      </div>
 
       {misi && <Missions onClose={() => setMisi(false)} />}
       {talk && <p className="says" key={line}>{line}</p>}
