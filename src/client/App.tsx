@@ -194,7 +194,8 @@ export function App() {
   // Koneksi tanding hanya dibuka saat masuk; server akan mengirim ulang pertandingan yang belum selesai.
   useEffect(() => { if (token && net === 'online') connect(); if (!token) disconnect() }, [token, net])
   useEffect(() => { if (!invited || !token || net !== 'online') return; sessionStorage.removeItem(INVITED); setInvited(null); connect(); send({ t: 'join', code: invited }) }, [invited, token, net])
-  useEffect(() => { if (!seated || !token || net !== 'online') return; sessionStorage.removeItem(SEATED); setSeated(null); connect(); send({ t: 'sit', code: seated }) }, [seated, token, net])
+  // Kodenya baru dilupakan setelah beberapa detik, jadi halaman yang termuat ulang di tengah jalan tetap bergabung.
+  useEffect(() => { if (!seated || !token || net !== 'online') return; setSeated(null); connect(); send({ t: 'sit', code: seated }); setTimeout(() => sessionStorage.removeItem(SEATED), 4000) }, [seated, token, net])
   // Maskot dan jasnya mengikuti pilihan di Lemari.
   useEffect(() => { void import('./jaka/stage').then((x) => x.choose(mascotOf(profile).id)) }, [profile?.mascot])
   useEffect(() => { const id = profile?.suit; void import('./jaka/stage').then((x) => x.wear(id && id !== 'hitam' ? suitColor(id) : null)) }, [profile?.suit])

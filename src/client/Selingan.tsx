@@ -116,7 +116,7 @@ function Table(p: Play) {
       <ol className="sl-seats" aria-label={tr`Pemain`}>{p.chairs.map((c, i) => (
         <li key={i} className={`side ${!over && m.turn === i ? 'turn' : ''}`} aria-current={!over && m.turn === i}>
           <span className="face"><img src={manUri(sides[i], m.winner === i ? 'k' : 'p')} alt={tr(SIDES[sides[i]])} /></span>
-          <div className="who"><b>{c.name}</b><small>{c.note ?? (m.kind === 'ludo' ? tr`${m.at[i].filter((x) => x === HOME).length} dari ${m.at[i].length} di takhta` : tr`Petak ${m.at[i][0]}`)}</small></div>
+          <div className="who"><b className={`sl-nama n${sides[i]}`}>{c.name}</b><small>{c.note ?? (m.kind === 'ludo' ? tr`${m.at[i].filter((x) => x === HOME).length} dari ${m.at[i].length} di takhta` : tr`Petak ${m.at[i][0]}`)}</small></div>
           {m.turn === i && left !== null && !over && <time className={left < 6 ? 'low' : ''}>{left}</time>}
         </li>
       ))}</ol>
@@ -125,7 +125,7 @@ function Table(p: Play) {
       <aside className="panel">
         <div className={`sl-tray ${p.mine && !over ? 'mine' : ''}`}>
           <Dice value={m.last?.die ?? 6} n={m.last && m.last.piece === undefined ? m.n : m.n - 1} />
-          <div><b>{status}</b><button type="button" className="btn gold wide" disabled={!canRoll} onClick={p.onRoll}>{tr`Kocok dadu`}</button></div>
+          <div><b><span className={over || (p.solo && p.mine) ? '' : `sl-nama n${sides[m.turn]}`}>{status}</span></b><button type="button" className="btn gold wide" disabled={!canRoll} onClick={p.onRoll}>{tr`Kocok dadu`}</button></div>
         </div>
         <div className="sl-how"><h2>{tr`Cara main`}</h2><Rules kind={m.kind} /></div>
         <div className={`actions ${over ? '' : 'sl-tips'}`}>
@@ -136,7 +136,7 @@ function Table(p: Play) {
       {rules && <Modal title={tr(KINDS[m.kind].name)} onClose={() => setRules(false)}><Rules kind={m.kind} /></Modal>}
       {over && card && <Modal className={`result ${p.solo && m.winner !== p.you ? 'loss' : 'win'}`} title={p.solo ? (m.winner === p.you ? tr`Kamu menang` : tr`Kamu kalah`) : tr`${p.chairs[m.winner!].name} menang`} onClose={() => setCard(false)}>
         <div className="result-top"><i className="rays" aria-hidden /><Jaka mood={p.solo && m.winner !== p.you ? 'santai' : 'senang'} /></div>
-        <ol className="sl-rank">{ranking(m).map((i, r) => <li key={i} className={r ? '' : 'top'}><i>{r + 1}</i><img src={manUri(sides[i], r ? 'p' : 'k')} alt="" /><b>{p.chairs[i].name}</b><small>{m.kind === 'ludo' ? tr`${m.at[i].filter((x) => x === HOME).length} dari ${m.at[i].length} di takhta` : tr`Petak ${m.at[i][0]}`}</small></li>)}</ol>
+        <ol className="sl-rank">{ranking(m).map((i, r) => <li key={i} className={r ? '' : 'top'}><i>{r + 1}</i><img src={manUri(sides[i], r ? 'p' : 'k')} alt="" /><b><span className={`sl-nama n${sides[i]}`}>{p.chairs[i].name}</span></b><small>{m.kind === 'ludo' ? tr`${m.at[i].filter((x) => x === HOME).length} dari ${m.at[i].length} di takhta` : tr`Petak ${m.at[i][0]}`}</small></li>)}</ol>
         <div className="row"><button type="button" className="btn plain" onClick={p.onExit}><Icon n="home" />{tr`Beranda`}</button><button type="button" className="btn gold" disabled={p.again.disabled} onClick={p.again.run}>{p.again.label}</button></div>
       </Modal>}
     </main>
@@ -184,7 +184,7 @@ export function TableWait() {
   return (
     <Modal title={t.open ? tr`Mencari lawan` : tr`Meja ${tr(KINDS[t.kind].name)}`} onClose={() => send({ t: 'stand' })} className="small wait">
       {!t.open && <output>{t.code}</output>}
-      <ol className="sl-rank">{Array.from({ length: t.size }, (_, i) => { const s = t.seats[i]; return <li key={i} className={s ? '' : 'empty-seat'}><i>{i + 1}</i><img src={manUri(sidesOf(t.size)[i])} alt="" /><b>{s?.name ?? tr`Kursi ini kosong`}</b>{s?.away && <small>{tr`Sedang tidak online`}</small>}</li> })}</ol>
+      <ol className="sl-rank">{Array.from({ length: t.size }, (_, i) => { const s = t.seats[i]; return <li key={i} className={s ? '' : 'empty-seat'}><i>{i + 1}</i><img src={manUri(sidesOf(t.size)[i])} alt="" /><b>{s ? <span className={`sl-nama n${sidesOf(t.size)[i]}`}>{s.name}</span> : tr`Kursi ini kosong`}</b>{s?.away && <small>{tr`Sedang tidak online`}</small>}</li> })}</ol>
       <p>{link !== 'on' ? tr`Menyambungkan…` : t.open ? tr`${tr(KINDS[t.kind].name)} dimulai begitu semua kursi terisi.` : tr`Bagikan kodenya. Permainan dimulai begitu semua kursi terisi.`}</p>
       {!t.open && <button type="button" className="btn gold wide" onClick={() => share(t.kind, t.code)}><Icon n="share" />{tr`Bagikan undangan`}</button>}
       {host && <button type="button" className={`btn wide ${t.open ? 'gold' : 'plain'}`} onClick={() => send({ t: 'fill' })}>{tr`Mulai sekarang, sisanya komputer`}</button>}
