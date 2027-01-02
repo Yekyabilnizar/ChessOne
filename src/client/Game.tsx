@@ -297,7 +297,7 @@ export function OnlineGame({ onExit, onRequeue }: { onExit: () => void; onRequeu
   useEffect(() => { if (!emote) return; setBubble(tr(EMOTES[emote.n])); const t = setTimeout(() => setBubble(null), 3500); return () => clearTimeout(t) }, [emote])
 
   const turn = chess.turn()
-  const clock = (c: Color) => g.clocks[c] - (!g.over && c === (g.moves.length % 2 ? 'b' : 'w') ? Date.now() - g.at : 0)
+  const clock = (c: Color) => g.clocks[c] - (!g.over && !g.paused && c === (g.moves.length % 2 ? 'b' : 'w') ? Date.now() - g.at : 0)
   const result: Result | null = g.over && (g.over.winner === null ? 'draw' : g.over.winner === you ? 'win' : 'loss')
   const say = link !== 'on' ? tr`Koneksi terputus. Menyambungkan lagi…`
     : result === 'win' ? tr`Kemenangan yang bagus.` : result === 'loss' ? tr`Tinjau langkahmu, lalu coba lagi.` : result === 'draw' ? tr`Seri. Pertandingan yang seimbang.`

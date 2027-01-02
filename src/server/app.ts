@@ -49,7 +49,7 @@ export function createApp(o: AppOptions) {
     } catch (e) { console.error('Hadiah ajak teman gagal diperiksa:', e) }
   }
   const watch = setInterval(() => {
-    void cups.tick().catch((e) => console.error('Turnamen gagal diperiksa:', e))
+    if (hub.leading()) void cups.tick().catch((e) => console.error('Turnamen gagal diperiksa:', e))
     void store.turn().catch((e) => console.error('Musim gagal diganti:', e))
   }, 20000)
   const bell = setInterval(() => void o.push?.tick().catch((e) => console.error('Notifikasi harian gagal:', e)), 60e3)
@@ -450,6 +450,7 @@ export function createApp(o: AppOptions) {
         if (req.method === 'OPTIONS') { res.writeHead(204); return res.end() }
         const route = routes[`${req.method} ${url.pathname}`]
         if (!route) throw new HttpError(404, 'Tidak ditemukan')
+        await hub.wake()
         const out = JSON.stringify(await route(req, url.searchParams))
         res.writeHead(200, { 'content-type': 'application/json' })
         return res.end(out)
@@ -481,6 +482,7 @@ export function createApp(o: AppOptions) {
     cups,
     async close() {
       clearInterval(watch); clearInterval(bell); clearInterval(stay)
+      await hub.stop()
       for (const c of wss.clients) c.terminate()
       await new Promise((r) => { server.close(r); server.closeAllConnections() })
       await bot.close()

@@ -127,7 +127,7 @@ export function createCups(store: Store, table: () => Table, call?: Pick<Push, '
         advance(s, Date.now())
       })
     },
-    /** Dipanggil saat pertandingan turnamen selesai. */
+    /** Dipanggil saat pertandingan turnamen selesai. Aman dipanggil ulang. */
     async done(id: string, game: string, winner: string | null) {
       await change(id, (s) => {
         const m = s.rounds.at(-1)?.matches.find((m) => !m.win && m.live === game)
@@ -142,7 +142,7 @@ export function createCups(store: Store, table: () => Table, call?: Pick<Push, '
       }
       return false
     },
-    /** Pemeriksaan berkala: jadwal mulai, batas waktu ronde, dan pertandingan yang hilang karena server dimulai ulang. */
+    /** Pemeriksaan berkala: jadwal mulai, batas waktu ronde, dan pertandingan yang hilang karena server mati terlalu lama. */
     async tick(now = Date.now()) {
       for (const id of await store.activeCups()) {
         const c = await store.cup(id)
@@ -153,7 +153,10 @@ export function createCups(store: Store, table: () => Table, call?: Pick<Push, '
             if (s.rules.startAt && now >= Date.parse(s.rules.startAt) && s.players.length >= CUP_MIN) await start(id, s, null)
             else if (now - Date.parse(c.at) > STALE + (s.rules.startAt ? Math.max(0, Date.parse(s.rules.startAt) - Date.parse(c.at)) : 0)) await change(id, (x) => { if (x.status === 'buka') x.status = 'batal' })
           } else if (r && (now >= Date.parse(r.due) || r.matches.some((m) => m.live && !table().live(m.live)))) {
-            const lost = r.matches.filter((m) => m.live && !table().live(m.live)).map((m) => m.live)
+            const gone = r.matches.filter((m) => m.live && !table().live(m.live))
+            // Server bisa mati tepat setelah hasil pemain tersimpan tetapi sebelum turnamennya dikabari.
+            for (const m of gone) { const g = await store.game(m.live!, m.w); if (g) await api.done(id, m.live!, g.winner && (g.winner === g.you ? m.w : m.b)) }
+            const lost = gone.map((m) => m.live)
             if (lost.length || r.matches.some((m) => !m.win && !m.live)) await change(id, (x) => { for (const m of x.rounds.at(-1)!.matches) if (m.live && lost.includes(m.live) && !table().live(m.live)) m.live = null; advance(x, now) })
           }
         } catch (e) { if (!(e instanceof CupError)) console.error('Turnamen gagal diperiksa:', e) }

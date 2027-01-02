@@ -8,9 +8,11 @@ import { CLUB_LIMIT, type Champions, type ClubRow, type CupRow, type Engraving, 
 
 import { findMatch, type CupState } from '../shared/tourney'
 import { BANK_SCHEMA, createBank, type BankOptions } from './bank'
+import { createMatches, LIVE_SCHEMA } from './lead'
 import { createDevices, PUSH_SCHEMA } from './push'
 
 export interface CupRecord { id: string; code: string; owner: string; club: { id: string; name: string } | null; state: CupState; at: string }
+export interface Settled { profile: Profile; gain: Gain | null }
 type Row = Record<string, any>
 export type Query = (sql: string, params?: unknown[]) => Promise<Row[]>
 export interface Db { query: Query; tx: <T>(fn: (q: Query) => Promise<T>) => Promise<T>; close: () => Promise<void> }
@@ -54,6 +56,7 @@ const SCHEMA = [
      season int not null, place int not null, user_id text not null references users(id) on delete cascade, cp int not null, primary key (season, place))`,
   ...BANK_SCHEMA,
   ...PUSH_SCHEMA,
+  ...LIVE_SCHEMA,
 ]
 
 /** Postgres bila DATABASE_URL diisi; kalau tidak, PGlite (Postgres dalam proses) yang tersimpan di folder data. */
@@ -151,8 +154,26 @@ export async function openStore(url: string | undefined, dir: string, bank: Bank
     return p
   })
 
+  /** Mencatat satu pertandingan di dalam transaksi yang sedang berjalan. null bila pemainnya tidak ada. */
+  const settle = async (q: Query, userId: string, g: GameRecord, offline = false): Promise<Settled | null> => {
+    const [row] = await q('select profile from users where id = $1 for update', [userId])
+    if (!row) return null
+    if (offline) {
+      const [{ n }] = await q(`select count(*)::int as n from games where user_id = $1 and offline and created_at > now() - interval '1 day'`, [userId])
+      if (n >= OFFLINE_DAILY_LIMIT) return { profile: row.profile, gain: null }
+    }
+    const fresh = await q('insert into games (id, user_id, record, offline) values ($1, $2, $3, $4) on conflict do nothing returning id', [g.id, userId, JSON.stringify(g), offline])
+    if (!fresh.length) return { profile: row.profile, gain: null }
+    const { profile, gain } = applyGame(row.profile, g)
+    await q('update users set profile = $2, cp = $3, xp = $4 where id = $1', [userId, JSON.stringify(profile), profile.cp, profile.xp])
+    return { profile, gain }
+  }
+  const matches = createMatches(db, settle)
+
   return {
     turn,
+    /** Pertandingan yang sedang berjalan. Hasilnya dicatat setelah musim dipastikan terbaru. */
+    matches: { ...matches, finish: (...a: Parameters<typeof matches.finish>) => turn().then(() => matches.finish(...a)) },
     async byToken(token: string): Promise<Profile | null> {
       await turn()
       const [r] = await db.query('select u.profile from sessions s join users u on u.id = s.user_id where s.token_hash = $1', [hash(token)])
@@ -200,18 +221,10 @@ export async function openStore(url: string | undefined, dir: string, bank: Bank
     edit,
     get: async (id: string): Promise<Profile | null> => { await turn(); return (await db.query('select profile from users where id = $1', [id]))[0]?.profile ?? null },
     /** Mencatat satu pertandingan. Aman dipanggil ulang: id yang sama tidak dihitung dua kali. */
-    settle: (userId: string, g: GameRecord, offline: boolean): Promise<{ profile: Profile; gain: Gain | null }> => turn().then(() => db.tx(async (q) => {
-      const [row] = await q('select profile from users where id = $1 for update', [userId])
-      if (!row) throw new Error('Pemain tidak ditemukan')
-      if (offline) {
-        const [{ n }] = await q(`select count(*)::int as n from games where user_id = $1 and offline and created_at > now() - interval '1 day'`, [userId])
-        if (n >= OFFLINE_DAILY_LIMIT) return { profile: row.profile, gain: null }
-      }
-      const fresh = await q('insert into games (id, user_id, record, offline) values ($1, $2, $3, $4) on conflict do nothing returning id', [g.id, userId, JSON.stringify(g), offline])
-      if (!fresh.length) return { profile: row.profile, gain: null }
-      const { profile, gain } = applyGame(row.profile, g)
-      await q('update users set profile = $2, cp = $3, xp = $4 where id = $1', [userId, JSON.stringify(profile), profile.cp, profile.xp])
-      return { profile, gain }
+    settle: (userId: string, g: GameRecord, offline: boolean): Promise<Settled> => turn().then(() => db.tx(async (q) => {
+      const out = await settle(q, userId, g, offline)
+      if (!out) throw new Error('Pemain tidak ditemukan')
+      return out
     })),
     async leaderboard(me: string | null): Promise<Ranks> {
       await turn()

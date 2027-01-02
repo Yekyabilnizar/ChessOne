@@ -15,6 +15,8 @@ export interface GameView {
   clocks: Record<Color, number>
   drawOffer: Color | null
   opponentAway: boolean
+  /** Jam berhenti karena server baru dimulai ulang dan pemain yang mendapat giliran belum kembali. */
+  paused?: boolean
   over: { winner: Color | null; reason: EndReason } | null
   rematch: { possible: boolean; offeredBy: Color | null }
   /** Turnamen tempat pertandingan ini dimainkan. */
@@ -73,7 +75,8 @@ export type ClientMsg =
   | { t: 'again' } | { t: 'stand' }
 
 export type ServerMsg =
-  | { t: 'ready'; online: number }
+  /** `game` adalah pertandingan catur yang masih berjalan untuk pemain ini, atau null. */
+  | { t: 'ready'; online: number; game: string | null }
   | { t: 'queued'; mode: Mode; botAfterMs: number }
   /** Jumlah pemain online dan siapa saja yang sedang mencari lawan. */
   | { t: 'seeks'; online: number; list: Seek[] }
