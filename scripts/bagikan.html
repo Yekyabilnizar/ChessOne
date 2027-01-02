@@ -7,9 +7,7 @@ body { margin: 0; padding: 0; background: #08090a; }
 .cahaya { inset: 0; background: radial-gradient(56% 74% at 50% 54%, rgb(226 180 95 / .26), transparent), linear-gradient(transparent 62%, rgb(5 6 7 / .8)); }
 .bingkai { inset: 20px; border: 0 solid; border-image: var(--ukir-garis) 40 / 60px; }
 /* Bidak dan papan dipotong di tepi bingkai. */ .isi { inset: 22px; overflow: hidden; } .isi > * { position: absolute; }
-.panji { top: 20px; left: 50%; width: 270px; height: 112px; margin-left: -135px; background: linear-gradient(#f6d793, #c8923a); clip-path: polygon(0 0, 100% 0, 91% 74%, 50% 100%, 9% 74%); }
-.panji i { position: absolute; inset: 0 3px 3px; background: radial-gradient(closest-side, #0c0d0ee8 40%, #0c0d0e99), var(--kawung) 50% 0 / 40px, #0c0d0e; clip-path: polygon(0 0, 100% 0, 91% 74%, 50% 100%, 9% 74%); }
-.panji b { position: absolute; inset: 24px 0 auto; font: 750 40px/1.1 'Plus Jakarta Sans Variable'; letter-spacing: -.025em; }
+.logo { top: 52px; left: 0; right: 0; display: flex; align-items: center; justify-content: center; gap: 17px; font: 600 46px/1 'Plus Jakarta Sans Variable'; letter-spacing: -.015em; } .logo svg { height: 62px; fill: #e2b45f; }
 .kiri, .kanan { width: 500px; height: 500px; bottom: 6px; filter: drop-shadow(0 24px 26px #000c); object-fit: contain; }
 .kiri { left: -72px; } .kanan { right: -72px; } .balik { transform: scaleX(-1); }
 .papan { width: 380px; height: 380px; bottom: 82px; border-radius: 10px; box-shadow: 0 0 0 3px #d6a654, 0 30px 50px #000d; }
@@ -23,6 +21,7 @@ body { margin: 0; padding: 0; background: #08090a; }
 <body><script type="module">
 import '@fontsource-variable/plus-jakarta-sans/wght.css'
 import css from '/src/client/style.css?raw'
+import { LOGO } from '/src/shared/logo.ts'
 // Motif kawung dan bingkai ukirnya sama dengan yang dipakai game.
 const svg = (name) => css.match(new RegExp(`--${name}: (url\\('.*?'\\));`))[1], root = document.documentElement.style
 root.setProperty('--kawung', svg('kawung')); root.setProperty('--ukir-garis', svg('ukir-on').replace('fill=%22url(%23f)%22', 'fill=%22none%22'))
@@ -39,7 +38,7 @@ const CARDS = {
 window.names = Object.keys(CARDS)
 window.show = async (n) => {
   const [art, title, sub] = CARDS[n]
-  document.body.innerHTML = `<div class="kartu"><div class="batik"></div><div class="cahaya"></div><div class="isi">${art}</div><div class="bingkai"></div><div class="panji"><i></i><b>ChessOne</b></div><div class="kata"><b>${title}</b><i></i><span>${sub}</span></div></div>`
+  document.body.innerHTML = `<div class="kartu"><div class="batik"></div><div class="cahaya"></div><div class="isi">${art}</div><div class="bingkai"></div><div class="logo"><svg viewBox="23 8 55 79"><path d="${LOGO}" /></svg>ChessOne</div><div class="kata"><b>${title}</b><i></i><span>${sub}</span></div></div>`
   await document.fonts.ready; await Promise.all([...document.images].map((x) => x.decode()))
 }
 window.ready = true
