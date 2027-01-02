@@ -1,5 +1,5 @@
 import { tr } from './lang'
-import { Fragment, useEffect, useRef, useState, type CSSProperties } from 'react'
+import { Fragment, lazy, Suspense, useEffect, useRef, useState, type CSSProperties } from 'react'
 import { BOT_LEVELS } from '../shared/engine'
 import { CHAPTERS, chapterDone } from '../shared/lessons'
 import { cleanName, CP_RULES, games, levelOf, mascotOf, TIERS, tierIndex, type Color, type Mode } from '../shared/progress'
@@ -38,13 +38,16 @@ import { KEEPS } from '../shared/economy'
 import { useWalletSync } from './purse'
 import { ShopTab, STALLS, type Stall } from './Shop'
 
+/** Dimuat terpisah, karena hanya dibuka pengelola. */
+const AdminPage = lazy(() => import('./Admin').then((m) => ({ default: m.AdminPage })))
+
 const TABS = [['main', tr`Lobi`, 'crown'], ['tekateki', tr`Teka-teki`, 'puzzle'], ['komunitas', tr`Komunitas`, 'users'], ['shop', 'Shop', 'shop'], ['lemari', tr`Lemari`, 'hanger'], ['profil', tr`Profil`, 'user']] as const
 type Tab = (typeof TABS)[number][0]
-interface Route { tab: Tab; /** Halaman Koleksi, bagian dari Lemari. */ album: boolean; /** Kelas catur, bagian dari Teka-teki: kosong untuk daftarnya, atau id satu pelajaran. */ learn: string | null; /** Halaman musim Ranked, bagian dari Lobi. */ season: boolean; /** Halaman Tiket Musim, dibuka dari Misi harian, Shop, dan halaman musim. */ pass: boolean; part: Part; stall: Stall; open: string | null; replay: string | null }
+interface Route { tab: Tab; /** Halaman Koleksi, bagian dari Lemari. */ album: boolean; /** Kelas catur, bagian dari Teka-teki: kosong untuk daftarnya, atau id satu pelajaran. */ learn: string | null; /** Halaman musim Ranked, bagian dari Lobi. */ season: boolean; /** Halaman Tiket Musim, dibuka dari Misi harian, Shop, dan halaman musim. */ pass: boolean; part: Part; stall: Stall; open: string | null; replay: string | null; /** Halaman admin: bagian yang dibuka, misalnya `pemain.ID`. */ admin: string | null }
 /** Alamat seperti #lemari, #teman, #turnamen=KODE, #belajar=garpu, dan #putar=ID.PEMAIN. */
 const routeNow = (): Route => {
   const [key, value] = location.hash.slice(1).split('='), part = PARTS.find((p) => p === key), stall = STALLS.find((s) => s === key)
-  return { album: key === 'koleksi', season: key === 'musim', pass: key === 'tiket', learn: key === 'belajar' ? value ?? '' : null, tab: key === 'belajar' ? 'tekateki' : part ? 'komunitas' : stall ? 'shop' : key === 'koleksi' ? 'lemari' : TABS.find((t) => t[0] === key)?.[0] ?? 'main', part: part ?? 'turnamen', stall: stall ?? 'shop', open: part === 'turnamen' && value ? value : null, replay: key === 'putar' && value ? value : null }
+  return { admin: key === 'admin' ? value ?? '' : null, album: key === 'koleksi', season: key === 'musim', pass: key === 'tiket', learn: key === 'belajar' ? value ?? '' : null, tab: key === 'belajar' ? 'tekateki' : part ? 'komunitas' : stall ? 'shop' : key === 'koleksi' ? 'lemari' : key === 'admin' ? 'profil' : TABS.find((t) => t[0] === key)?.[0] ?? 'main', part: part ?? 'turnamen', stall: stall ?? 'shop', open: part === 'turnamen' && value ? value : null, replay: key === 'putar' && value ? value : null }
 }
 const SEEK_MINUTES: [number, string][] = [[0, tr`Bebas`], ...CLASSIC_MINUTES.map((m): [number, string] => [m, tr`${m} menit`])]
 const MINUTES: [number, string][] = CLASSIC_MINUTES.map((m) => [m, tr`${m} menit`])
@@ -246,6 +249,7 @@ export function App() {
   else if (table) view = <OnlineSelingan />
   else if (side) view = <LocalSelingan setup={side.setup} resume={side.resume} onExit={() => { setSide(null); scrollTo(0, 0) }} />
   else if (local) view = <LocalGame key={local.key} setup={local.setup} resume={local.resume} onExit={() => { setLocal(null); scrollTo(0, 0) }} onAgain={() => startLocal({ ...local.setup, color: local.setup.color === 'w' && local.setup.kind === 'bot' ? 'b' : 'w' })} />
+  else if (route.admin !== null) view = <Suspense fallback={null}><AdminPage at={route.admin} /></Suspense>
   else if (inRoom) view = <RoomPage onLeave={() => { if (lobby.room) { setLeft(lobby.room.code); toast(tr`Room tetap terbuka. Kodenya masih berlaku.`) } else cancelLobby() }} />
   else view = (
     <>
@@ -273,7 +277,7 @@ export function App() {
     </>
   )
   // Panggung tetap terpasang di antara lobi, garasi, dan profil; halaman lain dan pertandingan tidak memakainya.
-  const staged = !(route.replay && !lobby.game) && !(profile && (fighting || inRoom)) && (!profile || (tab === 'main' && !route.season && !route.pass) || (tab === 'lemari' && !route.album) || tab === 'profil')
+  const staged = !(profile && route.admin !== null) && !(route.replay && !lobby.game) && !(profile && (fighting || inRoom)) && (!profile || (tab === 'main' && !route.season && !route.pass) || (tab === 'lemari' && !route.album) || tab === 'profil')
   return (
     <>
       {staged && <Arena />}

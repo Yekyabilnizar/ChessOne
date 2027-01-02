@@ -32,6 +32,7 @@ Main di https://chessone.getcomput.com
 - **Misi harian**: enam misi yang dihitung server, berganti pukul 00.00 UTC (07.00 WIB), bersama teka-teki harian.
 - **Profil**: statistik, grafik CP, 21 pencapaian, dan riwayat pertandingan.
 - **Notifikasi**: kabar ke HP atau komputer saat teman menantang, saat giliran turnamen tiba, dan saat misi harian berganti. Tiap jenis dinyalakan dan dimatikan sendiri di Pengaturan, per perangkat. Teman yang menyalakannya bisa ditantang walau sedang tidak online.
+- **Halaman admin**: pengelola melihat pemain, top up, dan saldo, mengoreksi saldo beserta alasannya, dan memeriksa pesanan ke Midtrans. Lihat bagian Memasang di internet.
 - **Offline**: hasil main offline disimpan di perangkat dan dikirim saat tersambung lagi.
 
 ## Level, Chess Point, dan papan
@@ -82,13 +83,14 @@ Untuk mengembangkan, jalankan `npm run dev`. Pengujian: `npm test`.
    - **Percobaan:** di dashboard Midtrans pilih Sandbox, salin Server Key dari Settings, Access Keys, lalu isi `MIDTRANS_SERVER_KEY` di Render. Isi juga `TOPUP_UJI` dengan email akun penguji (dipisah koma), atau `semua` di server uji coba. Hanya penguji yang bisa top up, karena kartu contoh sandbox bisa dipakai siapa pun.
    - **Uang asli:** setelah akun disetujui, ganti dengan Server Key Production dan isi `MIDTRANS_LIVE` dengan `1`. Top up langsung terbuka untuk semua pemain yang akunnya tersimpan.
    - **Notifikasi:** isi Payment Notification URL di dashboard, Sandbox dan Production, dengan `https://chessone.getcomput.com/api/midtrans`. Status pembayaran selalu ditanyakan langsung ke Midtrans, jadi notifikasi palsu tidak memberi coin.
-   - Pengembalian dana dari dashboard Midtrans tidak menarik Coin One kembali.
+   - Pengembalian dana dari dashboard Midtrans tidak menarik Coin One kembali. Kurangi lewat halaman admin.
    - Jangan pernah menyimpan Server Key di repository.
 7. **Notifikasi.** Di browser langsung jalan: kuncinya dibuat server sekali dan disimpan di database. Workflow "Bangunkan server" mengunjungi server tiap jam supaya kabar harian dan jadwal turnamen tetap jalan di paket gratis; GitHub mematikannya bila repository tidak berubah selama 60 hari, dan bisa dinyalakan lagi di tab Actions. Di aplikasi Android, pengingat misi harian juga langsung jalan, sedangkan tantangan dan turnamen butuh Firebase (gratis):
    - Di [Firebase Console](https://console.firebase.google.com), buat project, tambahkan aplikasi Android dengan nama paket `id.chessone.app`, lalu unduh `google-services.json`.
    - Di GitHub, buka Settings, Secrets and variables, Actions, lalu buat secret `GOOGLE_SERVICES_JSON` berisi seluruh isi berkas itu.
    - Di Firebase, buka Project settings, Service accounts, Generate new private key. Isi `FCM_SERVICE_ACCOUNT` di Render dengan seluruh isi berkasnya. Jangan pernah menyimpannya di repository.
    - Jalankan ulang workflow "Aplikasi Android", lalu pasang APK yang baru.
+8. **Halaman admin.** Isi `ADMIN_EMAIL` di Render dengan email akun ChessOne milikmu (dipisah koma bila lebih dari satu), lalu masuk ke game dengan email itu. Tautannya muncul di Profil, atau buka `https://chessone.getcomput.com/#admin`. Akun yang masuk lewat Google belum punya email, jadi simpan dulu ke email di Profil. Siapa pun yang bisa membuka kotak email itu bisa menjadi admin, jadi amankan dengan verifikasi dua langkah.
 
 APK ditandatangani dengan satu kunci tetap dan nomor versinya naik tiap kali dibangun, jadi versi baru bisa langsung dipasang di atas yang lama. Kuncinya dibuat sekali:
 
@@ -111,6 +113,7 @@ Antrean pencarian lawan tetap di memori, dan hanya satu server yang memegang per
 - `src/shared/tourney.ts`: aturan turnamen. `src/shared/puzzles.json`: bank teka-teki, dibuat dan dibuktikan oleh `scripts/puzzles.ts`.
 - `src/shared/lessons.ts`: pelajaran kelas catur dan pemeriksaannya; `tests/kelas.test.ts` mencocokkan jawabannya dengan mesin catur. Terjemahannya di `src/client/en-kelas.ts`.
 - `src/shared/economy.ts`: item, harga, peluang, dan misi. `src/server/bank.ts`: semua perubahan saldo, tercatat di tabel `ledger`. `src/server/midtrans.ts`: pembayaran top up.
+- `src/server/admin.ts`: data halaman admin dan tabel `admin_log`, yang mencatat setiap koreksi saldo dengan alasannya. Alamat baru dipasang lewat `adminRoute` di `app.ts`, dan bagian halaman baru lewat `SECTIONS` di `src/client/Admin.tsx`. Halaman ini hanya berbahasa Indonesia.
 - `scripts/ekonomi.ts`: simulasi Token One selama setahun, dijalankan dengan `npm run ekonomi` setiap kali hadiah atau harga diubah. Kebiasaan pemainnya masih perkiraan.
 - `src/shared/collection.ts`: poin dan album koleksi, dihitung dari `COLLECTION` sehingga item baru ikut terhitung. Tingkat, syarat poin, dan hadiahnya ada di `KEEPS` (`economy.ts`).
 - `src/shared/pass.ts`: isi, harga, dan poin Tiket Musim. Tiap musim perlu satu tiket baru di `PASSES`; tanpa itu halamannya menampilkan keterangan sedang disiapkan. Jadwal musim ada di `src/shared/season.ts`.

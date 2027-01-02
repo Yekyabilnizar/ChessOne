@@ -1,0 +1,21 @@
+/* Halaman admin: daftar padat di atas latar polos, tanpa bingkai ukir supaya mudah dibaca. */
+.admin { max-width: 980px; margin: auto; padding: calc(20px + var(--st)) 16px calc(48px + var(--sb)); display: grid; gap: 20px; grid-template-columns: minmax(0, 1fr); }
+.adm-head { display: flex; align-items: center; justify-content: space-between; gap: 12px; } .adm-head h1 { font-size: 36px; }
+.admin > .segments { overflow-x: auto; scrollbar-width: none; } .admin section { display: grid; gap: 12px; } .admin .note { overflow-wrap: anywhere; }
+.adm-group dl, .adm-player dl { display: grid; grid-template-columns: repeat(2, 1fr); gap: 1px; background: var(--line); box-shadow: 0 0 0 1px var(--line); border-radius: var(--r); overflow: hidden; }
+.adm-group dl > div, .adm-player dl > div { flex: 1; display: grid; align-content: space-between; gap: 6px; padding: 14px 16px; background: var(--panel); } .admin dt { font-size: 14px; color: var(--mute); }
+.adm-group dl { display: flex; flex-wrap: wrap; } .adm-group dl > div { flex: 1 1 150px; } .adm-group dd { font: 700 28px/1.1 var(--display); letter-spacing: -.02em; } .adm-player dd { font-weight: 620; }
+.adm-player header { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 14px; } .adm-player h2 { font-size: 28px; overflow-wrap: anywhere; } .adm-player header small { overflow-wrap: anywhere; }
+.adm-link { min-height: 44px; margin: -12px 0 -12px 10px; color: var(--gold); text-decoration: underline; text-underline-offset: 3px; }
+.adm-back { display: inline-flex; align-items: center; gap: 8px; min-height: 44px; width: fit-content; color: var(--soft); text-decoration: none; } .adm-back:hover { color: var(--ink); } .adm-back .icon { width: 14px; }
+.adm-list { border-top: 1px solid var(--line); } .adm-list li { border-bottom: 1px solid var(--line); }
+.adm-list li:not(:has(> a)), .adm-list li > a { display: flex; align-items: center; gap: 8px 16px; padding: 12px 4px; min-height: 64px; color: inherit; text-decoration: none; } .adm-list li > a:hover { background: rgb(221 222 224 / .05); } .adm-list li > a > .icon { width: 14px; color: var(--mute); }
+.adm-list li div { flex: 1; display: grid; gap: 2px; } .adm-list li b, .adm-list li small { overflow-wrap: anywhere; } .adm-list b a { color: inherit; text-underline-offset: 3px; }
+.adm-delta { display: grid; justify-items: end; gap: 2px; flex: none; font-variant-numeric: tabular-nums; } .adm-delta em { display: inline-flex; align-items: center; gap: 6px; font-style: normal; font-weight: 620; } .adm-delta .keping { width: 18px; height: 18px; } .adm-delta .naik { color: var(--win); } .adm-delta .turun { color: var(--loss); }
+.adm-list .adm-order { flex-wrap: wrap; } .adm-order > div { flex: 1 1 260px !important; } .adm-id { font-size: 13px; user-select: all; }
+.adm-status { font-size: 14px; font-weight: 600; } .adm-status.of-lunas { color: var(--win); } .adm-status.of-batal { color: var(--mute); } .adm-status.of-menunggu { color: var(--gold); }
+.adm-pages { display: flex; align-items: center; justify-content: space-between; gap: 12px; color: var(--mute); font-size: 14px; }
+.adm-awas { box-shadow: inset 0 0 0 1px var(--loss) !important; color: var(--ink) !important; } .adm-salah { color: var(--loss) !important; font-size: 14px; }
+.adm-ubah { gap: 12px; } .adm-ubah label { margin-bottom: -6px; }
+@media (min-width: 700px) { .adm-player dl { grid-template-columns: repeat(4, 1fr); } }
+@media (max-width: 480px) { .adm-group dd { font-size: 24px; } .adm-head h1 { font-size: 28px; } .adm-player header .btn { width: 100%; } }
