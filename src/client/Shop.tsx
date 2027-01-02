@@ -6,6 +6,7 @@ import { artUrl } from './art'
 import { After, GoodCard, GoodModal, num, Price, Purse } from './Goods'
 import { MarketPage } from './Market'
 import { Offline } from './pages'
+import { PassBand } from './Pass'
 import { openPay, topup, trade, useOrder, useWallet } from './purse'
 import { RoulettePage } from './Roulette'
 import { play } from './sound'
@@ -46,6 +47,7 @@ function ShopPage() {
   useEffect(() => { const back = () => setBusy(''); addEventListener('pageshow', back); return () => removeEventListener('pageshow', back) }, [])
   const pay = (p: CoinPack) => { setBusy(p.id); void topup(p.id).then((r) => { if (r !== 'bayar' || native) setBusy(''); if (r) setPack(null); if (r === 'masuk') { play('promote'); toast(tr`Coin One masuk ke saldomu`) } }) }
   return <>
+    <PassBand />
     <section>
       <header className="bar-head"><h2>{tr`Top up Coin One`}</h2><p>{tr`Untuk membeli item di Shop dan memutar Magic Roulette.`}</p></header>
       {!w?.topup ? <p className="note">{tr`Pembayaran sedang disiapkan, jadi top up belum dibuka.`}</p> : profile!.guest && <p className="note">{tr`Simpan akunmu ke email atau Google di Profil sebelum top up, supaya Coin One tidak hilang.`}</p>}
@@ -95,7 +97,7 @@ function LedgerModal({ onClose }: { onClose: () => void }) {
   useEffect(() => { void attempt(() => api<LedgerRow[]>('GET', '/api/ledger')).then((r) => (r ? setRows(r) : onClose())) }, [])
   const name = (r: LedgerRow) => {
     const c = collectible(r.note)?.name ?? ''
-    return { topup: tr`Top up`, tukar: tr`Tukar ke Token One`, shop: c, roulette: tr`Magic Roulette, ${r.note} putaran`, misi: MISSIONS.find((m) => m.id === r.note)?.name ?? tr`Misi harian`, musim: tr`Hadiah Musim ${r.note}`, kelas: tr`Kelas catur: ${tr(CHAPTERS.find((x) => x.id === r.note)?.name ?? '')}`, beli: tr`Membeli ${c}`, jual: tr`${c} laku`, ajak: tr`Ajak teman: ${r.note}` }[r.kind]
+    return { topup: tr`Top up`, tukar: tr`Tukar ke Token One`, shop: c, roulette: tr`Magic Roulette, ${r.note} putaran`, misi: MISSIONS.find((m) => m.id === r.note)?.name ?? tr`Misi harian`, musim: tr`Hadiah Musim ${r.note}`, kelas: tr`Kelas catur: ${tr(CHAPTERS.find((x) => x.id === r.note)?.name ?? '')}`, beli: tr`Membeli ${c}`, jual: tr`${c} laku`, ajak: tr`Ajak teman: ${r.note}`, tiket: r.coin < 0 ? tr`Jalur emas Musim ${r.note}` : tr`Hadiah Tiket Musim ${r.note}` }[r.kind]
   }
   const signed = (n: number) => `${n > 0 ? '+' : '−'}${num(Math.abs(n))}`
   return (

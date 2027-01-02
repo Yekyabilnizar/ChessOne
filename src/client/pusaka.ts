@@ -1,4 +1,4 @@
-/** Efek gerak Legendaris dari Magic Roulette. Gambarnya SVG, dan yang digerakkan hanya posisi, putaran, ukuran, dan kebeningan. */
+/** Efek gerak Legendaris dari Magic Roulette dan Tiket Musim. Gambarnya SVG, dan yang digerakkan hanya posisi, putaran, ukuran, dan kebeningan. */
 
 const uri = (box: string, body: string) => `data:image/svg+xml,${encodeURIComponent(`<svg xmlns="http://www.w3.org/2000/svg" viewBox="${box}"><defs><linearGradient id="g" x2="0" y2="1"><stop stop-color="#fff3cf"/><stop offset=".45" stop-color="#f0c469"/><stop offset="1" stop-color="#a86f1f"/></linearGradient><radialGradient id="h"><stop offset=".36" stop-color="#ffe9b8"/><stop offset=".5" stop-color="#f2b64c" stop-opacity=".75"/><stop offset="1" stop-color="#d98a1e" stop-opacity="0"/></radialGradient><linearGradient id="s" x2="0" y2="1"><stop stop-color="#fff"/><stop offset=".5" stop-color="#c3ccd6"/><stop offset="1" stop-color="#6d7884"/></linearGradient><linearGradient id="n"><stop stop-color="#1c7a5c" stop-opacity="0"/><stop offset=".35" stop-color="#3fb389"/><stop offset="1" stop-color="#f4cf7c"/></linearGradient></defs>${body}</svg>`)}`
 const turn = (n: number, f: (deg: number, i: number) => string) => Array.from({ length: n }, (_, i) => f(i * 360 / n, i)).join('')
@@ -31,10 +31,17 @@ const drop = uri('-6 -10 12 18', '<path d="M0-9C4-3 5 0 5 2.500A5 5 0 0 1-5 2.50
 const keris = uri('0 -16 150 32', `<path d="M30-5C44-12 50 0 64-5S84 0 98-4S118 1 148 0C118 9 112 3 98 6S78 10 64 6S46 12 30 6Z" fill="url(#s)" stroke="#2a2f36" stroke-width="1.100"/><path d="M34 0C48-5 52 5 66 0S86 4 100 1S120 4 138 1" fill="none" stroke="#4a535e" stroke-width="1.300"/><path d="M30-13C35-6 35 6 27 12L24 3V-4Z" fill="url(#g)" stroke="#6d4512"/><path d="M25-4C15-8 10-1 2-5-1 2 4 8 11 6S19 3 25 4Z" fill="url(#g)" stroke="#6d4512"/>`)
 const cut = uri('-2 -11 204 22', '<path d="M0 0C60-13 140-13 200 0C140 9 60 9 0 0Z" fill="#2b323a"/><path d="M6 0C64-10 136-10 194 0C136 7 64 7 6 0Z" fill="#f0c469"/><path d="M12 0C70-7 130-7 188 0C130 4 70 4 12 0Z" fill="#fff"/>')
 
+// Bilah parang: satu lengkung S yang meruncing, dan delapan bilah yang berputar terbuka.
+const BLADE = '<path d="M0 2C-9-8 9-20 1-33C0-38-3-42-8-45C4-45 12-38 12-28C12-16-3-12 0 2Z" fill="url(#g)" stroke="#5c3510" stroke-width="1.300"/><path d="M1-6C0-14 9-20 6-32" fill="none" stroke="#2a1608" stroke-width="1.700" stroke-linecap="round"/>'
+const blade = uri('-14 -48 30 52', BLADE)
+const PARANG = `${turn(8, (d) => `<g transform="rotate(${d}) translate(0 -9)">${BLADE}</g>`)}<path d="M0-8 8 0 0 8-8 0Z" fill="#8f1d14" stroke="#ffe3a3" stroke-width="2"/>`
+const parang = uri('-58 -58 116 116', PARANG)
+
 const light = uri('-60 -60 120 120', '<circle r="56" fill="url(#h)" opacity=".55"/><circle r="37" fill="none" stroke="#ffe3a3" stroke-width="5"/><circle r="52" fill="none" stroke="#f0c469" stroke-width="2" opacity=".6"/>')
 const EMBLEM: Record<string, string> = {
   gerhana: corona,
   kawung: uri('-60 -60 120 120', `<circle r="56" fill="url(#h)" opacity=".4"/><g transform="scale(1.180)">${KAWUNG}</g>${turn(4, (d) => `<g transform="rotate(${d}) translate(0 -38) scale(.42)"><path d="${SEED}" fill="url(#g)"/></g>`)}<circle r="5" fill="#fff0c8"/>`),
+  kencana: uri('-60 -60 120 120', `<circle r="56" fill="url(#h)" opacity=".4"/>${PARANG}`),
   garuda: uri('-90 -74 180 148', `<circle r="62" fill="url(#h)" opacity=".4"/><g transform="translate(2 -32) scale(.66)">${WING}</g><g transform="translate(-2 -32) scale(-.66 .66)">${WING}</g><path d="M0-22 11 2 0 30-11 2Z" fill="#a5121d" stroke="#f4cf7c" stroke-width="3"/>`),
   naga: uri('-60 -60 120 120', `<circle r="56" fill="url(#h)" opacity=".35"/><g transform="scale(.96)">${turn(12, (d) => `<path d="M-10-37C-9-52 7-55 10-45C11-40 5-38 3-42C1-37 6-34 10-36L9-31-9-31Z" fill="url(#g)" stroke="#17594a" stroke-width="1.200" transform="rotate(${d})"/>`)}</g><g transform="translate(-27 3) scale(.33 .62)"><path d="${wave(0)}" fill="none" stroke="#3fb389" stroke-width="15" stroke-linecap="round"/></g><g transform="translate(-85 1) scale(.66)">${HEAD}</g>`),
   pamor: uri('-60 -60 120 120', `<circle r="56" fill="url(#h)" opacity=".3"/><g transform="rotate(45) translate(-58 0) scale(.58 .8)"><path d="M0 0C60-5 140-5 200 0C140 5 60 5 0 0Z" fill="#dfe8f2"/></g><g transform="rotate(-45) translate(-58 0) scale(.78 1)"><path d="M30-5C44-12 50 0 64-5S84 0 98-4S118 1 148 0C118 9 112 3 98 6S78 10 64 6S46 12 30 6Z" fill="url(#s)" stroke="#2a2f36"/><path d="M30-13C35-6 35 6 27 12L24 3V-4Z" fill="url(#g)"/><path d="M25-4C15-8 10-1 2-5-1 2 4 8 11 6S19 3 25 4Z" fill="url(#g)" stroke="#6d4512"/></g>`),
@@ -90,6 +97,11 @@ export const PUSAKA: Record<string, (s: Stage) => void> = {
     bloom(s, kawung, s.big ? 1.7 : 1.4, 600, 60)
     burst(s, petal, s.big ? 8 : 4, .15, 44 / 28, s.big ? .9 : .72, 600, 120)
   },
+  kencana(s) {
+    stamps(s, blade, .2, 52 / 30, (i) => 45 + i * 40)
+    bloom(s, parang, s.big ? 1.75 : 1.45, 600, 95)
+    if (s.big) burst(s, blade, 7, .15, 52 / 30, .85, 580, 150)
+  },
   garuda(s) {
     stamps(s, feather, .15, 48 / 18, (i) => 60 + i * 55)
     const w = s.big ? .95 : .78
@@ -129,6 +141,7 @@ function finale(s: Stage, id: string, bit: string, w: number, ratio: number, spi
 export const FINALE: Record<string, (s: Stage) => void> = {
   gerhana: (s) => finale(s, 'gerhana', disc, .16, 1, 0),
   kawung: (s) => finale(s, 'kawung', petal, .2, 44 / 28, 200),
+  kencana: (s) => finale(s, 'kencana', blade, .18, 52 / 30, 220),
   garuda: (s) => finale(s, 'garuda', feather, .15, 48 / 18, 160),
   naga: (s) => finale(s, 'naga', drop, .13, 1.5, 0),
   pamor: (s) => finale(s, 'pamor', cut, .28, .12, 0),

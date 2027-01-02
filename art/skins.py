@@ -21,6 +21,8 @@ SKINS = {
     'mutiara':   dict(board=[(MA, '#efe9e2', '#d8c8bd'), (MA, '#8c7b78', '#c9b6ae')], w=dict(kind=PL, a='#f5efe8', rough=.1, coat=1), b=dict(kind=ME, a='#8a6a6c', rough=.22)),
     # Hadiah tingkat koleksi: pualam berurat emas, petaknya ditatah garis emas, dan kaki bidaknya bercincin emas.
     'mataram':   dict(board=[(MA, '#e0d7c5', '#cdb88f'), (MA, '#25262a', '#5d4f35')], tatah=True, w=dict(kind=MA, a='#f8f4ec', b='#d9ae5c', rough=.12, coat=1), b=dict(kind=MA, a='#141518', b='#8a6a35', rough=.1, coat=1), cincin=True),
+    # Tiket Musim 1, jalur gratis: cokelat sogan bertatah garis emas.
+    'sogan':     dict(board=[(MA, '#e6d6b6', '#d3bb8c'), (W, '#4a2a17', '#2c160b')], tatah=True, w=dict(kind=MA, a='#f3e6ca', b='#d9c193', rough=.18), b=dict(kind=W, a='#4b2a18', b='#1f0e07')),
 }
 # Bagian bidak yang dilapisi emas, menurut tingginya.
 CINCIN = [(.27, .53), (.605, .72)]

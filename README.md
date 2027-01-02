@@ -28,6 +28,7 @@ Main di https://chessone.getcomput.com
 - **Efek gerak**: animasi saat bidak melangkah, dipasang di Lemari. Di pertandingan online, lawan ikut melihatnya.
 - **Koleksi**: setiap item di Lemari memberi poin sesuai kelangkaannya, termasuk salinannya. Delapan tingkat, dari Pemula sampai Mahakolektor, masing-masing membuka hadiah khusus yang tidak dijual: gelar, bingkai, jas bermotif, papan, bidak, dan latar lobi. Mulai Kolektor ada keistimewaan yang terlihat oleh lawan: nama emas, sambutan di awal pertandingan online, dan nomor urut di Dinding Pusaka.
 - **Market**: pemain menjual item dengan harganya sendiri; 5% dipotong saat laku.
+- **Tiket Musim**: dua puluh tingkat hadiah per musim tiga bulan, terbuka dengan poin dari misi harian dan pertandingan. Jalur gratis untuk semua pemain, jalur emas dibuka sekali dengan Coin One. Semua hadiah terlihat sejak awal, hanya mengubah tampilan, dan tingkatnya tidak bisa dibeli. Pintu masuknya ada di Misi harian dan Shop.
 - **Misi harian**: enam misi yang dihitung server, berganti pukul 00.00 UTC (07.00 WIB), bersama teka-teki harian.
 - **Profil**: statistik, grafik CP, 21 pencapaian, dan riwayat pertandingan.
 - **Notifikasi**: kabar ke HP atau komputer saat teman menantang, saat giliran turnamen tiba, dan saat misi harian berganti. Tiap jenis dinyalakan dan dimatikan sendiri di Pengaturan, per perangkat. Teman yang menyalakannya bisa ditantang walau sedang tidak online.
@@ -100,6 +101,7 @@ Server menyimpan antrean dan pertandingan yang berjalan di memori, jadi jalankan
 - `src/shared/lessons.ts`: pelajaran kelas catur dan pemeriksaannya; `tests/kelas.test.ts` mencocokkan jawabannya dengan mesin catur. Terjemahannya di `src/client/en-kelas.ts`.
 - `src/shared/economy.ts`: item, harga, peluang, dan misi. `src/server/bank.ts`: semua perubahan saldo, tercatat di tabel `ledger`. `src/server/midtrans.ts`: pembayaran top up.
 - `src/shared/collection.ts`: poin dan album koleksi, dihitung dari `COLLECTION` sehingga item baru ikut terhitung. Tingkat, syarat poin, dan hadiahnya ada di `KEEPS` (`economy.ts`).
+- `src/shared/pass.ts`: isi, harga, dan poin Tiket Musim. Tiap musim perlu satu tiket baru di `PASSES`; tanpa itu halamannya menampilkan keterangan sedang disiapkan. Jadwal musim ada di `src/shared/season.ts`.
 - `src/shared/season.ts`: jadwal dan tema musim. `src/shared/musim.ts`: pengaturan ulang CP dan hadiah musim. Server mengganti musim lewat `turn()` di `src/server/db.ts`, termasuk bila sedang tidur saat musimnya berganti.
 - `src/shared/selingan.ts`: aturan Ludo dan Ular Tangga. `src/server/tables.ts`: meja onlinenya; dadu dikocok server.
 - `src/server/push.ts`: isi dan pengiriman notifikasi. `src/client/kabar.ts`: izin dan pendaftaran perangkat. `public/notif.js`: bagian service worker yang menampilkannya.

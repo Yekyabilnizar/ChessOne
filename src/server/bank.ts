@@ -4,6 +4,8 @@ import {
   type Deal, type InviteRow, type InviteView, type ItemKey, type LedgerKind, type LedgerRow, type Listing, type MarketView, type Pity, type RouletteView, type SpinResult, type Wallet,
 } from '../shared/economy'
 import { gradeOf, taken } from '../shared/collection'
+import { GAME_POINTS, giftKey, MISSION_POINTS, passOf, ripeSlips, slip, type PassState, type PassView, type Prize, type Track } from '../shared/pass'
+import { seasonAt, seasonOf } from '../shared/season'
 import { prizeOf } from '../shared/musim'
 import { chapterDone, CHAPTERS } from '../shared/lessons'
 import type { Profile } from '../shared/progress'
@@ -36,6 +38,11 @@ export const BANK_SCHEMA = [
   // Dinding Pusaka: nomor urut pemain yang mencapai tingkat koleksi teratas.
   `create table if not exists engravings (
      grade int not null, no int not null, user_id text not null references users(id) on delete cascade, at timestamptz not null default now(), primary key (grade, no), unique (grade, user_id))`,
+  // Tiket Musim: siapa yang membuka jalur emas, dan hadiah mana yang sudah diambil. Poinnya selalu dihitung dari claims dan games.
+  `create table if not exists passes (
+     user_id text not null references users(id) on delete cascade, season int not null, bought_at timestamptz not null default now(), primary key (user_id, season))`,
+  `create table if not exists pass_claims (
+     user_id text not null references users(id) on delete cascade, season int not null, track text not null, level int not null, at timestamptz not null default now(), primary key (user_id, season, track, level))`,
   `create table if not exists listings (
      id text primary key, seller text not null references users(id) on delete cascade, item text not null, price int not null, status text not null default 'buka',
      buyer text references users(id) on delete set null, created_at timestamptz not null default now(), closed_at timestamptz)`,
@@ -91,6 +98,23 @@ export function createBank(db: Db, opts: BankOptions = {}) {
     return out
   }
 
+  /** Keadaan Tiket Musim seorang pemain pada satu musim. Hari dihitung seperti misi harian. */
+  async function passState(q: Query, id: string, season: number): Promise<PassState> {
+    const { start, end } = seasonOf(season), DAY = 86400e3
+    const claims = await q('select mission, count(*)::int as n from claims where user_id = $1 and day >= $2 and day < $3 group by mission', [id, Math.ceil(start / DAY), Math.ceil(end / DAY)])
+    const [g] = await q(`select coalesce(sum(least($4::int, poin)), 0)::int as poin from (
+      select sum(case when offline then $5::int else $6::int + case when record->>'result' = 'win' then $7::int else 0 end end) as poin from games
+      where user_id = $1 and created_at >= $2 and created_at < $3 and (jsonb_array_length(record->'moves') >= $8 or record->>'reason' = 'checkmate')
+      group by floor(extract(epoch from created_at) / 86400)) h`, [id, new Date(start).toISOString(), new Date(end).toISOString(), GAME_POINTS.cap, GAME_POINTS.bot, GAME_POINTS.online, GAME_POINTS.win, MISSION_PLIES])
+    const gold = await q('select 1 as ok from passes where user_id = $1 and season = $2', [id, season])
+    const got = await q('select track, level from pass_claims where user_id = $1 and season = $2 order by level, track', [id, season])
+    return { season, points: g.poin + claims.reduce((n, c) => n + c.n * (MISSION_POINTS[c.mission] ?? 0), 0), gold: gold.length > 0, taken: got.map((r) => slip(r.track as Track, r.level)) }
+  }
+  async function passView(q: Query, id: string): Promise<PassView> {
+    const no = seasonAt().no, last = passOf(no - 1) ? await passState(q, id, no - 1) : null
+    return { ...(await passState(q, id, no)), late: last && ripeSlips(last).length ? last : null }
+  }
+
   async function wallet(q: Query, p: Profile): Promise<Wallet> {
     const day = missionDay(), from = new Date(day * 86400e3).toISOString()
     const [[w], [g], claims] = [
@@ -101,7 +125,7 @@ export function createBank(db: Db, opts: BankOptions = {}) {
     ]
     const done: Record<string, number> = { hadir: 1, teka: (p.puzzle?.last ?? 0) >= day ? 1 : 0, main: g.main, ranked: g.ranked, menang: g.menang }
     done.lengkap = MISSIONS.filter((m) => m.id !== 'lengkap' && done[m.id] >= m.need).length
-    return { coin: w?.coin ?? 0, token: w?.token ?? 0, day, topup: opts.pay === 'live' || trial(p), sandbox: opts.pay === 'sandbox', missions: MISSIONS.map((m) => ({ id: m.id, n: Math.min(m.need, done[m.id]), taken: claims.some((c) => c.mission === m.id) })) }
+    return { coin: w?.coin ?? 0, token: w?.token ?? 0, day, pass: await passView(q, p.id), topup: opts.pay === 'live' || trial(p), sandbox: opts.pay === 'sandbox', missions: MISSIONS.map((m) => ({ id: m.id, n: Math.min(m.need, done[m.id]), taken: claims.some((c) => c.mission === m.id) })) }
   }
   const deal = async (q: Query, profile: Profile): Promise<Deal> => ({ wallet: await wallet(q, profile), profile })
 
@@ -192,6 +216,29 @@ export function createBank(db: Db, opts: BankOptions = {}) {
       const [list, mine, [{ n }]] = await Promise.all([rows('host'), rows('friend'), db.query(`select count(*)::int as n from invites where host = $1 and host_paid and paid_at > now() - interval '30 days'`, [id])])
       return { list: list.map(row), left: Math.max(0, INVITE.monthly - n), mine: mine[0] ? row(mine[0]) : null }
     },
+
+    /* ---------- Tiket Musim ---------- */
+    /** Membuka jalur emas musim ini. Hadiah dari tingkat yang sudah dicapai langsung bisa diambil. */
+    buyPass: (id: string, season: number, ref: string) => once(id, ref, async (q, profile) => {
+      const pass = passOf(season)
+      if (!pass || seasonAt().no !== season) throw new BankError('Tiket untuk musim ini tidak tersedia')
+      if (!(await q('insert into passes (user_id, season) values ($1, $2) on conflict do nothing returning season', [id, season])).length) throw new BankError('Jalur emas musim ini sudah terbuka')
+      await pay(q, id, { coin: -pass.price }, 'tiket', String(season))
+      return { profile, out: {} }
+    }),
+    /** Mengambil semua hadiah yang sudah terbuka, atau satu hadiah bila `only` diisi. Berlaku untuk musim ini dan musim lalu. */
+    claimPass: (id: string, season: number, only: { track: string; level: number } | null, ref: string) => once<{ got: Prize[] }>(id, ref, async (q, p) => {
+      const now = seasonAt().no
+      if (!passOf(season) || (season !== now && season !== now - 1)) throw new BankError('Tiket untuk musim ini tidak tersedia')
+      const ripe = ripeSlips(await passState(q, id, season)).filter((r) => !only || (r.track === only.track && r.level === only.level))
+      if (!ripe.length) throw new BankError('Hadiah ini belum terbuka atau sudah diambil')
+      for (const r of ripe) await q('insert into pass_claims (user_id, season, track, level) values ($1, $2, $3, $4)', [id, season, r.track, r.level])
+      const token = ripe.reduce((n, r) => n + (r.prize.token ?? 0), 0), keys = ripe.flatMap((r) => (r.prize.gifts ?? []).map(giftKey))
+      if (token) await pay(q, id, { token }, 'tiket', String(season))
+      const profile: Profile = keys.length ? { ...p, tiket: [...new Set([...(p.tiket ?? []), ...keys])] } : p
+      if (keys.length) await q('update users set profile = $2 where id = $1', [id, JSON.stringify(profile)])
+      return { profile, out: { got: ripe.map((r) => r.prize) } }
+    }),
 
     /** Menutup layar akhir satu musim dan mengambil hadiahnya. Aman dipanggil ulang. */
     season: (id: string, no: number): Promise<Deal> => db.tx(async (q) => {

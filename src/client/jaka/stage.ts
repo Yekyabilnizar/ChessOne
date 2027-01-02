@@ -5,8 +5,8 @@ import { loadModel, type Model } from './model'
 import { buildArena, type Arena, type Rig } from './arena'
 import { Motion } from './motion'
 import { hushed } from './hush'
-import { suitColor, type Mascot } from '../../shared/progress'
-import { giftOf, type Motif } from '../../shared/economy'
+import { special, suitColor, type Mascot } from '../../shared/progress'
+import type { Motif } from '../../shared/economy'
 
 /** Bingkai kamera: titik tengah dan tinggi bidang (meter). `panggung` diatur oleh arena.ts. */
 const FRAMES = { wajah: { y: .735, h: .37 }, dada: { y: .628, h: .66 } } as const
@@ -157,7 +157,7 @@ function loop(now: number) {
 /** Jas yang sedang dipakai Jaka di semua tampilan. */
 let suit: string | null = null, motif: Motif | undefined
 /** Jas maskot; kosong berarti warna aslinya. */
-export function wear(id?: string | null) { suit = id && id !== 'hitam' ? suitColor(id) : null; motif = giftOf('suit', id ?? '')?.motif; model?.suit(suit, motif) }
+export function wear(id?: string | null) { suit = id && id !== 'hitam' ? suitColor(id) : null; motif = special('suit', id)?.motif; model?.suit(suit, motif) }
 
 /** Memasang satu tampilan. Mengembalikan fungsi untuk melepasnya. */
 export async function mount(view: View) {

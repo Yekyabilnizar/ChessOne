@@ -3,7 +3,8 @@ import { useState, type ReactNode } from 'react'
 import { collectible, countOf, giftOf, GIFTS, keyOf, type Collectible, type ItemSlot, type Motif } from '../shared/economy'
 import { readTitle } from '../shared/musim'
 import { pointsOf } from '../shared/collection'
-import { ACHIEVEMENTS, RARITIES, suitColor, type Gear } from '../shared/progress'
+import { passGift } from '../shared/pass'
+import { ACHIEVEMENTS, RARITIES, special, suitColor, type Gear } from '../shared/progress'
 import { artUrl, hdPiece } from './art'
 import { MiniBoard } from './Board'
 import { FxDemo } from './FxDemo'
@@ -44,14 +45,14 @@ export function GearArt({ slot, id }: { slot: Gear; id: string }) {
       : slot === 'board' ? <MiniBoard skin={id} />
         : slot === 'pieces' ? <span className="duo"><img alt="" loading="lazy" src={hdPiece('n', 'w', id)} /><img alt="" loading="lazy" src={hdPiece('k', 'b', id)} /></span>
           : slot === 'fx' ? <img className="lambang-fx" alt="" src={emblem(id)} />
-          : slot === 'suit' ? <Swatch color={suitColor(id)} motif={giftOf('suit', id)?.motif} />
+          : slot === 'suit' ? <Swatch color={suitColor(id)} motif={special('suit', id)?.motif} />
             : slot === 'scene' ? <img className="view" alt="" loading="lazy" src={artUrl(`latar-${id}`)} />
               : slot === 'frame' ? <Medal cp={cp} frame={id} />
-                : id ? <span className="badge on">{readTitle(id) ? <img src={artUrl(`pangkat-${readTitle(id)!.tier}-kecil`)} alt="" /> : giftOf('title', id) ? <img src={artUrl(`koleksi-${GIFTS.find((g) => g.slot === 'title' && g.id === id)!.grade}-kecil`)} alt="" /> : <Emblem n={ACHIEVEMENTS.find((a) => a.id === id)!.icon} />}</span> : <span className="badge"><Icon n="close" /></span>
+                : id ? <span className="badge on">{readTitle(id) ? <img src={artUrl(`pangkat-${readTitle(id)!.tier}-kecil`)} alt="" /> : giftOf('title', id) ? <img src={artUrl(`koleksi-${GIFTS.find((g) => g.slot === 'title' && g.id === id)!.grade}-kecil`)} alt="" /> : passGift('title', id) ? <Icon n="star" /> : <Emblem n={ACHIEVEMENTS.find((a) => a.id === id)!.icon} />}</span> : <span className="badge"><Icon n="close" /></span>
   )
 }
 const Swatch = ({ color, motif }: { color: string; motif?: Motif }) => (
-  <svg viewBox="0 0 80 80" aria-hidden><path d="M8 80V46c0-9 6-14 14-17l12-5h12l12 5c8 3 14 8 14 17v34Z" fill={color} />{motif && <><defs>{motif === 'larik' ? <pattern id="m-larik" width="5" height="5" patternUnits="userSpaceOnUse"><path d="M2.5 0V5" stroke="#d9a94f" strokeWidth=".7" /></pattern> : <pattern id="m-kawung" width="10" height="10" patternUnits="userSpaceOnUse"><g fill="none" stroke="#e2b45f" strokeWidth=".7">{[45, 135, 225, 315].map((a) => <path key={a} d="M0 -1C2.300 -2.600 2.300 -4.600 0 -6.200C-2.300 -4.600 -2.300 -2.600 0 -1ZM0 -2.600V-4.400" transform={`translate(5 5) rotate(${a})`} />)}</g></pattern>}</defs><path d="M8 80V46c0-9 6-14 14-17l12-5h12l12 5c8 3 14 8 14 17v34Z" fill={`url(#m-${motif})`} /></>}<path d="M34 24 40 62 46 24Z" fill="#f4f2ec" /><path d="m32 24-9 6 17 40V62Zm16 0 9 6-17 40V62Z" fill="#0b0c0e" /><path d="m33 25 7 4 7-4v9l-7-4-7 4Z" fill="#0b0c0e" /></svg>
+  <svg viewBox="0 0 80 80" aria-hidden><path d="M8 80V46c0-9 6-14 14-17l12-5h12l12 5c8 3 14 8 14 17v34Z" fill={color} />{motif && <><defs>{motif === 'larik' ? <pattern id="m-larik" width="5" height="5" patternUnits="userSpaceOnUse"><path d="M2.5 0V5" stroke="#d9a94f" strokeWidth=".7" /></pattern> : motif === 'parang' ? <pattern id="m-parang" width="12" height="6" patternUnits="userSpaceOnUse" patternTransform="rotate(45)"><g fill="none" stroke="#e2b45f" strokeWidth=".8"><path d="M.4 0V6M8.600 0V6" strokeWidth=".5" /><path d="M1 5.600C4.200 5.600 3.800 .8 8 .8M2 7.300C5 6.500 5 3.200 8 2.600M2 1.300C5 .5 5 -2.800 8 -3.400" strokeLinecap="round" /></g><path d="m10.300 1.700 1 1.300-1 1.300-1-1.300Z" fill="#e2b45f" /></pattern> : <pattern id="m-kawung" width="10" height="10" patternUnits="userSpaceOnUse"><g fill="none" stroke="#e2b45f" strokeWidth=".7">{[45, 135, 225, 315].map((a) => <path key={a} d="M0 -1C2.300 -2.600 2.300 -4.600 0 -6.200C-2.300 -4.600 -2.300 -2.600 0 -1ZM0 -2.600V-4.400" transform={`translate(5 5) rotate(${a})`} />)}</g></pattern>}</defs><path d="M8 80V46c0-9 6-14 14-17l12-5h12l12 5c8 3 14 8 14 17v34Z" fill={`url(#m-${motif})`} /></>}<path d="M34 24 40 62 46 24Z" fill="#f4f2ec" /><path d="m32 24-9 6 17 40V62Zm16 0 9 6-17 40V62Z" fill="#0b0c0e" /><path d="m33 25 7 4 7-4v9l-7-4-7 4Z" fill="#0b0c0e" /></svg>
 )
 
 /** Kartu barang koleksi. Isi tombolnya diberikan lewat `children`. */

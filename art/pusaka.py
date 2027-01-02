@@ -1,4 +1,4 @@
-"""Merender lima bundel Legendaris Magic Roulette: bidak berhias emas dan batu, papan bertatah, dan gambar pamerannya.
+"""Merender lima bundel Legendaris Magic Roulette dan set Tiket Musim: bidak berhias emas dan batu, papan bertatah, dan gambar pamerannya.
 
 Pakai: python pusaka.py model.blend keluaran [bagian:nama ...]   (bagian: bidak, papan, pamer; tanpa pilihan berarti semuanya)
 Hasilnya diubah menjadi WebP oleh scripts/art.mjs (bidak dan papan) dan scripts/latar.mjs (pamer).
@@ -21,6 +21,9 @@ SETS = {
                      board=[(MA, '#d9dfcf', '#bccab6'), (PL, '#08281f', None)], inlay=[('#a3ab84', .55), ('#b08a40', .66)]),
     'pamor':    dict(motif='pamor', besar=2.7, gem='#dfe6ee', w=dict(kind=ME, a='#e4e7ea', rough=.2), b=dict(kind=ME, a='#23262b', rough=.3), trim=dict(w=GOLD, b=GOLD), line=dict(w='#8b939c', b='#b9c2cb'),
                      board=[(ME, '#c9ced3', None), (ME, '#23272d', None)], inlay=[('#9aa2ab', .5), ('#77818c', .55)]),
+    # Tiket Musim 1, Parang: gading dan cokelat sogan, warna batik keraton.
+    'kencana':  dict(motif='parang', besar=1.5, gem='#8f1d14', w=dict(kind=MA, a='#f6ead2', b='#e3cda3', rough=.14, coat=1), b=dict(kind=PL, a='#1f0f07', rough=.1, coat=1), trim=dict(w=GOLD, b=GOLD),
+                     board=[(MA, '#e9d9b8', '#d9c193'), (PL, '#24120a', None)], inlay=[('#b98f4e', .55), ('#b9853a', .7)]),
 }
 # Bagian yang disepuh, menurut tinggi pada model asli: cincin kaki, kerah, dan puncak. Batu ada di GEM.
 TRIM = {'p': [(1.43, 1.66)], 'n': [(.68, .80)], 'b': [(1.81, 2.06)], 'r': [(1.77, 1.93), (2.50, 2.64)], 'q': [(2.12, 2.38), (3.02, 3.26)], 'k': [(2.32, 2.58), (3.31, 3.41), (3.585, 4.3)]}
@@ -59,6 +62,14 @@ def motif(name, n=768, lipat=3.2):
                     g = np.maximum(np.maximum(line(d + .03, .03), line(x, .024)), barb * .7)
                 out[new] = g[new]; done |= new
         return out
+    if name == 'parang':  # lereng miring: bilah berbentuk S yang berjajar, diselingi pita mlinjon
+        s, t = u - v, u + v; x = (2 * s) % 1; y = 4 * t; lebar = .74
+        q = np.clip(x / lebar, 0, 1); bend = y + .62 * q + .2 * np.sin(2 * np.pi * q); ph = bend % 1 - .5
+        d = np.abs(ph) * .17; inside = soft(np.abs(x - lebar / 2) * .35 - (lebar / 2 - .05) * .35)
+        out = np.maximum(line(d - .052, .010), soft(d - .020 * np.sin(np.pi * q) ** .7)) * inside
+        edge_ = np.minimum(np.abs(x - .0), np.minimum(np.abs(x - 1), np.abs(x - lebar))) * .354
+        mx, my = (x - (1 + lebar) / 2) * .354, ((y * 1) % 1 - .5) * .177
+        return np.maximum(np.maximum(out, soft(edge_ - .007)), soft(np.abs(mx) * 1.5 + np.abs(my) - .042))
     # pamor: lipatan baja, garis tinggi dari medan yang menyambung
     rng = np.random.default_rng(4); f = np.zeros((n, n))
     for i in range(1, 5):
