@@ -13,7 +13,7 @@ import { play } from './sound'
 import { native } from './env'
 import { attempt } from './social'
 import { api, toast, useStore } from './store'
-import { Modal, Segments } from './ui'
+import { Info, Modal, Segments } from './ui'
 
 export const STALLS = ['shop', 'roulette', 'market'] as const
 export type Stall = (typeof STALLS)[number]
@@ -29,7 +29,7 @@ export function ShopTab({ stall }: { stall: Stall }) {
   const nav = <div className="toko-nav"><Segments label={tr`Bagian toko`} value={stall} options={[['shop', 'Shop'], ['roulette', 'Magic Roulette'], ['market', 'Market']]} onChange={(s) => { location.hash = s }} /><div className="toko-purse"><Purse />{net === 'online' && <button type="button" className="round" aria-label={tr`Riwayat saldo`} onClick={() => setLog(true)}><HistoryGlyph /></button>}</div></div>
   return (
     <div className={`page toko at-${stall}`}>
-      {stall !== 'roulette' && <header className="hero"><div><h1>{f.title}</h1><p>{f.text}</p></div><img className="tumpuk" src={artUrl(f.art)} alt="" draggable={false} /></header>}
+      {stall !== 'roulette' && <header className="hero"><div><div className="judul"><h1>{f.title}</h1><Info>{f.text}</Info></div></div><img className="tumpuk" src={artUrl(f.art)} alt="" draggable={false} /></header>}
       {stall === 'roulette' ? <RoulettePage nav={nav} /> : <>{nav}{net !== 'online' ? <Offline what={f.title} /> : stall === 'shop' ? <ShopPage /> : <MarketPage />}</>}
       {log && <LedgerModal onClose={() => setLog(false)} />}
     </div>
@@ -50,7 +50,7 @@ function ShopPage() {
   return <>
     <PassBand />
     <section>
-      <header className="bar-head"><h2>{tr`Top up Coin One`}</h2><p>{tr`Untuk membeli item di Shop dan memutar Magic Roulette.`}</p></header>
+      <header className="bar-head"><h2>{tr`Top up Coin One`}</h2><Info>{tr`Untuk membeli item di Shop dan memutar Magic Roulette.`}</Info></header>
       {!w?.topup ? <p className="note">{tr`Pembayaran sedang disiapkan, jadi top up belum dibuka.`}</p> : profile!.guest && <p className="note">{tr`Simpan akunmu ke email atau Google di Profil sebelum top up, supaya Coin One tidak hilang.`}</p>}
       {w?.topup && w.sandbox && <p className="note">{tr`Mode percobaan: halaman bayarnya contoh dan tidak memakai uang asli.`}</p>}
       {order && <div className="kosong menunggu"><img src={artUrl('koin')} alt="" /><div><b>{tr`Menunggu pembayaran`}</b><p>{tr`${num(order.coin)} Coin One seharga ${rupiah(order.price)}. Coin masuk otomatis setelah pembayaranmu diterima.`}</p><div className="row">{order.url && <button type="button" className="btn gold slim" onClick={() => void openPay(order.url!)}>{tr`Lanjutkan bayar`}</button>}<button type="button" className="btn plain slim" onClick={forget}>{tr`Sembunyikan`}</button></div></div></div>}
@@ -62,7 +62,7 @@ function ShopPage() {
       ))}</ul>
     </section>
     <section>
-      <header className="bar-head"><h2>{tr`Tukar ke Token One`}</h2><p>{tr`Untuk Market dan item di Shop. Token One tidak bisa ditukar kembali ke Coin One.`}</p></header>
+      <header className="bar-head"><h2>{tr`Tukar ke Token One`}</h2><Info>{tr`Untuk Market dan item di Shop. Token One tidak bisa ditukar kembali ke Coin One.`}</Info></header>
       <ul className="packs of-token">{TOKEN_PACKS.map((p, i) => (
         <li key={p.id}><button type="button" className="pack" onClick={() => setSwap(p)}>
           <img src={artUrl(`token-${i + 1}`)} alt="" loading="lazy" draggable={false} />
@@ -71,7 +71,7 @@ function ShopPage() {
       ))}</ul>
     </section>
     <section>
-      <header className="bar-head"><h2>{tr`Item`}</h2><p>{tr`Bayar dengan Coin One atau Token One. Langsung masuk ke Lemari, dan boleh kamu jual lagi di Market.`}</p></header>
+      <header className="bar-head"><h2>{tr`Item`}</h2><Info>{tr`Bayar dengan Coin One atau Token One. Langsung masuk ke Lemari, dan boleh kamu jual lagi di Market.`}</Info></header>
       <div className="goods">{goods.map((c) => <GoodCard key={keyOf(c)} c={c} onClick={() => { setItem(keyOf(c)); setBy(coin < c.coin! && token >= shopToken(c) ? 'token' : 'coin') }}><span className="dua-harga"><Price kind="koin" n={c.coin!} was={coin < c.coin!} /><Price kind="token" n={shopToken(c)} was={token < shopToken(c)} /></span></GoodCard>)}</div>
     </section>
     <p className="fine">{tr`Coin One dan Token One hanya berlaku di ChessOne dan tidak bisa diuangkan.`}</p>

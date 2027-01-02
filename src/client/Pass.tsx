@@ -11,7 +11,7 @@ import { Offline } from './pages'
 import { loadWallet, trade, useWallet } from './purse'
 import { play } from './sound'
 import { update, useStore } from './store'
-import { Bar, Icon, Modal } from './ui'
+import { Bar, Icon, Info, Modal } from './ui'
 
 const KIND: Partial<Record<Gear, string>> = { ...KINDS, title: tr`Gelar` }
 const TRACKS: Track[] = ['gratis', 'emas']
@@ -54,8 +54,7 @@ function Road({ pass, s }: { pass: Pass; s: PassState }) {
       <div>
         <p className="tiket-musim">{tr`Musim ${s.season}, ${themeOf(s.season).name}`}</p>
         <h1>{tr`Tiket Musim`}</h1>
-        <p>{tr`Main, kumpulkan poin musim, dan ambil hadiah di tiap tingkat.`}</p>
-        <div className="tiket-maju"><span className="tiket-angka"><small>{tr`Tingkat`}</small><b>{at}</b></span><div><Bar v={into / LEVEL_POINTS} className="big" /><small>{at >= top ? tr`Semua tingkat sudah terbuka` : tr`${LEVEL_POINTS - into} poin lagi ke tingkat ${at + 1}`}</small></div></div>
+        <div className="tiket-maju"><span className="tiket-angka"><small>{tr`Tingkat`}</small><b>{at}</b></span><div><Bar v={into / LEVEL_POINTS} className="big" /><small>{at >= top ? tr`Semua tingkat sudah terbuka` : `${into} / ${LEVEL_POINTS}`}</small></div></div>
         <div className="row">
           {ripe.length > 0 && <button type="button" className="btn gold" disabled={busy} onClick={() => void claim(s.season)}><Icon n="gift" />{tr`Ambil semua (${ripe.length})`}</button>}
           {s.gold ? <span className="tiket-punya"><Icon n="check" />{tr`Jalur emas terbuka`}</span> : <button type="button" className={`btn ${ripe.length ? 'plain' : 'gold'}`} onClick={() => setBuying(true)}>{tr`Buka jalur emas`}<Price kind="koin" n={pass.price} /></button>}
@@ -66,7 +65,7 @@ function Road({ pass, s }: { pass: Pass; s: PassState }) {
     {late && <div className="kosong tiket-lalu"><Icon n="gift" /><div><b>{tr`Hadiah Musim ${late.season} belum diambil`}</b><p>{tr`${ripeSlips(late).length} hadiah yang sudah kamu buka masih menunggu sampai musim ini berakhir.`}</p></div><button type="button" className="btn gold slim" disabled={busy} onClick={() => void claim(late.season)}>{tr`Ambil`}</button></div>}
 
     <section>
-      <header className="bar-head"><h2>{pass.name}</h2><p>{pass.blurb} {tr`Ketuk hadiah untuk melihatnya lebih dekat.`}</p></header>
+      <header className="bar-head"><h2>{pass.name}</h2><Info>{pass.blurb} {tr`Ketuk hadiah untuk melihatnya lebih dekat.`}</Info></header>
       <div className="tiket-babak" role="group" aria-label={tr`Pilih tingkat`}>{Array.from({ length: Math.ceil(top / STAGE) }, (_, i) => {
         const from = i * STAGE, to = Math.min(top, from + STAGE), n = ripe.filter((x) => x.level > from && x.level <= to).length, best = starOf(pass, from, to)
         return <button key={i} type="button" aria-pressed={i === stage} aria-label={tr`Tingkat ${from + 1} sampai ${to}, ${best.name}`} onClick={() => setStage(i)}><span className={`art of-${best.slot}`}><GiftArt g={best} /></span><b>{from + 1}–{to}</b>{n > 0 && <i className="ping">{n}</i>}</button>
@@ -94,7 +93,7 @@ function Road({ pass, s }: { pass: Pass; s: PassState }) {
     </section>
 
     <section>
-      <header className="bar-head"><h2>{tr`Cara mendapat poin`}</h2><p>{tr`${LEVEL_POINTS} poin untuk tiap tingkat.`}</p></header>
+      <header className="bar-head"><h2>{tr`Cara mendapat poin`}</h2><Info>{tr`${LEVEL_POINTS} poin untuk tiap tingkat.`}</Info></header>
       <div className="poin-musim">
         <div><h3>{tr`Misi harian, saat hadiahnya diambil`}</h3><ul>{MISSIONS.map((m) => <li key={m.id}><span>{m.name}</span><b>+{MISSION_POINTS[m.id]}</b></li>)}</ul></div>
         <div><h3>{tr`Pertandingan, sampai ${GAME_POINTS.cap} poin sehari`}</h3><ul><li><span>{tr`Menang online atau ranked`}</span><b>+{GAME_POINTS.online + GAME_POINTS.win}</b></li><li><span>{tr`Seri atau kalah online`}</span><b>+{GAME_POINTS.online}</b></li><li><span>{tr`Classic lawan komputer`}</span><b>+{GAME_POINTS.bot}</b></li></ul></div>
@@ -165,7 +164,7 @@ export function PassBand({ onClick }: { onClick?: () => void }) {
   return (
     <a className="tiket-pita" href="#tiket" onClick={onClick}>
       <span className="tiket-angka"><small>{tr`Tingkat`}</small><b>{at}</b></span>
-      <span className="tiket-isi"><b>{tr`Tiket Musim ${s.season}`}</b>{pass && <Bar v={full ? 1 : (s.points % LEVEL_POINTS) / LEVEL_POINTS} />}<small>{ripe ? tr`${ripe} hadiah siap diambil` : full ? tr`Semua tingkat sudah terbuka` : tr`${LEVEL_POINTS - (s.points % LEVEL_POINTS)} poin lagi ke tingkat ${at + 1}`}</small></span>
+      <span className="tiket-isi"><b>{tr`Tiket Musim ${s.season}`}</b>{pass && <Bar v={full ? 1 : (s.points % LEVEL_POINTS) / LEVEL_POINTS} />}<small>{ripe ? tr`${ripe} hadiah siap diambil` : full ? tr`Semua tingkat sudah terbuka` : `${s.points % LEVEL_POINTS} / ${LEVEL_POINTS}`}</small></span>
       {ripe > 0 ? <i className="ping">{ripe}</i> : <Icon n="right" />}
     </a>
   )
