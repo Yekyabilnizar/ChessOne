@@ -26,6 +26,7 @@ const PAGES: Record<string, Page> = {
       ['Data yang kami simpan', [
         '<b>Akun.</b> Nama panggilan yang kamu tulis, tanggal akun dibuat, dan kode teman. Kalau masuk dengan email, alamat emailmu. Kalau masuk dengan Google, nomor akun Google dan nama depanmu sebagai nama awal; alamat Gmail dan fotomu tidak kami simpan. Kami tidak meminta kata sandi.',
         '<b>Permainan.</b> Hasil dan langkah pertandingan, level, Chess Point, pencapaian, teka-teki, pelajaran, turnamen, klub, daftar teman, dan siapa yang mengajakmu.',
+        '<b>Pesan.</b> Isi pesan yang kamu kirim dan terima, waktunya, apakah sudah dibaca, pemain yang kamu blokir, dan kabar sistem untuk akunmu. Pesan tidak dienkripsi ujung ke ujung, jadi jangan mengirim kata sandi, kode masuk, atau data pribadi.',
         '<b>Barang dan saldo.</b> Isi Lemari, Coin One, Token One, riwayat saldo, hasil Magic Roulette, dan dagangan di Market.',
         '<b>Pembayaran.</b> Nomor pesanan, paket, harga, status, dan waktunya. Nomor kartu, rekening, atau dompet digitalmu diisi di halaman Midtrans dan tidak pernah kami terima.',
         '<b>Notifikasi.</b> Kalau kamu menyalakannya: alamat kiriman perangkatmu, bahasa, dan jenis notifikasi yang dipilih.',
@@ -40,7 +41,7 @@ const PAGES: Record<string, Page> = {
         'Mengirim kode masuk dan notifikasi yang kamu nyalakan.',
         'Mencegah kecurangan, penyalahgunaan hadiah, dan percobaan masuk berulang.',
       ], 'Dasarnya adalah persetujuanmu, kesepakatan di <a href="/syarat">Syarat Layanan</a>, kewajiban hukum untuk catatan pembayaran, dan kepentingan menjaga game tetap aman.'],
-      ['Yang bisa dilihat orang lain', 'Nama, level, Chess Point, statistik, pencapaian, klub, tanggal bergabung, barang yang dipakai, status online, dan pertandingan terakhirmu bisa dilihat pemain lain. Pertandingan online bisa diputar ulang oleh siapa pun yang punya tautannya. Alamat emailmu tidak ditampilkan ke pemain lain, jadi jangan memakai email atau nama lengkap sebagai nama panggilan.', 'Pengelola bisa melihat data akunmu, termasuk email, saldo, dan pesanan, untuk membantu pemain dan memeriksa masalah. Perubahan saldo oleh pengelola dicatat beserta alasannya. Kalau kamu melaporkan pemain, hanya pengelola yang bisa melihat bahwa kamu pelapornya.'],
+      ['Yang bisa dilihat orang lain', 'Nama, level, Chess Point, statistik, pencapaian, klub, tanggal bergabung, barang yang dipakai, status online, dan pertandingan terakhirmu bisa dilihat pemain lain. Pertandingan online bisa diputar ulang oleh siapa pun yang punya tautannya. Alamat emailmu tidak ditampilkan ke pemain lain, jadi jangan memakai email atau nama lengkap sebagai nama panggilan.', 'Pengelola bisa melihat data akunmu, termasuk email, saldo, dan pesanan, untuk membantu pemain dan memeriksa masalah. Perubahan saldo oleh pengelola dicatat beserta alasannya. Kalau kamu melaporkan pemain, hanya pengelola yang bisa melihat bahwa kamu pelapornya.', 'Pesan hanya tampil untuk pengirim dan penerimanya. Pesan tidak ditampilkan di halaman admin, tetapi pengelola punya akses teknis ke database dan bisa membacanya bila perlu, misalnya untuk menangani laporan gangguan atau kewajiban hukum. Kalau kamu menyalakan notifikasi pesan, nama pengirim dan awal pesannya dikirim lewat layanan notifikasi di bawah.'],
       ['Layanan yang ikut memproses', [
         '<b>Render</b> menjalankan server game di Singapura.',
         '<b>Neon</b> menyimpan database di Singapura, dan mengirim serta memeriksa kode masuk lewat email.',
@@ -50,12 +51,12 @@ const PAGES: Record<string, Page> = {
       ], 'Sebagian layanan ini berada di luar Indonesia. Mereka memproses data menurut kebijakan privasinya masing-masing. Selain itu, data hanya kami berikan bila diwajibkan hukum.'],
       ['Yang disimpan di perangkatmu', 'Sesi masuk, profil terakhir, hasil offline yang belum terkirim, dan pengaturanmu disimpan di browser atau aplikasi supaya game bisa dipakai tanpa internet. Kami tidak memakai cookie untuk melacakmu.'],
       ['Berapa lama disimpan', 'Data akun disimpan selama akunmu ada. Setelah akun dihapus:', [
-        'Data akun, permainan, barang, dan saldo langsung terhapus. Namamu di riwayat lawan diganti menjadi "Pemain terhapus".',
+        'Data akun, permainan, barang, saldo, dan semua pesan yang kamu kirim atau terima langsung terhapus, termasuk dari daftar pesan lawan bicaramu. Namamu di riwayat lawan diganti menjadi "Pemain terhapus".',
         'Catatan pembayaran yang lunas tetap disimpan untuk pembukuan, pajak, dan sengketa selama diwajibkan hukum, tanpa tersambung ke nama atau emailmu. Pesanan yang belum dibayar dihapus paling lambat sekitar seminggu.',
         'Kalau akunmu pernah mendapat hadiah ajak teman, kode acak satu arah dari email atau akun Google-mu disimpan 12 bulan, hanya untuk mencegah hadiah yang sama diambil berulang.',
         'Catatan tindakan pengelola atas akunmu, misalnya koreksi saldo, tetap disimpan tanpa tersambung ke akunmu.',
         'Cadangan database bisa masih memuat data lama paling lama 30 hari.',
-      ], 'Laporan error dihapus setelah 30 hari. Laporan pemain, hasil pemeriksaan kecurangan, dan catatan lama berpikir dihapus setelah 180 hari; keputusan pengelola disimpan selama akunnya ada.'],
+      ], 'Pesan antarpemain dihapus setelah 180 hari, dan kabar akun setelah 90 hari. Laporan error dihapus setelah 30 hari. Laporan pemain, hasil pemeriksaan kecurangan, dan catatan lama berpikir dihapus setelah 180 hari; keputusan pengelola disimpan selama akunnya ada.'],
       ['Hakmu', `Kamu bisa meminta salinan datamu, memperbaikinya, menghapusnya, menarik persetujuan, atau keberatan atas pemakaiannya. Nama bisa diganti di Profil, dan akun bisa dihapus di <a href="/hapus-akun">halaman hapus akun</a>. Untuk yang lain, tulis ke ${mail}. Kami menjawab menurut batas waktu di Undang-Undang Pelindungan Data Pribadi. Kami bisa memintamu membuktikan bahwa akun itu milikmu.`],
       ['Anak-anak', `Pemain di bawah 18 tahun perlu izin orang tua atau wali untuk memakai ChessOne. ChessOne tidak ditujukan untuk anak di bawah 13 tahun. Orang tua atau wali yang ingin memeriksa atau menghapus data anaknya bisa menulis ke ${mail}.`],
       ['Keamanan', 'Sambungan ke server dienkripsi, sesi masuk disimpan dalam bentuk tersandi satu arah, dan akses ke database dibatasi. Tidak ada sistem yang sepenuhnya aman. Kalau terjadi kebocoran yang menyangkut datamu, kami akan memberi tahu sesuai hukum.'],
@@ -70,6 +71,7 @@ const PAGES: Record<string, Page> = {
       ['Data we store', [
         '<b>Account.</b> The nickname you enter, the date the account was created, and your friend code. If you sign in with email, your email address. If you sign in with Google, your Google account number and your first name as a starting nickname; we do not store your Gmail address or photo. We never ask for a password.',
         '<b>Play.</b> Game results and moves, level, Chess Points, achievements, puzzles, lessons, tournaments, clubs, your friends list, and who invited you.',
+        '<b>Messages.</b> The messages you send and receive, when they were sent, whether they were read, the players you block, and system news for your account. Messages are not end-to-end encrypted, so do not send passwords, sign-in codes, or personal data.',
         '<b>Items and balance.</b> Your Wardrobe, Coin One, Token One, balance history, Magic Roulette results, and Market listings.',
         '<b>Payments.</b> Order number, pack, price, status, and time. Your card, bank, or e-wallet details are entered on the Midtrans page and never reach us.',
         '<b>Notifications.</b> If you turn them on: your device\'s delivery address, language, and the kinds you chose.',
@@ -84,7 +86,7 @@ const PAGES: Record<string, Page> = {
         'Sending sign-in codes and the notifications you turn on.',
         'Preventing cheating, reward abuse, and repeated sign-in attempts.',
       ], 'We rely on your consent, our agreement in the <a href="/terms">Terms of Service</a>, legal duties for payment records, and our interest in keeping the game safe.'],
-      ['What others can see', 'Other players can see your name, level, Chess Points, statistics, achievements, club, join date, equipped items, online status, and recent games. Anyone with the link can replay an online game. Your email address is not shown to other players, so do not use your email or full name as your nickname.', 'The operator can see your account data, including email, balance, and orders, to help players and look into problems. Balance changes made by the operator are logged with the reason. If you report a player, only the operator can see that the report came from you.'],
+      ['What others can see', 'Other players can see your name, level, Chess Points, statistics, achievements, club, join date, equipped items, online status, and recent games. Anyone with the link can replay an online game. Your email address is not shown to other players, so do not use your email or full name as your nickname.', 'The operator can see your account data, including email, balance, and orders, to help players and look into problems. Balance changes made by the operator are logged with the reason. If you report a player, only the operator can see that the report came from you.', 'Messages are shown only to the sender and the recipient. They do not appear on the admin page, but the operator has technical access to the database and can read them when needed, for example to handle a harassment report or a legal duty. If you turn on message notifications, the sender\'s name and the start of the message are sent through the notification services below.'],
       ['Services that process data', [
         '<b>Render</b> runs the game server in Singapore.',
         '<b>Neon</b> stores the database in Singapore, and sends and checks email sign-in codes.',
@@ -94,12 +96,12 @@ const PAGES: Record<string, Page> = {
       ], 'Some of these services are outside Indonesia. They process data under their own privacy policies. Beyond this, we only hand over data when the law requires it.'],
       ['What is kept on your device', 'Your session, latest profile, unsent offline results, and settings are kept in the browser or app so the game works without internet. We do not use cookies to track you.'],
       ['How long we keep it', 'Account data is kept for as long as your account exists. After you delete it:', [
-        'Account, play, item, and balance data is erased right away. Your name in opponents\' histories is replaced with "Deleted player".',
+        'Account, play, item, and balance data, and every message you sent or received, is erased right away, including from the other player\'s messages. Your name in opponents\' histories is replaced with "Deleted player".',
         'Records of completed payments are kept for bookkeeping, tax, and disputes for as long as the law requires, no longer linked to your name or email. Unpaid orders are removed after about a week at most.',
         'If your account ever earned a friend-invite reward, a one-way code made from your email or Google account is kept for 12 months, only to stop the same reward being claimed again.',
         'Logs of operator actions on your account, such as balance corrections, are kept but no longer linked to your account.',
         'Database backups may still contain old data for up to 30 days.',
-      ], 'Error reports are deleted after 30 days. Player reports, cheating-check results, and thinking times are deleted after 180 days; the operator\'s decisions are kept while the account exists.'],
+      ], 'Messages between players are deleted after 180 days, and account news after 90 days. Error reports are deleted after 30 days. Player reports, cheating-check results, and thinking times are deleted after 180 days; the operator\'s decisions are kept while the account exists.'],
       ['Your rights', `You can ask for a copy of your data, correct it, delete it, withdraw consent, or object to how it is used. Change your name in Profile, and delete your account on the <a href="/delete-account">account deletion page</a>. For anything else, write to ${mail}. We answer within the time limits of Indonesia's Personal Data Protection Law. We may ask you to prove that the account is yours.`],
       ['Children', `Players under 18 need permission from a parent or guardian to use ChessOne. ChessOne is not intended for children under 13. Parents or guardians who want to check or delete their child's data can write to ${mail}.`],
       ['Security', 'Connections to the server are encrypted, sessions are stored as one-way hashes, and database access is restricted. No system is completely secure. If a breach affects your data, we will notify you as the law requires.'],
@@ -116,7 +118,7 @@ const PAGES: Record<string, Page> = {
       ['Bermain jujur', 'Yang tidak boleh dilakukan:', [
         'Memakai mesin catur, program, atau bantuan orang lain saat melawan pemain lain.',
         'Mengatur hasil pertandingan, sengaja kalah, atau memakai banyak akun untuk mengumpulkan hadiah.',
-        'Memakai nama, klub, atau turnamen yang menghina, melecehkan, melanggar hukum, atau menyamar sebagai orang lain.',
+        'Memakai nama, klub, turnamen, atau pesan yang menghina, melecehkan, melanggar hukum, atau menyamar sebagai orang lain.',
         'Mengganggu server, mencari celah untuk keuntungan sendiri, atau mengambil akun orang lain.',
       ], 'Kami bisa membatalkan hasil dan hadiah, mengganti nama, membatasi fitur, atau menutup akun yang melanggar. Kalau menurutmu itu keliru, tulis kepada kami dan kami akan memeriksanya lagi.'],
       ['Coin One dan Token One', 'Keduanya hanya berlaku di dalam ChessOne. Coin One didapat dari top up dan bisa ditukar menjadi Token One, tetapi tidak sebaliknya. Keduanya bukan uang, tidak berbunga, dan tidak bisa diuangkan atau dijual di luar game. Item di game adalah izin pakai untuk akunmu, bukan hak milik. Item hanya mengubah tampilan dan tidak memberi keuntungan saat bertanding.'],
@@ -145,7 +147,7 @@ const PAGES: Record<string, Page> = {
       ['Fair play', 'You may not:', [
         'Use a chess engine, program, or another person\'s help when playing against other players.',
         'Fix results, lose on purpose, or use multiple accounts to collect rewards.',
-        'Use names, clubs, or tournaments that insult, harass, break the law, or impersonate someone.',
+        'Use names, clubs, tournaments, or messages that insult, harass, break the law, or impersonate someone.',
         'Disrupt the server, exploit bugs for your own gain, or take over other people\'s accounts.',
       ], 'We may cancel results and rewards, change names, limit features, or close accounts that break these rules. If you think we got it wrong, write to us and we will look again.'],
       ['Coin One and Token One', 'Both only work inside ChessOne. Coin One comes from top-ups and can be exchanged for Token One, but not the other way round. Neither is money, earns interest, or can be cashed out or sold outside the game. In-game items are a licence for your account to use, not property. Items only change how things look and give no advantage in play.'],
@@ -169,7 +171,7 @@ const PAGES: Record<string, Page> = {
     lead: 'Kamu bisa menghapus akun ChessOne beserta datanya kapan saja, lewat website ini atau aplikasi Android.',
     sections: [
       ['Caranya', ['Tekan tombol di atas, lalu masuk ke akun yang mau dihapus. Di dalam game, bukanya lewat Pengaturan, Hapus akun.', 'Baca apa saja yang akan hilang.', 'Ketik HAPUS, lalu tekan Hapus akun selamanya.'], `Tidak bisa masuk lagi? Tulis ke ${mail} dari alamat email akunmu, dan sebutkan nama pemainmu.`],
-      ['Yang dihapus', 'Profil, email, login Google, level, Chess Point, riwayat pertandingan, teman, klub, item, Coin One, Token One, dan notifikasi. Penghapusan langsung berlaku dan tidak bisa dibatalkan. Saldo yang tersisa tidak diganti uang, kecuali hukum menentukan lain.'],
+      ['Yang dihapus', 'Profil, email, login Google, level, Chess Point, riwayat pertandingan, teman, pesan, klub, item, Coin One, Token One, dan notifikasi. Penghapusan langsung berlaku dan tidak bisa dibatalkan. Saldo yang tersisa tidak diganti uang, kecuali hukum menentukan lain.'],
       ['Yang tetap disimpan', ['Catatan pembayaran yang lunas, tanpa nama dan emailmu, selama diwajibkan hukum.', 'Untuk akun yang pernah mendapat hadiah ajak teman: kode acak satu arah dari email atau akun Google, selama 12 bulan.', 'Cadangan database, paling lama 30 hari.'], 'Penjelasan lengkapnya ada di <a href="/privasi">Kebijakan Privasi</a>.'],
     ],
   },
@@ -178,7 +180,7 @@ const PAGES: Record<string, Page> = {
     lead: 'You can delete your ChessOne account and its data at any time, on this website or in the Android app.',
     sections: [
       ['How to do it', ['Press the button above and sign in to the account you want to delete. Inside the game, open Settings, then Delete account.', 'Read what will be lost.', 'Type DELETE, then press Delete account forever.'], `Can't sign in any more? Write to ${mail} from your account's email address and mention your player name.`],
-      ['What is deleted', 'Your profile, email, Google sign-in, level, Chess Points, game history, friends, club, items, Coin One, Token One, and notifications. Deletion takes effect right away and cannot be undone. Any remaining balance is not paid out, unless the law says otherwise.'],
+      ['What is deleted', 'Your profile, email, Google sign-in, level, Chess Points, game history, friends, messages, club, items, Coin One, Token One, and notifications. Deletion takes effect right away and cannot be undone. Any remaining balance is not paid out, unless the law says otherwise.'],
       ['What is kept', ['Records of completed payments, without your name or email, for as long as the law requires.', 'For accounts that earned a friend-invite reward: a one-way code made from the email or Google account, for 12 months.', 'Database backups, for up to 30 days.'], 'The full explanation is in the <a href="/privacy">Privacy Policy</a>.'],
     ],
   },

@@ -10,7 +10,7 @@ import { setPlaying } from './fresh'
 import { LocalGame, OnlineGame, RoomPage, savedGame, type LocalSetup } from './Game'
 import { Arena, useStage, useWide } from './Arena'
 import { Jaka } from './Jaka'
-import { answer, cancelLobby, connect, disconnect, search, send, useLobby } from './net'
+import { answer, cancelLobby, connect, disconnect, search, send, setQuiet, useLobby } from './net'
 import { EmailLogin } from './Email'
 import { Erased, eraseMarked, ErasePage, LegalLink, markErase } from './Erase'
 import { holdInvite, InviteNote, useInviteLink } from './Ajak'
@@ -37,6 +37,7 @@ import { PassPage } from './Pass'
 import { SeasonChip, SeasonEnd, SeasonPage, useSeasonSync } from './Season'
 import { gradeOf, ripeGrades } from '../shared/collection'
 import { KEEPS } from '../shared/economy'
+import { unread, useInbox, useInboxSync } from './inbox'
 import { useWalletSync } from './purse'
 import { ShopTab, STALLS, type Stall } from './Shop'
 
@@ -49,7 +50,7 @@ interface Route { tab: Tab; /** Halaman hapus akun, di luar semua tab. */ erase:
 /** Alamat seperti #lemari, #teman, #turnamen=KODE, #belajar=garpu, dan #putar=ID.PEMAIN. */
 const routeNow = (): Route => {
   const [key, value] = location.hash.slice(1).split('='), part = PARTS.find((p) => p === key), stall = STALLS.find((s) => s === key)
-  return { erase: key === 'hapus-akun', admin: key === 'admin' ? value ?? '' : null, album: key === 'koleksi', season: key === 'musim', pass: key === 'tiket', learn: key === 'belajar' ? value ?? '' : null, tab: key === 'belajar' ? 'tekateki' : part ? 'komunitas' : stall ? 'shop' : key === 'koleksi' ? 'lemari' : key === 'admin' ? 'profil' : TABS.find((t) => t[0] === key)?.[0] ?? 'main', part: part ?? 'turnamen', stall: stall ?? 'shop', open: part === 'turnamen' && value ? value : null, replay: key === 'putar' && value ? value : null }
+  return { erase: key === 'hapus-akun', admin: key === 'admin' ? value ?? '' : null, album: key === 'koleksi', season: key === 'musim', pass: key === 'tiket', learn: key === 'belajar' ? value ?? '' : null, tab: key === 'belajar' ? 'tekateki' : part ? 'komunitas' : stall ? 'shop' : key === 'koleksi' ? 'lemari' : key === 'admin' ? 'profil' : TABS.find((t) => t[0] === key)?.[0] ?? 'main', part: part ?? 'turnamen', stall: stall ?? 'shop', open: (part === 'turnamen' || part === 'pesan') && value ? value : null, replay: key === 'putar' && value ? value : null }
 }
 const SEEK_MINUTES: [number, string][] = [[0, tr`Bebas`], ...CLASSIC_MINUTES.map((m): [number, string] => [m, tr`${m} menit`])]
 const MINUTES: [number, string][] = CLASSIC_MINUTES.map((m) => [m, tr`${m} menit`])
@@ -175,15 +176,15 @@ export function App() {
   const { profile, token, net, music, sound, voice, toast: note } = useStore()
   const lobby = useLobby()
   const [route, setRoute] = useState(routeNow), { tab } = route
-  const friends = useFriends(), cups = useCups(), incoming = friends?.incoming.length ?? 0
+  const friends = useFriends(), cups = useCups(), fresh = unread(useInbox()), incoming = friends?.incoming.length ?? 0
   // Kabar di menu utama: permintaan teman dan turnamen terbuka, teka-teki hari ini, dan hadiah koleksi.
   const openCups = cups?.filter((c) => c.status !== 'selesai').length ?? 0, online = friends?.friends.filter((f) => f.status !== 'offline').length ?? 0
   const pings: Record<string, [number, string]> = {
-    komunitas: incoming + openCups ? [incoming + openCups, [incoming && tr`${incoming} permintaan teman`, openCups && tr`${openCups} turnamen terbuka`].filter(Boolean).join(', ')] : [0, ''],
+    komunitas: incoming + openCups + fresh ? [incoming + openCups + fresh, [fresh && tr`${fresh} pesan belum dibaca`, incoming && tr`${incoming} permintaan teman`, openCups && tr`${openCups} turnamen terbuka`].filter(Boolean).join(', ')] : [0, ''],
     tekateki: [profile && (profile.puzzle?.last ?? 0) < dayNumber() ? 1 : 0, tr`Teka-teki harian`],
     lemari: [profile && net === 'online' ? ripeGrades(profile).length : 0, tr`Hadiah koleksi siap diambil`],
   }
-  useFriendSync(); useWalletSync(); useSeasonSync(); useInviteLink()
+  useFriendSync(); useWalletSync(); useInboxSync(); useSeasonSync(); useInviteLink()
   const [sheet, setSheet] = useState<Mode | null>(null)
   const [invited, setInvited] = useState(() => sessionStorage.getItem(INVITED))
   const [fun, setFun] = useState<Kind | null>(null), [seated, setSeated] = useState(() => sessionStorage.getItem(SEATED))
@@ -237,6 +238,7 @@ export function App() {
   useEffect(() => setPlaying(!!lobby.game || !!local || !!side || !!lobby.table || !!lobby.wait), [!!lobby.game, !!local, !!side, !!lobby.table, !!lobby.wait]) // room milik sendiri aman dimuat ulang, server menyimpannya
 
   const fighting = !!lobby.game || !!local || !!side || table
+  useEffect(() => setQuiet(!!local || !!side), [!!local, !!side])
   useEffect(() => playScene(fighting ? 'tanding' : 'lobi'), [fighting])
   useEffect(syncMusic, [music])
   useEffect(() => { if (!sound || !voice) hush() }, [sound, voice])

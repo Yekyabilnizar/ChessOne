@@ -10,13 +10,14 @@ import { InvitedBy, InviteTile, useInvites } from './Ajak'
 import { connect, send } from './net'
 import { NotifAsk } from './Notif'
 import { HistoryList, Offline } from './pages'
+import { MessagesTab } from './Pesan'
 import { ReportButton } from './Report'
 import { addFriend, attempt, removeFriend, useFriends } from './social'
 import { api, toast, useStore } from './store'
 import { Confirm, Emblem, Grade, Hero, Icon, Medal, Modal, Nama, Segments } from './ui'
 
-const STATUS: Record<Status, string> = { online: 'Online', playing: tr`Sedang bertanding`, offline: tr`Tidak online` }
-export const PARTS = ['turnamen', 'teman', 'klub', 'peringkat'] as const
+export const STATUS: Record<Status, string> = { online: 'Online', playing: tr`Sedang bertanding`, offline: tr`Tidak online` }
+export const PARTS = ['turnamen', 'teman', 'pesan', 'klub', 'peringkat'] as const
 export type Part = (typeof PARTS)[number]
 /** Pemain yang sedang dibuka profilnya; dipakai dari halaman mana pun. */
 let openPlayer: (id: string) => void = () => {}
@@ -25,6 +26,7 @@ export const showPlayer = (id: string) => openPlayer(id)
 const FACE: Record<Part, { title: string; text: string; look: string; piece: string }> = {
   turnamen: { title: tr`Turnamen`, text: tr`Adakan sendiri atau ikut punya orang lain. Undian dan klasemennya berjalan otomatis.`, look: 'piala', piece: 'majapahit-wk' },
   teman: { title: tr`Teman`, text: tr`Lihat siapa yang sedang online, lalu tantang langsung.`, look: 'teman', piece: 'banda-wn' },
+  pesan: { title: tr`Pesan`, text: tr`Mengobrol dengan teman dan anggota klubmu, dan baca kabar dari ChessOne.`, look: 'teman', piece: 'parang-wb' },
   klub: { title: tr`Klub`, text: tr`Kumpulkan poin bersama anggota klubmu setiap pekan.`, look: 'klub', piece: 'candi-wr' },
   peringkat: { title: tr`Peringkat`, text: tr`Pemain dengan Chess Point tertinggi di musim ini.`, look: 'puncak', piece: 'jati-bk' },
 }
@@ -32,8 +34,8 @@ export function Community({ part, open, onRanked }: { part: Part; open: string |
   const { net } = useStore(), incoming = useFriends()?.incoming.length ?? 0
   return (
     <div className={`page community ${open ? 'inside' : ''}`}>
-      {!open && <Hero {...FACE[part]}><Segments label={tr`Bagian komunitas`} value={part} options={[['turnamen', tr`Turnamen`], ['teman', incoming ? tr`Teman (${incoming})` : tr`Teman`], ['klub', tr`Klub`], ['peringkat', tr`Peringkat`]]} onChange={(p) => { location.hash = p }} /></Hero>}
-      {net !== 'online' ? <Offline what={tr`Komunitas`} /> : part === 'turnamen' ? <CupsTab open={open} /> : part === 'teman' ? <FriendsTab /> : part === 'klub' ? <ClubsTab /> : <RanksTab onRanked={onRanked} />}
+      {!open && <Hero {...FACE[part]}><Segments label={tr`Bagian komunitas`} value={part} options={[['turnamen', tr`Turnamen`], ['teman', incoming ? tr`Teman (${incoming})` : tr`Teman`], ['pesan', tr`Pesan`], ['klub', tr`Klub`], ['peringkat', tr`Peringkat`]]} onChange={(p) => { location.hash = p }} /></Hero>}
+      {net !== 'online' ? <Offline what={tr`Komunitas`} /> : part === 'turnamen' ? <CupsTab open={open} /> : part === 'teman' ? <FriendsTab /> : part === 'pesan' ? <MessagesTab open={open} /> : part === 'klub' ? <ClubsTab /> : <RanksTab onRanked={onRanked} />}
     </div>
   )
 }
@@ -172,6 +174,7 @@ export function PlayerLayer() {
     {id && v && <Modal title={v.card.name} onClose={close} className="player">
       <div className={`player-top ${(v.card.honor ?? 0) >= 6 ? 'mulia' : ''}`}><span className={`with-dot ${v.status}`}><Medal cp={v.card.cp} frame={v.card.frame} /></span><div>{v.card.title && <span className="title">{titleName(v.card.title)}</span>}{!v.hall && !!v.card.grade && <span className="kol-kecil"><Grade n={v.card.grade} />{KEEPS[v.card.grade - 1].name}</span>}{v.hall && <span className="ukiran"><Icon n="cup" />{tr`${KEEPS[v.hall.grade - 1].name} nomor ${v.hall.no} di Dinding Pusaka`}</span>}<p>{tr`Level ${levelOf(v.card.xp)}, tingkat ${TIERS[tierIndex(v.card.cp)].name}`}</p><small>{tr`${STATUS[v.status]}. Bergabung ${since.format(new Date(v.createdAt))}.`}</small></div></div>
       {v.relation !== 'self' && net === 'online' && <div className="row">
+        {v.chat && <a className="btn plain" href={`#pesan=${v.card.id}`} onClick={close}><Icon n="chat" />{tr`Kirim pesan`}</a>}
         {v.relation === 'none' && <button type="button" className="btn gold" onClick={() => void addFriend({ id: v.card.id })}><Icon n="plus" />{tr`Tambah teman`}</button>}
         {v.relation === 'sent' && <button type="button" className="btn plain" onClick={() => void removeFriend(v.card.id)}>{tr`Batalkan permintaan`}</button>}
         {v.relation === 'incoming' && <button type="button" className="btn gold" onClick={() => void addFriend({ id: v.card.id })}>{tr`Terima pertemanan`}</button>}

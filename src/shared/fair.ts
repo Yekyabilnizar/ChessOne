@@ -42,7 +42,7 @@ export async function inspect(moves: string[], colors: Color[], times: (number |
 }
 
 /* ---------- Laporan dan tinjauan ---------- */
-export const REPORT_REASONS = ['mesin', 'sengaja', 'nama', 'lain'] as const
+export const REPORT_REASONS = ['mesin', 'sengaja', 'nama', 'pesan', 'lain'] as const
 export type ReportReason = (typeof REPORT_REASONS)[number]
 export const REPORT_NOTE = 200
 

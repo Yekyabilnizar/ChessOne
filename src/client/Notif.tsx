@@ -4,9 +4,10 @@ import { anyOn, choose, hushAsk, KINDS, sendSample, support, useNotif } from './
 import { useStore } from './store'
 import { Icon, Segments } from './ui'
 
-const NAME: Record<Notif, string> = { challenge: tr`Tantangan teman`, cup: tr`Giliran turnamen`, daily: tr`Misi harian baru` }
+const NAME: Record<Notif, string> = { challenge: tr`Tantangan teman`, chat: tr`Pesan baru`, cup: tr`Giliran turnamen`, daily: tr`Misi harian baru` }
 const NOTE: Record<Notif, string> = {
   challenge: tr`Saat teman atau anggota klub menantangmu, atau menunggu di room-mu.`,
+  chat: tr`Saat teman atau anggota klub mengirim pesan.`,
   cup: tr`Saat ronde baru dimulai dan saat lawanmu sudah siap.`,
   daily: tr`Sekali sehari, sekitar pukul 07.00 WIB.`,
 }
@@ -36,7 +37,7 @@ export function NotifAsk({ text, kind }: { text: string; kind: Notif }) {
   return (
     <div className="ajak">
       <Icon n="bell" /><p>{text}</p>
-      <button type="button" className="btn gold slim" onClick={() => void choose({ challenge: true, cup: true, daily: true })}>{tr`Nyalakan`}</button>
+      <button type="button" className="btn gold slim" onClick={() => void choose({ challenge: true, chat: true, cup: true, daily: true })}>{tr`Nyalakan`}</button>
       <button type="button" className="round" aria-label={tr`Tutup`} onClick={hushAsk}><Icon n="close" /></button>
     </div>
   )

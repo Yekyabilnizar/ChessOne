@@ -9,6 +9,7 @@ import { CLUB_LIMIT, type Champions, type ClubRow, type CupRow, type Engraving, 
 import { findMatch, type CupState } from '../shared/tourney'
 import { ADMIN_SCHEMA, createDesk } from './admin'
 import { BANK_SCHEMA, createBank, type BankOptions } from './bank'
+import { CHAT_SCHEMA, createChats } from './chat'
 import { createFair, FAIR_SCHEMA } from './fair'
 import { ERASE_SCHEMA, eraseUser, sweepErased } from './erase'
 import { createMatches, LIVE_SCHEMA } from './lead'
@@ -62,6 +63,7 @@ const SCHEMA = [
   ...BANK_SCHEMA,
   ...PUSH_SCHEMA,
   ...LIVE_SCHEMA,
+  ...CHAT_SCHEMA,
   ...ADMIN_SCHEMA,
   ...ERROR_SCHEMA,
   ...BACKUP_SCHEMA,
@@ -180,6 +182,7 @@ export async function openStore(url: string | undefined, dir: string, bank: Bank
     return { profile, gain }
   }
   const matches = createMatches(db, settle)
+  const cards = async (ids: string[]): Promise<Card[]> => (ids.length ? (await db.query(`select ${CARD} from users u where u.id = any($1)`, [ids])).map(card) : [])
 
   return {
     turn,
@@ -230,6 +233,7 @@ export async function openStore(url: string | undefined, dir: string, bank: Bank
     /** Perintah langsung ke database; hanya dipakai pengujian. */
     sql: db.query,
     devices: createDevices(db),
+    chats: createChats(db, cards),
     adminIds: async (emails: string[]): Promise<string[]> => (await db.query('select id from users where lower(email) = any($1)', [emails])).map((r) => r.id),
     errors: createErrors(db, o.webDir),
     backups: createBackups(db),
@@ -288,11 +292,12 @@ export async function openStore(url: string | undefined, dir: string, bank: Bank
       return !r ? 'none' : r.accepted ? 'friend' : r.a === me ? 'sent' : 'incoming'
     },
     /** Mengirim permintaan; bila orangnya sudah lebih dulu meminta, langsung menjadi teman. */
-    addFriend: (me: string, id: string): Promise<'sent' | 'friend' | 'full'> => db.tx(async (q) => {
+    addFriend: (me: string, id: string): Promise<'sent' | 'friend' | 'full' | 'blocked'> => db.tx(async (q) => {
       // Mengunci kedua baris dengan urutan tetap supaya dua permintaan bersamaan tidak saling mendahului.
       await q('select id from users where id in ($1, $2) order by id for update', [me, id])
       const [r] = await q('select a, accepted from friends where (a = $1 and b = $2) or (a = $2 and b = $1)', [me, id])
       if (r?.accepted) return 'friend'
+      if ((await q('select 1 from blocks where (user_id = $1 and target = $2) or (user_id = $2 and target = $1)', [me, id])).length) return 'blocked'
       if (r?.a === me) return 'sent'
       if (r) { await q('update friends set accepted = true where a = $1 and b = $2', [id, me]); return 'friend' }
       const [{ n }] = await q('select count(*)::int as n from friends where a = $1 or (b = $1 and accepted)', [me])
@@ -301,10 +306,10 @@ export async function openStore(url: string | undefined, dir: string, bank: Bank
       return 'sent'
     }),
     dropFriend: (me: string, id: string) => db.query('delete from friends where (a = $1 and b = $2) or (a = $2 and b = $1)', [me, id]),
-    /** Boleh saling menantang: berteman atau satu klub. */
+    /** Boleh saling menantang dan berkirim pesan: berteman atau satu klub, dan tidak ada yang memblokir. */
     async mayChallenge(me: string, id: string): Promise<boolean> {
-      const [r] = await db.query(`select exists (select 1 from friends where accepted and ((a = $1 and b = $2) or (a = $2 and b = $1)))
-        or exists (select 1 from club_members x join club_members y on x.club_id = y.club_id where x.user_id = $1 and y.user_id = $2) as ok`, [me, id])
+      const [r] = await db.query(`select not exists (select 1 from blocks where (user_id = $1 and target = $2) or (user_id = $2 and target = $1)) and (exists (select 1 from friends where accepted and ((a = $1 and b = $2) or (a = $2 and b = $1)))
+        or exists (select 1 from club_members x join club_members y on x.club_id = y.club_id where x.user_id = $1 and y.user_id = $2)) as ok`, [me, id])
       return !!r?.ok
     },
 
@@ -396,7 +401,7 @@ export async function openStore(url: string | undefined, dir: string, bank: Bank
     cupsOf: async (me: string): Promise<{ id: string; hosted: boolean; open: boolean }[]> => (await db.query(`select id, owner = $1 as hosted, status = 'buka' as open from cups where status in ('buka', 'jalan') and (owner = $1 or jsonb_exists(state->'players', $1))`, [me])) as any,
     activeCups: async (): Promise<string[]> => (await db.query(`select id from cups where status in ('buka', 'jalan')`)).map((r) => r.id),
     hosting: async (me: string): Promise<number> => (await db.query(`select count(*)::int as n from cups where owner = $1 and status in ('buka', 'jalan')`, [me]))[0].n,
-    async cards(ids: string[]): Promise<Card[]> { return ids.length ? (await db.query(`select ${CARD} from users u where u.id = any($1)`, [ids])).map(card) : [] },
+    cards,
 
     /** Dinding Pusaka: pemilik tiap tingkat teratas menurut nomor urutnya. */
     async hall(): Promise<Engraving[]> {

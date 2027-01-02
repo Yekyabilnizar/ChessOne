@@ -43,7 +43,7 @@ export interface TableView {
 export interface Seek { id: string; mode: Mode; minutes: number; name: string; level: number }
 
 /** Jenis notifikasi yang bisa dinyalakan dan dimatikan sendiri-sendiri. */
-export const NOTIFS = ['challenge', 'cup', 'daily'] as const
+export const NOTIFS = ['challenge', 'chat', 'cup', 'daily'] as const
 export type Notif = (typeof NOTIFS)[number]
 /** Perangkat penerima notifikasi: browser (alamat layanan push) atau aplikasi Android (token Firebase). */
 export interface DeviceForm { kind: 'web' | 'fcm'; address: string; keys: { p256dh: string; auth: string } | null; lang: 'id' | 'en'; prefs: Record<Notif, boolean> }
@@ -97,6 +97,8 @@ export type ServerMsg =
   | { t: 'cup'; id: string; text?: string }
   /** Saldo berubah karena pemain lain, misalnya barangmu laku. */
   | { t: 'wallet'; text?: string }
+  /** Pesan baru dari pemain lain. */
+  | { t: 'chat'; from: string; name: string; text: string }
   | { t: 'table'; table: TableView | null }
   | { t: 'error'; text: string }
 
@@ -111,6 +113,8 @@ export interface Clubs { mine: string | null; top: ClubRow[] }
 export interface PlayerView {
   card: Card; stats: Profile['stats']; achievements: string[]; bestStreak: number; cpPeak: number; createdAt: string
   history: HistoryEntry[]; status: Status; /** Bisa ditantang lewat notifikasi walau tidak online. */ reach: boolean; relation: Relation; club: { id: string; name: string; crest: string } | null
+  /** Boleh saling berkirim pesan: berteman atau satu klub, dan tidak ada yang memblokir. */
+  chat: boolean
   /** Ukiran tertingginya di Dinding Pusaka. */
   hall: { grade: number; no: number } | null
 }
@@ -123,6 +127,18 @@ export interface SharedGame { id: string; mode: Mode; white: string; black: stri
 export const CLUB_LIMIT = 50
 /** Lambang klub: bidak dari salah satu set. */
 export const CRESTS = ['jati-wn', 'banda-bk', 'parang-wr', 'candi-wq', 'bromo-bn', 'bima-wb', 'majapahit-wk', 'pandan-wp'] as const
+
+/* ---------- Pesan ---------- */
+export const CHAT_MAX = 500
+/** Alamat percakapan dengan ChessOne, tempat kabar sistem muncul. */
+export const SYSTEM = 'chessone'
+export interface ChatLine { id: number; mine: boolean; text: string; at: string }
+export interface ChatRow { card: Card & { status?: Status }; last: ChatLine; unread: number }
+export type NewsText = Record<'id' | 'en', string>
+/** Kabar sistem. Pembaruan punya judul dan dua bahasa; kabar pribadi hanya kalimat server berbahasa Indonesia. */
+export interface Notice { id: string; title: NewsText | null; body: string | NewsText; url: string | null; at: string }
+export interface Inbox { chats: ChatRow[]; notices: Notice[]; unread: number; blocked: Card[] }
+export interface ChatView { card: Card & { status: Status }; lines: ChatLine[]; more: boolean; /** Boleh mengirim pesan. */ open: boolean; /** Kamu memblokir pemain ini. */ blocked: boolean }
 
 /* ---------- Turnamen ---------- */
 export interface CupRow { id: string; name: string; format: CupRules['format']; minutes: number; size: number; access: CupRules['access']; status: CupState['status']; joined: number; startAt: string | null; host: string; mine: boolean; /** Ada pertandingan yang menunggumu. */ turn: boolean; champion: string | null }
