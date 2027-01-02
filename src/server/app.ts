@@ -37,7 +37,10 @@ export function createApp(o: AppOptions) {
   const bot = createBot()
   const cups = createCups(store, () => hub)
   const hub = createHub(store, bot, { ...o.hub, onCup: cups.done })
-  const watch = setInterval(() => void cups.tick().catch((e) => console.error('Turnamen gagal diperiksa:', e)), 20000)
+  const watch = setInterval(() => {
+    void cups.tick().catch((e) => console.error('Turnamen gagal diperiksa:', e))
+    void store.turn().catch((e) => console.error('Musim gagal diganti:', e))
+  }, 20000)
 
   const hits = new Map<string, { n: number; reset: number }>()
   const limit = (key: string, max: number, windowMs: number) => {
@@ -193,6 +196,7 @@ export function createApp(o: AppOptions) {
       hub.nudge(id)
       return friendsOf(me)
     },
+    'GET /api/season': () => store.champions(),
     'GET /api/collection/hall': () => store.hall(),
     'GET /api/player': async (req, q) => {
       const t = tokenOf(req), me = t ? await store.byToken(t) : null, id = idOf(q.get('id'))
@@ -284,6 +288,7 @@ export function createApp(o: AppOptions) {
   const saved = (me: Profile) => { if (me.guest) throw new HttpError(403, 'Simpan akunmu ke email atau Google dulu di Profil') }
   bankRoute('missions/claim', (me, b) => bank.claim(me.id, String(b.id)))
   bankRoute('collection/claim', (me, b) => bank.gift(me.id, Number(b.grade)))
+  bankRoute('season/claim', (me, b) => bank.season(me.id, Number(b.no)))
   bankRoute('shop/topup', async (me, b) => {
     saved(me)
     if (!(await bank.wallet(me)).topup) throw new HttpError(503, 'Top up belum dibuka')

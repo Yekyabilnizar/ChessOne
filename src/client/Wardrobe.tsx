@@ -3,6 +3,8 @@ import { useEffect, useState } from 'react'
 import { inSlot, countOf, GIFTS, KEEPS, keyOf } from '../shared/economy'
 import { gradeOf, honorOf, ripeGrades } from '../shared/collection'
 import { ACHIEVEMENTS, badgeCount, FRAMES, MASCOTS, mascotOf, owns, RARITIES, rarity, SCENES, SUITS, TIERS, titleName, type Gear } from '../shared/progress'
+import { prizeOf, SEASON_FRAMES } from '../shared/musim'
+import { THEMES } from '../shared/season'
 import { useStage, useWide } from './Arena'
 import { artUrl } from './art'
 import { FxDemo } from './FxDemo'
@@ -39,6 +41,9 @@ export function Wardrobe() {
   for (const [id] of SLOTS) items[id].push(...inSlot(id).map((c) => ({ id: c.id, name: c.name, blurb: c.blurb, need: c.coin ? tr`Shop atau Market` : tr`Magic Roulette atau Market`, have: [0, 0] as [number, number], go: c.coin ? 'shop' : 'roulette', n: countOf(p, keyOf(c)) })))
   // Hadiah tingkat koleksi.
   for (const g of GIFTS) items[g.slot].push({ id: g.id, name: g.name, blurb: g.blurb, need: tr`Tingkat koleksi ${KEEPS[g.grade - 1].name}`, have: [0, 0], go: 'koleksi' })
+  // Hadiah musim Ranked: semua bingkainya ditampilkan, gelarnya hanya yang sudah didapat.
+  for (const f of SEASON_FRAMES) items.frame.push({ id: f.id, name: f.name, blurb: f.blurb, need: tr`Capai ${TIERS[f.from].name} di Musim ${THEMES.find((t) => t.id === f.theme)!.name}`, have: [0, 0], go: 'musim' })
+  for (const s of p.musim ?? []) { const id = s.taken && prizeOf(s)?.title; if (id) items.title.push({ id, name: titleName(id)!, need: '', have: [0, 0] }) }
   const grade = gradeOf(p), ripe = ripeGrades(p).length
   const list = items[slot], cur = list.find((i) => i.id === look[slot])!, mine = owns(p, slot, look[slot]), on = worn[slot] === look[slot], rare = rarity(slot, cur.id)
   const shot = SLOTS.find((s) => s[0] === slot)![2]

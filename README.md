@@ -10,6 +10,7 @@ Main di https://chessone.getcomput.com
 
 - **Classic**: lawan komputer (5 tingkat) dan dua pemain satu perangkat, semuanya tanpa internet. Secara online bisa mencari lawan atau main bareng teman lewat kode. Classic menaikkan level saja.
 - **Ranked**: 30 menit per pemain, lawan dipilih dari yang Chess Point-nya terdekat. Menaikkan level dan Chess Point (CP). Bila 15 detik belum ada lawan, pemain bisa memilih bot dengan perubahan CP setengahnya.
+- **Musim Ranked**: tiga bulan sekali, berganti tiap 1 Januari, 1 April, 1 Juli, dan 1 Oktober pukul 00.00 WIB. Saat berganti, CP menjadi setengahnya (paling tinggi 1.000). Pemain yang menyelesaikan 5 pertandingan ranked mendapat Token One, gelar, dan bingkai batik sesuai rank tertingginya. Papan, CP tertinggi, pencapaian, dan riwayat tidak berubah.
 - **Akun**: email (kode 6 angka), tamu, atau Google. Akun tamu bisa disimpan ke email atau Google tanpa kehilangan kemajuan.
 - **Cari lawan**: dipasangkan otomatis dengan pemain yang sedang mencari; pencarian juga tampil di lobi pemain lain.
 - **Turnamen custom**: siapa pun bisa mengadakan turnamen gugur, liga, atau Swiss untuk 3 sampai 32 pemain, dengan waktu, batas ronde, jadwal, dan undangan sendiri. Undian, papan, dan klasemen berjalan otomatis. Halamannya menunjukkan langkahmu berikutnya, peta jalur menuju juara, dan cara mainnya.
@@ -90,6 +91,7 @@ Server menyimpan antrean dan pertandingan yang berjalan di memori, jadi jalankan
 - `src/shared/tourney.ts`: aturan turnamen. `src/shared/puzzles.json`: bank teka-teki, dibuat dan dibuktikan oleh `scripts/puzzles.ts`.
 - `src/shared/economy.ts`: item, harga, peluang, dan misi. `src/server/bank.ts`: semua perubahan saldo, tercatat di tabel `ledger`. `src/server/midtrans.ts`: pembayaran top up.
 - `src/shared/collection.ts`: poin dan album koleksi, dihitung dari `COLLECTION` sehingga item baru ikut terhitung. Tingkat, syarat poin, dan hadiahnya ada di `KEEPS` (`economy.ts`).
+- `src/shared/season.ts`: jadwal dan tema musim. `src/shared/musim.ts`: pengaturan ulang CP dan hadiah musim. Server mengganti musim lewat `turn()` di `src/server/db.ts`, termasuk bila sedang tidur saat musimnya berganti.
 - `src/shared/selingan.ts`: aturan Ludo dan Ular Tangga. `src/server/tables.ts`: meja onlinenya; dadu dikocok server.
 - `src/client`: tampilan (React). Gaya bidak bisa dipilih: 3D atau 2D.
 - `src/client/pusaka.ts`: gambar dan gerakan lima efek gerak Legendaris; efek bawaan ada di `fx.ts`.

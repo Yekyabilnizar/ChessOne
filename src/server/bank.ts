@@ -4,6 +4,7 @@ import {
   type Deal, type ItemKey, type LedgerKind, type LedgerRow, type Listing, type MarketView, type Pity, type RouletteView, type SpinResult, type Wallet,
 } from '../shared/economy'
 import { gradeOf, taken } from '../shared/collection'
+import { prizeOf } from '../shared/musim'
 import type { Profile } from '../shared/progress'
 import type { Db, Query } from './db'
 import type { PayStatus } from './midtrans'
@@ -134,6 +135,17 @@ export function createBank(db: Db, opts: BankOptions = {}) {
         await q('select pg_advisory_xact_lock(7108)')
         await q('insert into engravings (grade, no, user_id) select $1::int, coalesce(max(no), 0) + 1, $2 from engravings where grade = $1::int', [grade, id])
       }
+      return deal(q, out)
+    }),
+
+    /** Menutup layar akhir satu musim dan mengambil hadiahnya. Aman dipanggil ulang. */
+    season: (id: string, no: number): Promise<Deal> => db.tx(async (q) => {
+      const p = (await lock(q, id)).get(id)!, s = p.musim?.find((x) => x.no === no)
+      if (!s) throw new BankError('Hadiah musim ini tidak ada')
+      if (s.taken) return deal(q, p)
+      const out: Profile = { ...p, musim: p.musim!.map((x) => (x === s ? { ...x, taken: true } : x)) }, prize = prizeOf(s)
+      await q('update users set profile = $2 where id = $1', [id, JSON.stringify(out)])
+      if (prize) await pay(q, id, { token: prize.token }, 'musim', String(no))
       return deal(q, out)
     }),
 

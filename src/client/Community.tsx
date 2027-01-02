@@ -1,3 +1,4 @@
+import { SeasonChip } from './Season'
 import { locale, tr } from './lang'
 import { useEffect, useState } from 'react'
 import { ACHIEVEMENTS, levelOf, TIERS, tierIndex, titleName, type Card } from '../shared/progress'
@@ -23,7 +24,7 @@ const FACE: Record<Part, { title: string; text: string; look: string; piece: str
   turnamen: { title: tr`Turnamen`, text: tr`Adakan sendiri atau ikut punya orang lain. Undian dan klasemennya berjalan otomatis.`, look: 'piala', piece: 'majapahit-wk' },
   teman: { title: tr`Teman`, text: tr`Lihat siapa yang sedang online, lalu tantang langsung.`, look: 'teman', piece: 'banda-wn' },
   klub: { title: tr`Klub`, text: tr`Kumpulkan poin bersama anggota klubmu setiap pekan.`, look: 'klub', piece: 'candi-wr' },
-  peringkat: { title: tr`Peringkat`, text: tr`Pemain dengan Chess Point tertinggi di ChessOne.`, look: 'puncak', piece: 'jati-bk' },
+  peringkat: { title: tr`Peringkat`, text: tr`Pemain dengan Chess Point tertinggi di musim ini.`, look: 'puncak', piece: 'jati-bk' },
 }
 export function Community({ part, open, onRanked }: { part: Part; open: string | null; onRanked: () => void }) {
   const { net } = useStore(), incoming = useFriends()?.incoming.length ?? 0
@@ -149,7 +150,8 @@ function RanksTab({ onRanked }: { onRanked: () => void }) {
   const week = kind === 'week', unit = week ? tr`poin` : 'CP'
   return (
     <section>
-      <header className="bar-head"><p>{week ? tr`Menang online 3 poin, seri 1 poin. Mulai lagi setiap Senin.` : tr`Berdasarkan Chess Point dari ranked.`}{data?.rank ? tr` Kamu di peringkat ${data.rank}.` : ''}</p><Segments label={tr`Jenis peringkat`} value={kind} options={[['all', tr`Chess Point`], ['week', tr`Pekan ini`]]} onChange={setKind} /></header>
+      <header className="bar-head"><p>{week ? tr`Menang online 3 poin, seri 1 poin. Mulai lagi setiap Senin.` : tr`Berdasarkan Chess Point dari ranked, diatur ulang tiap musim.`}{data?.rank ? tr` Kamu di peringkat ${data.rank}.` : ''}</p><Segments label={tr`Jenis peringkat`} value={kind} options={[['all', tr`Chess Point`], ['week', tr`Pekan ini`]]} onChange={setKind} /></header>
+      {!week && <SeasonChip />}
       {!data ? <p className="empty">{tr`Memuat peringkat…`}</p> : !data.top.length ? <div className="empty"><p>{tr`${week ? tr`Belum ada kemenangan online pekan ini.` : tr`Belum ada yang punya Chess Point.`} Jadilah yang pertama!`}</p><button type="button" className="btn gold" onClick={onRanked}>{tr`Main ranked`}</button></div>
         : <>
           {data.top.length >= 3 && <ol className="podium">{[1, 0, 2].map((i) => { const r = data.top[i]; return <li key={r.id} className={`p${i + 1}`}><button type="button" onClick={() => showPlayer(r.id)}><Medal cp={r.cp} frame={r.frame} /><b><Nama h={r.honor}>{r.name}</Nama></b><small>{r.points} {unit}</small><i>{i + 1}</i></button></li> })}</ol>}

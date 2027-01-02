@@ -826,3 +826,24 @@ body::before { background: radial-gradient(80% 55% at 50% -6%, rgb(226 180 95 / 
 }
 @media (max-width: 899px) and (max-height: 480px) { .sisi .menu-lobi:not(.ciut) { padding-right: 52px; } .sisi .menu-lobi:not(.ciut) .gagang { width: 42px; height: 100%; background: none; } .menu-lobi:not(.ciut) .gagang::before { display: none; } }
 @media (max-width: 899px) and (max-height: 700px) { .lobby:has(.menu-lobi:not(.ciut)) .says { display: none; } } @media (min-width: 1000px) and (max-width: 1199px) { .says { max-width: 178px; } }
+
+/* ---------- Musim Ranked ---------- */
+.medal[class*='f-musim-']::after { inset: -25%; padding: 0; border-radius: 0; mask: none; background: var(--gambar) center / 100% 100% no-repeat; filter: drop-shadow(0 2px 2px rgb(0 0 0 / .5)); z-index: 1; }
+.f-musim-parang { --gambar: url('/art/bingkai-musim-parang.webp'); } .f-musim-parang-agung { --gambar: url('/art/bingkai-musim-parang-agung.webp'); }
+.f-musim-megamendung { --gambar: url('/art/bingkai-musim-megamendung.webp'); } .f-musim-megamendung-agung { --gambar: url('/art/bingkai-musim-megamendung-agung.webp'); }
+.f-musim-truntum { --gambar: url('/art/bingkai-musim-truntum.webp'); } .f-musim-truntum-agung { --gambar: url('/art/bingkai-musim-truntum-agung.webp'); }
+.f-musim-sekarjagad { --gambar: url('/art/bingkai-musim-sekarjagad.webp'); } .f-musim-sekarjagad-agung { --gambar: url('/art/bingkai-musim-sekarjagad-agung.webp'); }
+.musim-chip { display: flex; align-items: center; gap: 8px; width: fit-content; min-height: 44px; padding: 4px 12px 4px 8px; color: var(--ink); text-decoration: none; border: 0 solid; border-image: var(--ukir) 40 fill / 18px; transition: filter .2s; } .musim-chip:hover { filter: brightness(1.18); }
+.musim-chip img { width: 34px; height: 34px; margin: -2px; } .musim-chip b { font: 700 15px/1.2 var(--display); color: var(--gold); } .musim-chip small { color: var(--soft); font-size: 14px; font-variant-numeric: tabular-nums; white-space: nowrap; } .musim-chip .icon { width: 16px; height: 16px; color: var(--mute); } .musim-chip.segera small { color: var(--gold); font-weight: 650; }
+.launch > .musim-chip { justify-self: center; } .rank + .musim-chip { margin-bottom: 4px; }
+.musim-crest { position: relative; display: grid; place-items: center; width: 100%; aspect-ratio: 1; } .musim-crest .lambang { width: 47%; margin: 0; } .musim-crest > img { position: absolute; inset: 0; width: 100%; height: 100%; filter: drop-shadow(0 16px 18px rgb(0 0 0 / .55)); }
+.musim .kol-lambang { width: min(42vw, 380px); } .musim .kol-lambang .lambang img { filter: none; }
+.musim .tingkat-top .lambang { grid-row: span 2; width: 40px; margin: 0 -3px; } .musim .tingkat .art.of-frame .medal { width: 80px; } .musim-token { width: 74px; } .musim .tingkat-text .harga { margin-top: 6px; }
+.musim .bar-head p { max-width: 70ch; }
+.musim-lalu { display: grid; gap: 8px; } .musim-lalu li { display: flex; align-items: center; gap: 14px; padding: 10px 18px 10px 12px; background: var(--panel); box-shadow: var(--card); border-radius: 3px; } .musim-lalu .lambang { width: 54px; flex: none; } .musim-lalu div { flex: 1; } .musim-lalu :is(div, li > span:last-child) { display: grid; } .musim-lalu li > span:last-child { text-align: right; } .musim-lalu small { color: var(--soft); }
+.musim-top { position: relative; display: grid; place-items: center; height: 262px; margin: -10px 0 -12px; overflow: hidden; background: radial-gradient(50% 60% at 50% 50%, rgb(226 180 95 / .24), transparent); } .musim-top .musim-crest { width: 250px; }
+.musim-hasil { text-align: center; } .musim-hasil small, .musim-hasil p { color: var(--soft); } .musim-hasil b { display: block; font: 750 34px/1.15 var(--display); letter-spacing: -.03em; color: var(--gold); }
+.musim-hadiah .ikut .art img { width: 40px; } .musim-hadiah .ikut .art .medal img { width: 100%; }
+.musim-cp { margin: 0; display: grid; grid-template-columns: 1fr 24px 1fr; align-items: center; text-align: center; padding: 10px; box-shadow: 0 0 0 1px rgb(226 180 95 / .35); } .musim-cp dt { font-size: 14px; color: var(--soft); } .musim-cp dd { margin: 0; font: 750 28px/1.2 var(--display); font-variant-numeric: tabular-nums; } .musim-cp .icon { color: var(--gold); }
+.akhir .musim-top { height: 186px; } .akhir .musim-top .musim-crest { width: 182px; } .akhir .ikut { gap: 6px; } .akhir .ikut li { padding-block: 3px; } .akhir .ikut li:not(.r2, .r3) .art { height: 44px; }
+.akhir .musim-hasil { margin-top: -6px; } .akhir .musim-cp { padding: 6px; }

@@ -1,4 +1,4 @@
-// Membuat lambang tingkat koleksi di public/art/koleksi-*.webp dan bingkai hadiahnya dari model 3D: node scripts/koleksi.mjs (perlu Chrome; atur CHROME bila lokasinya lain)
+// Membuat lambang tingkat koleksi di public/art/koleksi-*.webp dan bingkai hadiahnya dari model 3D: node scripts/koleksi.mjs, atau node scripts/koleksi.mjs 0 musim-parang untuk sebagian saja (perlu Chrome; atur CHROME bila lokasinya lain)
 import { chromium } from 'playwright-core'
 import sharp from 'sharp'
 import { createServer } from 'vite'
@@ -11,6 +11,7 @@ for (const i of process.argv[2]?.split(',').map(Number) ?? [0, 1, 2, 3, 4, 5, 6,
   await sharp(png).resize(560).webp({ quality: 86, alphaQuality: 92, effort: 6 }).toFile(`public/art/koleksi-${i + 1}.webp`)
   await sharp(png).trim().resize(96, 96, { fit: 'contain', background: '#0000' }).webp({ quality: 88, alphaQuality: 92, effort: 6 }).toFile(`public/art/koleksi-${i + 1}-kecil.webp`)
 }
-// Bingkai profil dari hadiah koleksi; lebar gambarnya 1,5 kali foto profil.
-for (const name of ['anyam', 'pendar', 'mahkota']) await sharp(Buffer.from((await page.evaluate((n) => window.ring(n, 1000), name)).split(',')[1], 'base64')).resize(420).webp({ quality: 88, alphaQuality: 92, effort: 6 }).toFile(`public/art/bingkai-${name}.webp`)
+// Bingkai profil dari hadiah koleksi dan musim Ranked; lebar gambarnya 1,5 kali foto profil.
+const RINGS = ['anyam', 'pendar', 'mahkota', ...['parang', 'megamendung', 'truntum', 'sekarjagad'].flatMap((m) => [`musim-${m}`, `musim-${m}-agung`])]
+for (const name of process.argv[3]?.split(',') ?? RINGS) await sharp(Buffer.from((await page.evaluate((n) => window.ring(n, 1000), name)).split(',')[1], 'base64')).resize(420).webp({ quality: 88, alphaQuality: 92, effort: 6 }).toFile(`public/art/bingkai-${name}.webp`)
 await browser.close(); await server.close()

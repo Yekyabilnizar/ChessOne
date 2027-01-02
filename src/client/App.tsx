@@ -27,6 +27,7 @@ import { finishGoogle, getState, loginGoogle, loginGuest, toast, useStore } from
 import { Big, GoogleG, Icon, Medal, Modal, Rank, Segments } from './ui'
 import { Wardrobe } from './Wardrobe'
 import { CollectionPage } from './Collection'
+import { SeasonChip, SeasonEnd, SeasonPage, useSeasonSync } from './Season'
 import { gradeOf } from '../shared/collection'
 import { KEEPS } from '../shared/economy'
 import { useWalletSync } from './purse'
@@ -34,11 +35,11 @@ import { ShopTab, STALLS, type Stall } from './Shop'
 
 const TABS = [['main', tr`Lobi`, 'crown'], ['tekateki', tr`Teka-teki`, 'puzzle'], ['komunitas', tr`Komunitas`, 'users'], ['shop', 'Shop', 'shop'], ['lemari', tr`Lemari`, 'hanger'], ['profil', tr`Profil`, 'user']] as const
 type Tab = (typeof TABS)[number][0]
-interface Route { tab: Tab; /** Halaman Koleksi, bagian dari Lemari. */ album: boolean; part: Part; stall: Stall; open: string | null; replay: string | null }
+interface Route { tab: Tab; /** Halaman Koleksi, bagian dari Lemari. */ album: boolean; /** Halaman musim Ranked, bagian dari Lobi. */ season: boolean; part: Part; stall: Stall; open: string | null; replay: string | null }
 /** Alamat seperti #lemari, #teman, #turnamen=KODE, dan #putar=ID.PEMAIN. */
 const routeNow = (): Route => {
   const [key, value] = location.hash.slice(1).split('='), part = PARTS.find((p) => p === key), stall = STALLS.find((s) => s === key)
-  return { album: key === 'koleksi', tab: part ? 'komunitas' : stall ? 'shop' : key === 'koleksi' ? 'lemari' : TABS.find((t) => t[0] === key)?.[0] ?? 'main', part: part ?? 'turnamen', stall: stall ?? 'shop', open: part === 'turnamen' && value ? value : null, replay: key === 'putar' && value ? value : null }
+  return { album: key === 'koleksi', season: key === 'musim', tab: part ? 'komunitas' : stall ? 'shop' : key === 'koleksi' ? 'lemari' : TABS.find((t) => t[0] === key)?.[0] ?? 'main', part: part ?? 'turnamen', stall: stall ?? 'shop', open: part === 'turnamen' && value ? value : null, replay: key === 'putar' && value ? value : null }
 }
 const SEEK_MINUTES: [number, string][] = [[0, tr`Bebas`], ...CLASSIC_MINUTES.map((m): [number, string] => [m, tr`${m} menit`])]
 const MINUTES: [number, string][] = CLASSIC_MINUTES.map((m) => [m, tr`${m} menit`])
@@ -109,6 +110,7 @@ function RankedSheet({ onClose }: { onClose: () => void }) {
   return (
     <Modal title="Ranked" onClose={onClose}>
       <div className="stake"><Rank tier={tier} live /><div><small>{tr`Chess Point yang dipertaruhkan`}</small><b>{profile!.cp}</b><p>{tr`Angka di bawah untuk lawan setara. Mengalahkan lawan yang lebih kuat memberi lebih banyak.`}</p></div></div>
+      <SeasonChip onClick={onClose} />
       <dl className="taruhan" aria-label={tr`CP melawan lawan setara`}>{([[tr`Menang`, CP_RULES[tier][0]], [tr`Seri`, CP_RULES[tier][1]], [tr`Kalah`, CP_RULES[tier][2]]] as const).map(([k, v]) => <div key={k} className={v > 0 ? 'naik' : v < 0 ? 'turun' : ''}><dt>{k}</dt><dd>{v > 0 ? '+' : v < 0 ? '−' : ''}{Math.abs(v)}</dd></div>)}</dl>
       <ul className="facts"><li><Icon n="chart" />{tier < 5 ? tr`Sampai tingkat Benteng, CP naik cepat dan kalah hanya memotong sedikit` : tr`Mulai Menteri, menang memberi lebih sedikit CP dan kalah memotong lebih banyak`}</li><li><Icon n="bolt" />{tr`${RANKED_MINUTES} menit untuk tiap pemain`}</li><li><Icon n="star" />{tr`Menang 100 XP, seri 50, kalah 30`}</li><li><Icon n="board" />{tr`Papan baru terbuka di tiap tingkat dan tidak akan hilang`}</li></ul>
       {net !== 'online' ? <Offline what="Ranked" /> : <button type="button" className="btn red wide" onClick={() => { search('ranked'); onClose() }}>{tr`Cari lawan`}</button>}
@@ -162,7 +164,7 @@ export function App() {
   const lobby = useLobby()
   const [route, setRoute] = useState(routeNow), { tab } = route
   const incoming = useFriends()?.incoming.length ?? 0
-  useFriendSync(); useWalletSync()
+  useFriendSync(); useWalletSync(); useSeasonSync()
   const [sheet, setSheet] = useState<Mode | null>(null)
   const [invited, setInvited] = useState(() => sessionStorage.getItem(INVITED))
   const [fun, setFun] = useState<Kind | null>(null), [seated, setSeated] = useState(() => sessionStorage.getItem(SEATED))
@@ -248,7 +250,8 @@ export function App() {
         </Fragment>)}
       </nav>
       <main>
-        {tab === 'main' && <Lobby onSelingan={setFun} room={lobby.room?.code} onRoom={() => setLeft(null)} onPlay={setSheet} onResume={() => { const g = savedGame(); if (g) startLocal(g.setup, g) }} />}
+        {route.season && <SeasonPage onRanked={() => setSheet('ranked')} />}
+        {tab === 'main' && !route.season && <Lobby onSelingan={setFun} room={lobby.room?.code} onRoom={() => setLeft(null)} onPlay={setSheet} onResume={() => { const g = savedGame(); if (g) startLocal(g.setup, g) }} />}
         {tab === 'tekateki' && <PuzzlePage />}
         {tab === 'komunitas' && <Community part={route.part} open={route.open} onRanked={() => setSheet('ranked')} />}
         {tab === 'shop' && <ShopTab stall={route.stall} />}
@@ -258,7 +261,7 @@ export function App() {
     </>
   )
   // Panggung tetap terpasang di antara lobi, garasi, dan profil; halaman lain dan pertandingan tidak memakainya.
-  const staged = !(route.replay && !lobby.game) && !(profile && (fighting || inRoom)) && (!profile || tab === 'main' || (tab === 'lemari' && !route.album) || tab === 'profil')
+  const staged = !(route.replay && !lobby.game) && !(profile && (fighting || inRoom)) && (!profile || (tab === 'main' && !route.season) || (tab === 'lemari' && !route.album) || tab === 'profil')
   return (
     <>
       {staged && <Arena />}
@@ -266,6 +269,7 @@ export function App() {
       {profile && !lobby.game && !local && sheet === 'classic' && <ClassicSheet onClose={() => setSheet(null)} onLocal={(s) => startLocal(s)} />}
       {profile && !lobby.game && !local && sheet === 'ranked' && <RankedSheet onClose={() => setSheet(null)} />}
       {profile && !fighting && fun && <SelinganSheet kind={fun} onClose={() => setFun(null)} onLocal={(setup, resume) => { setFun(null); scrollTo(0, 0); setSide({ setup, resume }) }} />}
+      {profile && tab === 'main' && !fighting && !inRoom && !route.replay && !sheet && !fun && !lobby.queue && !lobby.invite && !lobby.dare && <SeasonEnd />}
       {getState().token && !lobby.game && !table && <><Waiting /><TableWait /><Invite /></>}
       {profile && !lobby.game && !table && <PlayerLayer />}
       {note && <div className="toast" role="status" popover="manual" ref={(e) => { if (e && !e.matches(':popover-open')) e.showPopover() }}>{note}</div>}
