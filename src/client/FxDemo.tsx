@@ -10,7 +10,7 @@ const SCENES = [
   { start: '5k2/8/8/8/2p5/8/8/N2Q2K1 w - - 0 1', line: ['a1b3', 'c4b3', 'd1b3', 'f8e8', 'b3c3', 'e8f8', 'c3b2', 'f8e8', 'b2c2'] },
   { start: '8/8/8/8/3Q4/8/k1K5/8 w - - 0 1', line: ['d4b2'] },
 ].map((s) => { const c = new Chess(s.start); return { ...s, all: s.line.map((u) => c.move(uciToMove(u))) } })
-const STEPS = SCENES.flatMap((s, scene) => [0, ...s.line.map((_, i) => i + 1)].map((n) => ({ scene, n, wait: n === 0 ? 700 : scene ? 3400 : /^[ef]8/.test(s.line[n - 1]) ? 250 : 1500 })))
+const STEPS = SCENES.flatMap((s, scene) => [0, ...s.line.map((_, i) => i + 1)].map((n) => ({ scene, n, wait: n === 0 ? 700 : scene ? 2400 : /^[ef]8/.test(s.line[n - 1]) ? 250 : 1250 })))
 /** Papan kecil yang memperagakan satu efek gerak berulang-ulang. */
 export function FxDemo({ id, skin = !id ? 'jati' : id === 'gerhana' ? 'obsidian' : id, pieces = skin }: { id: string; skin?: string; pieces?: string }) {
   const [at, setAt] = useState(0), frozen = calm(), { scene, n, wait } = STEPS[at], { start, all } = SCENES[scene]

@@ -60,15 +60,15 @@ export function moveFx(m: Move, { field, layer, under, pos, pieces, style, dropp
   const special = style ? PUSAKA[style] : undefined
   const stage: Stage = {
     from: [fx, fy], to: [tx, ty], dist, hit, big: !!m.captured || !!m.promotion, still: dropped || leap,
-    draw: (src, x, y, w, ratio, frames, ms, { delay = 0, over = false, easing = 'ease-out', origin } = {}) => {
+    draw: (src, x, y, w, ratio, frames, ms, { delay = 0, easing = 'ease-out', origin } = {}) => {
       const img = document.createElement('img'), h = w * ratio
       img.alt = ''; img.src = src; img.style.width = `${w * 12.5}%`; img.style.height = `${h * 12.5}%`; if (origin) img.style.transformOrigin = origin
-      put('pusaka', x + (1 - w) / 2, y + (1 - h) / 2, frames, ms, delay, easing, img, over ? layer : under)
+      put('pusaka', x + (1 - w) / 2, y + (1 - h) / 2, frames, ms, delay, easing, img, under)
     },
   }
   special?.(stage)
-  // Skakmat: setelah raja roboh, pertunjukan satu papan berpusat di rajanya.
-  if (special && checked && m.san.endsWith('#')) FINALE[style!]({ ...stage, to: pos(checked), hit: hit + 520, big: true })
+  // Skakmat: setelah raja roboh, pertunjukan singkat di sekitar rajanya.
+  if (special && checked && m.san.endsWith('#')) FINALE[style!]({ ...stage, to: pos(checked), hit: hit + 420, big: true })
   put('glow', tx, ty, [{ opacity: 1 }, { opacity: 0 }], 620, hit, 'ease-out', undefined, under)
   if (!special) ring(tx, ty, m.captured ? 2.1 : 1.5, hit)
   if (!special && !dropped && !leap) {
@@ -81,7 +81,7 @@ export function moveFx(m: Move, { field, layer, under, pos, pieces, style, dropp
     const img = document.createElement('img'), push = dist || 1
     img.alt = ''; img.src = pieceUri(m.captured, foe, pieces)
     put('fallen-piece', vx, vy, [{ translate: '0 0', rotate: '0deg', scale: 1, opacity: 1 }, { translate: `${((tx - fx) / push) * 55}% ${((ty - fy) / push) * 55 + 12}%`, rotate: `${tx < fx ? -65 : 65}deg`, scale: 0.72, opacity: 0 }], 380, hit, 'cubic-bezier(.2, .6, .4, 1)', img, under)
-    shards(9, foe === 'w' ? 'light' : 'dark', vx, vy, 0.8, 520)
+    if (!special) shards(9, foe === 'w' ? 'light' : 'dark', vx, vy, 0.8, 520)
   }
   if (m.isKingsideCastle() || m.isQueensideCastle()) {
     const rook = (m.isKingsideCastle() ? 'f' : 'd') + m.from[1], [rx, ry] = pos(rook)

@@ -42,97 +42,94 @@ const EMBLEM: Record<string, string> = {
 /** Lambang efek untuk kartu, roda, dan Lemari. */
 export const emblem = (id: string) => EMBLEM[id] ?? light
 
-/* ---------- Gerakan ---------- */
+/* ---------- Gerakan ----------
+   Semua gambar berada di bawah bidak, pendek, dan hanya di sekitar petak tujuan, supaya posisi selalu terbaca.
+   Batasnya dijaga tests/pusaka.test.ts. */
 export interface Stage {
   from: number[]; to: number[]
   /** Petak yang dilewati, dalam satuan petak. */
   dist: number
   /** Milidetik sampai bidak menyentuh papan. */
   hit: number
-  /** Ada bidak yang dimakan, jadi efeknya lebih besar. */
+  /** Ada bidak yang dimakan, jadi efeknya sedikit lebih besar. */
   big: boolean
   /** Bidak diseret atau melompat, jadi tidak ada jejak di papan. */
   still: boolean
-  /** Menaruh gambar selebar `w` petak dengan titik tengah di petak x, y. `over` berarti di atas bidak. */
-  draw: (src: string, x: number, y: number, w: number, ratio: number, frames: Keyframe[], ms: number, opt?: { delay?: number; over?: boolean; easing?: string; origin?: string }) => void
+  /** Menaruh gambar selebar `w` petak dengan titik tengah di petak x, y. */
+  draw: (src: string, x: number, y: number, w: number, ratio: number, frames: Keyframe[], ms: number, opt?: { delay?: number; easing?: string; origin?: string }) => void
 }
 const SPRING = 'cubic-bezier(.16, .9, .3, 1)', rand = (a: number, b: number) => a + Math.random() * (b - a)
 /** Serpihan yang terlempar ke segala arah; jarak dalam petak. */
-function burst(s: Stage, src: string, n: number, w: number, ratio: number, far: number, ms: number, spin = 0, fall = .35) {
+function burst(s: Stage, src: string, n: number, w: number, ratio: number, far: number, ms: number, spin = 0, fall = .15) {
   for (let i = 0; i < n; i++) {
-    const a = i / n * 360 + rand(-12, 12), r = far * rand(.7, 1.15), dx = Math.sin(a * Math.PI / 180) * r / w * 100, dy = -Math.cos(a * Math.PI / 180) * r / w / ratio * 100, down = fall / w / ratio * 100
-    s.draw(src, s.to[0], s.to[1], w, ratio, [{ translate: '0 0', rotate: `${a}deg`, scale: .2, opacity: 0 }, { opacity: 1, scale: 1, offset: .2 }, { translate: `${dx}% ${dy}%`, rotate: `${a + spin * .7}deg`, opacity: 1, offset: .6, easing: 'ease-in' }, { translate: `${dx * 1.15}% ${dy * 1.1 + down}%`, rotate: `${a + spin}deg`, scale: .6, opacity: 0 }], ms, { delay: s.hit, over: true, easing: SPRING })
+    const a = i / n * 360 + rand(-12, 12), r = far * rand(.8, 1.1), dx = Math.sin(a * Math.PI / 180) * r / w * 100, dy = -Math.cos(a * Math.PI / 180) * r / w / ratio * 100, down = fall / w / ratio * 100
+    s.draw(src, s.to[0], s.to[1], w, ratio, [{ translate: '0 0', rotate: `${a}deg`, scale: .2, opacity: 0 }, { opacity: 1, scale: 1, offset: .2 }, { translate: `${dx}% ${dy}%`, rotate: `${a + spin * .7}deg`, opacity: .9, offset: .55, easing: 'ease-in' }, { translate: `${dx * 1.1}% ${dy * 1.05 + down}%`, rotate: `${a + spin}deg`, scale: .6, opacity: 0 }], ms, { delay: s.hit, easing: SPRING })
   }
 }
 /** Gambar yang mekar di petak tujuan. */
-const bloom = (s: Stage, src: string, w: number, ms: number, twist: number, delay = 0, over = false) =>
-  s.draw(src, s.to[0], s.to[1], w, 1, [{ scale: .25, rotate: `${-twist}deg`, opacity: 0 }, { scale: .92, opacity: 1, offset: .28 }, { scale: 1, rotate: '0deg', opacity: 1, offset: .62 }, { scale: 1.12, rotate: `${twist * .3}deg`, opacity: 0 }], ms, { delay: s.hit + delay, over, easing: SPRING })
+const bloom = (s: Stage, src: string, w: number, ms: number, twist: number) =>
+  s.draw(src, s.to[0], s.to[1], w, 1, [{ scale: .3, rotate: `${-twist}deg`, opacity: 0 }, { scale: .94, opacity: .95, offset: .28 }, { scale: 1, rotate: '0deg', opacity: .9, offset: .55 }, { scale: 1.06, rotate: `${twist * .2}deg`, opacity: 0 }], ms, { delay: s.hit })
+/** Cahaya yang menyapu keluar sekali. */
+const sweep = (s: Stage, w: number, ms: number) => s.draw(light, s.to[0], s.to[1], w, 1, [{ scale: .3, opacity: .7 }, { scale: 1, opacity: 0 }], ms, { delay: s.hit, easing: SPRING })
 /** Cap yang muncul berurutan di sepanjang jalur. */
-function stamps(s: Stage, src: string, w: number, ratio: number, ms: number, tilt: (i: number) => number = () => 0) {
+function stamps(s: Stage, src: string, w: number, ratio: number, tilt: (i: number) => number = () => 0) {
   if (s.still) return
   const n = Math.max(1, Math.round(s.dist))
-  for (let i = 0; i < n; i++) { const k = i / n; s.draw(src, s.from[0] + (s.to[0] - s.from[0]) * k, s.from[1] + (s.to[1] - s.from[1]) * k, w, ratio, [{ scale: .3, opacity: 0, rotate: `${tilt(i) - 30}deg` }, { scale: 1, opacity: .95, rotate: `${tilt(i)}deg`, offset: .3 }, { scale: .8, opacity: 0, rotate: `${tilt(i) + 20}deg` }], ms, { delay: k * s.hit }) }
+  for (let i = 0; i < n; i++) { const k = i / n; s.draw(src, s.from[0] + (s.to[0] - s.from[0]) * k, s.from[1] + (s.to[1] - s.from[1]) * k, w, ratio, [{ scale: .3, opacity: 0, rotate: `${tilt(i) - 30}deg` }, { scale: 1, opacity: .8, rotate: `${tilt(i)}deg`, offset: .3 }, { scale: .8, opacity: 0, rotate: `${tilt(i) + 20}deg` }], 420, { delay: k * s.hit }) }
 }
 const angle = (s: Stage) => Math.atan2(s.to[1] - s.from[1], s.to[0] - s.from[0]) * 180 / Math.PI
 
 export const PUSAKA: Record<string, (s: Stage) => void> = {
   gerhana(s) {
-    stamps(s, disc, .62, 1, 560)
-    bloom(s, corona, s.big ? 3.7 : 2.9, 1050, 50)
-    // Korona menyapu keluar dua kali, lalu kilau cincin berlian.
-    for (const d of [0, 150]) s.draw(light, s.to[0], s.to[1], s.big ? 4.4 : 3.3, 1, [{ scale: .2, opacity: .9 }, { scale: 1, opacity: 0 }], 760, { delay: s.hit + d, easing: SPRING })
+    stamps(s, disc, .34, 1)
+    bloom(s, corona, s.big ? 1.9 : 1.55, 600, 35)
+    if (s.big) sweep(s, 2, 520)
   },
   kawung(s) {
-    stamps(s, kawung, .8, 1, 760, (i) => i * 45)
-    bloom(s, kawung, s.big ? 2.9 : 2.3, 1000, 90)
-    burst(s, petal, s.big ? 12 : 8, .3, 44 / 28, s.big ? 1.75 : 1.35, 1000, 200)
+    stamps(s, kawung, .46, 1, (i) => i * 45)
+    bloom(s, kawung, s.big ? 1.7 : 1.4, 600, 60)
+    burst(s, petal, s.big ? 8 : 4, .15, 44 / 28, s.big ? .9 : .72, 600, 120)
   },
   garuda(s) {
-    stamps(s, feather, .24, 48 / 18, 760, (i) => 60 + i * 55)
-    const w = s.big ? 2.1 : 1.65
+    stamps(s, feather, .15, 48 / 18, (i) => 60 + i * 55)
+    const w = s.big ? .95 : .78
     for (const side of [1, -1]) {
       // Membentang, mengepak sekali, lalu memudar; berputar dan dicerminkan di pangkal sayap, tepat di petak tujuan.
-      s.draw(wing, s.to[0] + w * .48, s.to[1] - .2, w, 84 / 132, [0, 1, 2, 3, 4].map((i) => ({ transform: `scaleX(${side}) rotate(${[62, -10, 20, -16, -24][i]}deg) scale(${[.25, 1, .96, 1.04, 1.1][i]})`, opacity: [0, 1, 1, 1, 0][i], offset: [0, .28, .5, .72, 1][i] })), 1100, { delay: s.hit * .6, origin: '2% 38%', easing: 'ease-out' })
+      s.draw(wing, s.to[0] + w * .48, s.to[1] - .12, w, 84 / 132, [0, 1, 2, 3].map((i) => ({ transform: `scaleX(${side}) rotate(${[50, -12, 8, -14][i]}deg) scale(${[.3, 1, .97, 1.04][i]})`, opacity: [0, 1, .95, 0][i], offset: [0, .3, .6, 1][i] })), 620, { delay: s.hit * .8, origin: '2% 38%' })
     }
-    s.draw(light, s.to[0], s.to[1], 2.2, 1, [{ scale: .2, opacity: .9 }, { scale: 1, opacity: 0 }], 620, { delay: s.hit, easing: SPRING })
-    burst(s, feather, s.big ? 9 : 6, .2, 48 / 18, s.big ? 1.6 : 1.25, 1150, 160, .7)
+    if (s.big) burst(s, feather, 6, .12, 48 / 18, .9, 600, 120, .3)
   },
   naga(s) {
     if (!s.still) {
-      const w = s.dist + 1.1, a = angle(s), up = Math.abs(a) > 90 ? -1 : 1
-      s.draw(naga, (s.from[0] + s.to[0]) / 2, (s.from[1] + s.to[1]) / 2, w, Math.min(48 / 194, .62 / w), [
-        { transform: `rotate(${a}deg) scaleY(${up}) translateX(-22%) scaleX(.3)`, opacity: 0 }, { transform: `rotate(${a}deg) scaleY(${up}) translateX(0) scaleX(1)`, opacity: 1, offset: .32 },
-        { transform: `rotate(${a}deg) scaleY(${up * .8}) translateX(2%) scaleX(1)`, opacity: 1, offset: .6 }, { transform: `rotate(${a}deg) scaleY(${up * .5}) translateX(5%) scaleX(.96)`, opacity: 0 }], 880)
+      const w = s.dist + .6, a = angle(s), up = Math.abs(a) > 90 ? -1 : 1
+      s.draw(naga, (s.from[0] + s.to[0]) / 2, (s.from[1] + s.to[1]) / 2, w, Math.min(48 / 194, .4 / w), [
+        { transform: `rotate(${a}deg) scaleY(${up}) translateX(-22%) scaleX(.3)`, opacity: 0 }, { transform: `rotate(${a}deg) scaleY(${up}) translateX(0) scaleX(1)`, opacity: .9, offset: .4 },
+        { transform: `rotate(${a}deg) scaleY(${up * .5}) translateX(3%) scaleX(.96)`, opacity: 0 }], 560)
     }
-    bloom(s, surf, s.big ? 3.3 : 2.6, 950, 80)
-    bloom(s, surf, s.big ? 2.1 : 1.7, 800, -80, 110)
-    burst(s, drop, s.big ? 12 : 8, .15, 1.5, s.big ? 1.5 : 1.15, 820, 0, .9)
+    bloom(s, surf, s.big ? 1.85 : 1.5, 600, 50)
+    if (s.big) burst(s, drop, 7, .1, 1.5, .9, 560, 0, .35)
   },
   pamor(s) {
-    const a = s.dist ? angle(s) : -45
-    if (!s.still) s.draw(keris, (s.from[0] + s.to[0]) / 2, (s.from[1] + s.to[1]) / 2, 1.9, 32 / 150, [
-      { transform: `rotate(${a}deg) translateX(${-s.dist / 1.9 * 50}%)`, opacity: 0 }, { opacity: 1, offset: .15 }, { transform: `rotate(${a}deg) translateX(${s.dist / 1.9 * 50 + 10}%)`, opacity: 1, offset: .6 }, { transform: `rotate(${a}deg) translateX(${s.dist / 1.9 * 50 + 40}%)`, opacity: 0 }], 470, { easing: 'cubic-bezier(.5, 0, .3, 1)' })
-    const w = s.big ? 3.7 : 2.9
-    for (const [i, d] of [-42, 38].entries()) s.draw(cut, s.to[0], s.to[1], w, .11, [{ transform: `rotate(${d}deg) translateX(-45%) scale(.05, 1)`, opacity: 1 }, { transform: `rotate(${d}deg) translateX(0) scale(1, 1)`, opacity: 1, offset: .3 }, { transform: `rotate(${d}deg) translateX(2%) scale(1, .9)`, opacity: 1, offset: .6 }, { transform: `rotate(${d}deg) translateX(6%) scale(1, .15)`, opacity: 0 }], 760, { delay: s.hit + i * 110, over: true, easing: SPRING })
-    s.draw(light, s.to[0], s.to[1], s.big ? 3 : 2.3, 1, [{ scale: .2, opacity: 1 }, { scale: 1, opacity: 0 }], 640, { delay: s.hit + 60, easing: SPRING })
-    burst(s, cut, s.big ? 14 : 9, .3, .12, s.big ? 1.6 : 1.2, 620, 0, .2)
+    const a = angle(s)
+    if (!s.still) s.draw(keris, (s.from[0] + s.to[0]) / 2, (s.from[1] + s.to[1]) / 2, 1.1, 32 / 150, [
+      { transform: `rotate(${a}deg) translateX(${-s.dist / 1.1 * 50}%)`, opacity: 0 }, { opacity: .95, offset: .2 }, { transform: `rotate(${a}deg) translateX(${s.dist / 1.1 * 50}%)`, opacity: 0 }], 340, { easing: 'cubic-bezier(.5, 0, .3, 1)' })
+    for (const [i, d] of [-42, 38].entries()) s.draw(cut, s.to[0], s.to[1], s.big ? 2 : 1.6, .11, [{ transform: `rotate(${d}deg) translateX(-45%) scale(.05, 1)`, opacity: 1 }, { transform: `rotate(${d}deg) translateX(0) scale(1, 1)`, opacity: 1, offset: .35 }, { transform: `rotate(${d}deg) translateX(3%) scale(1, .15)`, opacity: 0 }], 500, { delay: s.hit + i * 70 })
+    if (s.big) burst(s, cut, 7, .18, .12, .9, 480, 0, .1)
   },
 }
 
 /* ---------- Skakmat ---------- */
-/** Lambang besar di tengah, cahaya yang menyapu sampai tepi papan, lalu hujan serpihan. */
+/** Lambang di belakang raja yang roboh, satu sapuan cahaya, dan sedikit serpihan. Lambangnya digeser supaya tidak terpotong tepi papan. */
 function finale(s: Stage, id: string, bit: string, w: number, ratio: number, spin: number) {
-  for (const d of [0, 220, 440]) s.draw(light, s.to[0], s.to[1], 13, 1, [{ scale: .05, opacity: 1 }, { scale: 1, opacity: 0 }], 1500, { delay: s.hit + d, easing: SPRING })
-  s.draw(EMBLEM[id], 3.5, 3.5, 6.4, id === 'garuda' ? 148 / 180 : 1, [{ scale: .2, opacity: 0 }, { scale: 1.04, opacity: .96, offset: .22 }, { scale: 1, opacity: .96, offset: .62 }, { scale: 1.25, opacity: 0 }], 2100, { delay: s.hit + 120, over: true, easing: SPRING })
-  for (const [n, far, delay] of [[14, 3.2, 0], [20, 5.4, 160]]) burst({ ...s, hit: s.hit + delay }, bit, n, w, ratio, far, 1900, spin, 1.4)
+  const size = 2.8, tall = size * (id === 'garuda' ? 148 / 180 : 1), fit = (v: number, d: number) => Math.min(7.5 - d / 2, Math.max(d / 2 - .5, v))
+  sweep(s, 4.5, 1000)
+  s.draw(EMBLEM[id], fit(s.to[0], size), fit(s.to[1], tall), size, tall / size, [{ scale: .3, opacity: 0 }, { scale: 1, opacity: .95, offset: .22 }, { scale: 1, opacity: .9, offset: .65 }, { scale: 1.06, opacity: 0 }], 1300, { delay: s.hit + 60 })
+  burst(s, bit, 12, w, ratio, 1.9, 1200, spin, .5)
 }
 export const FINALE: Record<string, (s: Stage) => void> = {
-  gerhana: (s) => finale(s, 'gerhana', disc, .34, 1, 0),
-  kawung: (s) => finale(s, 'kawung', petal, .42, 44 / 28, 260),
-  garuda: (s) => finale(s, 'garuda', feather, .3, 48 / 18, 200),
-  naga(s) { finale(s, 'naga', drop, .24, 1.5, 0); for (const [i, w] of [4, 7, 10.5].entries()) bloom(s, surf, w, 1500, i % 2 ? -70 : 70, i * 170) },
-  pamor(s) {
-    finale(s, 'pamor', cut, .5, .12, 0)
-    for (const [i, d] of [-45, 45, -12, 78].entries()) s.draw(cut, 3.5, 3.5, 11, .05, [{ transform: `rotate(${d}deg) translateX(-45%) scale(.05, 1)`, opacity: 1 }, { transform: `rotate(${d}deg) scale(1, 1)`, opacity: 1, offset: .3 }, { transform: `rotate(${d}deg) scale(1, .1)`, opacity: 0 }], 900, { delay: s.hit + i * 130, over: true, easing: SPRING })
-  },
+  gerhana: (s) => finale(s, 'gerhana', disc, .16, 1, 0),
+  kawung: (s) => finale(s, 'kawung', petal, .2, 44 / 28, 200),
+  garuda: (s) => finale(s, 'garuda', feather, .15, 48 / 18, 160),
+  naga: (s) => finale(s, 'naga', drop, .13, 1.5, 0),
+  pamor: (s) => finale(s, 'pamor', cut, .28, .12, 0),
 }
