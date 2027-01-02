@@ -7,8 +7,9 @@ import { viteSingleFile } from 'vite-plugin-singlefile'
 const demo = !!process.env.VITE_OFFLINE
 
 export default defineConfig({
+  define: { __VERSI__: JSON.stringify((process.env.RENDER_GIT_COMMIT ?? process.env.GITHUB_SHA ?? 'lokal').slice(0, 7)) },
   base: demo ? './' : '/',
-  build: { outDir: demo ? 'dist/demo' : 'dist/web', emptyOutDir: true, chunkSizeWarningLimit: 900 },
+  build: { outDir: demo ? 'dist/demo' : 'dist/web', emptyOutDir: true, chunkSizeWarningLimit: 900, /* Dibaca src/server/errors.ts untuk menemukan baris kode yang rusak; tidak ikut ke APK. */ sourcemap: demo || process.env.VITE_SERVER_URL ? false : 'hidden' },
   server: { proxy: { '/api': 'http://localhost:8787', '/auth': 'http://localhost:8787', '/ws': { target: 'ws://localhost:8787', ws: true } } },
   plugins: [
     react(),
@@ -25,7 +26,7 @@ export default defineConfig({
         ],
       },
       // Tanpa kedua pengaturan ini, versi baru baru dipakai setelah semua tab ditutup. Pemuatan ulangnya diatur src/client/fresh.ts.
-      workbox: { importScripts: ['/notif.js'], skipWaiting: true, clientsClaim: true, globPatterns: ['**/*.{js,css,html,png,webp,woff2,bin}'], runtimeCaching: [{ urlPattern: /\/assets\/(lobi|tanding)-[^/]*\.mp3$/, handler: 'CacheFirst', options: { cacheName: 'musik', expiration: { maxEntries: 2 } } }, { urlPattern: /\/assets\/(jaka|rara)\.[^/]*\.mp3$/, handler: 'CacheFirst', options: { cacheName: 'suara', expiration: { maxEntries: 120 } } }], navigateFallbackDenylist: [/^\/api\//, /^\/auth\//, /^\/ws/, /^\/healthz/] },
+      workbox: { importScripts: ['/notif.js'], skipWaiting: true, clientsClaim: true, globPatterns: ['**/*.{js,css,html,png,webp,woff2,bin}'], runtimeCaching: [{ urlPattern: /\/assets\/(lobi|tanding)-[^/]*\.mp3$/, handler: 'CacheFirst', options: { cacheName: 'musik', expiration: { maxEntries: 2 } } }, { urlPattern: /\/assets\/(jaka|rara)\.[^/]*\.mp3$/, handler: 'CacheFirst', options: { cacheName: 'suara', expiration: { maxEntries: 120 } } }], navigateFallbackDenylist: [/^\/api\//, /^\/auth\//, /^\/ws/, /^\/healthz/, /^\/(privasi|syarat|hapus-akun|privacy|terms|delete-account)\/?$/] },
     }),
     ...(demo ? [viteSingleFile()] : []),
   ],

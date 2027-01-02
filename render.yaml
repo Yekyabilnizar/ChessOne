@@ -18,5 +18,9 @@ services:
       - { key: GOOGLE_CLIENT_SECRET, sync: false }
       - { key: FCM_SERVICE_ACCOUNT, sync: false }
       - { key: TOPUP_UJI, sync: false }
+      - { key: ADMIN_EMAIL, sync: false }
       - { key: MIDTRANS_SERVER_KEY, sync: false }
       - { key: MIDTRANS_LIVE, sync: false }
+      - { key: BACKUP_ENDPOINT, sync: false }
+      - { key: BACKUP_KEY_ID, sync: false }
+      - { key: BACKUP_SECRET, sync: false }

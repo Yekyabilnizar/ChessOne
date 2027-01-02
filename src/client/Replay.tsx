@@ -1,12 +1,14 @@
-import { tr } from './lang'
+import { nameOf, tr } from './lang'
 import { Chess } from 'chess.js'
 import { useEffect, useMemo, useState } from 'react'
+import { linkTo } from '../shared/tautan'
 import type { Color } from '../shared/progress'
 import type { SharedGame } from '../shared/protocol'
 import { Board } from './Board'
 import { native, serverUrl } from './env'
 import { replay, useMoveSound } from './Game'
 import { Jaka, type Mood } from './Jaka'
+import { ReportButton } from './Report'
 import { REASONS } from './Result'
 import { api, getState, setOf, toast, useStore } from './store'
 import { study } from './think'
@@ -25,18 +27,19 @@ async function find(key: string): Promise<SharedGame> {
     const w = g.color === 'w', me = s.profile?.name ?? tr`Kamu`
     return { id, mode: g.mode, white: w ? me : g.opponent.name, black: w ? g.opponent.name : me, winner: g.result === 'draw' ? null : (g.result === 'win') === w ? 'w' : 'b', reason: g.reason, moves: g.moves, at: g.at, you: g.color }
   }
-  return api<SharedGame>('GET', `/api/game?id=${encodeURIComponent(id)}&u=${encodeURIComponent(user ?? '')}`, undefined, 70000)
+  const far = await api<SharedGame>('GET', `/api/game?id=${encodeURIComponent(id)}&u=${encodeURIComponent(user ?? '')}`, undefined, 70000)
+  return { ...far, white: nameOf(far.white), black: nameOf(far.black) }
 }
 
 export function Replay({ id, onExit }: { id: string; onExit: () => void }) {
   const [game, setGame] = useState<SharedGame | null>(null), [fail, setFail] = useState('')
   useEffect(() => { setGame(null); setFail(''); find(id).then(setGame, (e) => setFail(e?.status ? e.message : tr`Pertandingan ini hanya bisa dibuka saat online.`)) }, [id])
-  if (game) return <Study key={id} g={game} link={serverUrl ? `${serverUrl}/#putar=${id}` : ''} onExit={onExit} />
+  if (game) return <Study key={id} g={game} link={serverUrl ? linkTo(serverUrl, 'putar', id) : ''} onExit={onExit} />
   return <main className="page"><div className="empty"><p>{fail || tr`Membuka pertandingan…`}</p><button type="button" className="btn plain" onClick={onExit}>{tr`Kembali`}</button></div></main>
 }
 
 function Study({ g, link, onExit }: { g: SharedGame; link: string; onExit: () => void }) {
-  const me = useStore().profile
+  const { profile: me, net } = useStore(), versus = me?.history.find((h) => h.id === g.id)?.versus
   const { moves } = useMemo(() => replay(g.moves), [g])
   const [ply, setPly] = useState(0), [flip, setFlip] = useState(g.you === 'b'), [auto, setAuto] = useState(false)
   const [spots, setSpots] = useState<Spot[]>([]), [run, setRun] = useState(false)
@@ -117,6 +120,7 @@ function Study({ g, link, onExit }: { g: SharedGame; link: string; onExit: () =>
         </div>
         <p className="fine">{tr`${g.winner ? tr`${g.winner === 'w' ? tr`Putih` : tr`Hitam`} menang` : tr`Seri`}, ${REASONS[g.reason]}. ${Math.ceil(moves.length / 2)} langkah.`}</p>
         <div className="row">{link && <button type="button" className="btn plain" onClick={share}><Icon n="share" />{tr`Bagikan`}</button>}<button type="button" className="btn plain" onClick={() => void copy(pgn(), tr`PGN disalin`)}><Icon n="copy" />{tr`Salin PGN`}</button></div>
+        {versus === 'player' && net === 'online' && <ReportButton who={{ game: g.id }} name={g.you === 'w' ? g.black : g.white} />}
       </aside>
     </main>
   )

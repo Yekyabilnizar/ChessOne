@@ -13,7 +13,7 @@ import { trade } from './purse'
 import { attempt } from './social'
 import { play } from './sound'
 import { api, sync, update, useStore } from './store'
-import { Bar, Icon, Medal, Modal, Rank } from './ui'
+import { Bar, Icon, Info, Medal, Modal, Rank } from './ui'
 
 /** Tanggal musim selalu menurut WIB, sama dengan jam bergantinya. */
 const date = new Intl.DateTimeFormat(locale, { day: 'numeric', month: 'long', year: 'numeric', timeZone: 'Asia/Jakarta' })
@@ -24,7 +24,7 @@ function useSeason() {
   const [now, setNow] = useState(Date.now)
   useEffect(() => { const t = setInterval(() => setNow(Date.now()), 20000); return () => clearInterval(t) }, [])
   const s = seasonAt(now), left = s.end - now, d = Math.floor(left / 864e5), h = Math.floor(left / 36e5)
-  return { ...s, soon: d < 7, left: d > 0 ? tr`${d} hari lagi` : h > 0 ? tr`${h} jam lagi` : tr`${Math.max(1, Math.ceil(left / 6e4))} menit lagi` }
+  return { ...s, soon: d < 7, short: d > 0 ? tr`${d} hari` : h > 0 ? tr`${h} jam` : tr`${Math.max(1, Math.ceil(left / 6e4))} menit`, left: d > 0 ? tr`${d} hari lagi` : h > 0 ? tr`${h} jam lagi` : tr`${Math.max(1, Math.ceil(left / 6e4))} menit lagi` }
 }
 /** Dipasang sekali di App: memuat ulang profil begitu musimnya berganti, karena CP diatur ulang oleh server. */
 export function useSeasonSync() {
@@ -39,7 +39,7 @@ export function useSeasonSync() {
 /** Tanda kecil musim yang sedang berjalan, menuju halamannya. */
 export function SeasonChip({ onClick }: { onClick?: () => void }) {
   const s = useSeason()
-  return <a className={`musim-chip ${s.soon ? 'segera' : ''}`} href="#musim" onClick={onClick}><img src={artUrl(`bingkai-musim-${themeOf(s.no).id}`)} alt="" draggable={false} /><b>{seasonName(s.no)}</b><small>{s.left}</small><Icon n="right" /></a>
+  return <a className={`musim-chip ${s.soon ? 'segera' : ''}`} href="#musim" onClick={onClick}><img src={artUrl(`bingkai-musim-${themeOf(s.no).id}`)} alt="" draggable={false} /><b>{seasonName(s.no)}</b><small><Icon n="clock" />{s.short}</small></a>
 }
 /** Lambang rank di dalam bingkai musim. */
 const Crest = ({ no, tier }: { no: number; tier: number }) => <span className="musim-crest"><Rank tier={tier} live /><img src={artUrl(`bingkai-${prizeAt(no, tier).frames.at(-1)?.id ?? `musim-${themeOf(no).id}`}`)} alt="" draggable={false} /></span>
@@ -63,7 +63,7 @@ export function SeasonPage({ onRanked }: { onRanked: () => void }) {
     <div className="page koleksi musim">
       <header className="hero kol-top">
         <div>
-          <a className="back" href="#main"><Icon n="left" />{tr`Lobi`}</a>
+          <a className="back" href="#main" aria-label={tr`Lobi`} title={tr`Lobi`}><Icon n="left" /></a>
           <h1>{seasonName(s.no)}</h1>
           <p>{tr`Musim ${s.no}, ${date.format(s.start)} sampai ${date.format(s.end - 1)}`}</p>
           <div className="kol-points"><b>{s.left}</b></div>
@@ -77,7 +77,7 @@ export function SeasonPage({ onRanked }: { onRanked: () => void }) {
       <PassBand />
 
       <section>
-        <header className="bar-head"><h2>{tr`Hadiah musim ini`}</h2><p>{tr`Mengikuti rank tertinggi yang kamu capai di musim ini, walau CP-mu turun lagi setelahnya.`}</p></header>
+        <header className="bar-head"><h2>{tr`Hadiah musim ini`}</h2><Info>{tr`Mengikuti rank tertinggi yang kamu capai di musim ini, walau CP-mu turun lagi setelahnya.`}</Info></header>
         <ol className="tangga" ref={rail}>{TIERS.map((t, i) => {
           const g = prizeAt(s.no, i), f = g.frames.at(-1), now = i === tier && me.games > 0, done = i < tier && me.games > 0
           return (
@@ -101,7 +101,7 @@ export function SeasonPage({ onRanked }: { onRanked: () => void }) {
       </section>
 
       <section>
-        <header className="bar-head"><h2>{champ?.no ? tr`Juara ${seasonName(champ.no)}` : tr`Juara musim lalu`}</h2><p>{tr`Sepuluh pemain dengan CP tertinggi saat musim berakhir.`}</p></header>
+        <header className="bar-head"><h2>{champ?.no ? tr`Juara ${seasonName(champ.no)}` : tr`Juara musim lalu`}</h2><Info>{tr`Sepuluh pemain dengan CP tertinggi saat musim berakhir.`}</Info></header>
         {net !== 'online' ? <Offline what={tr`Peringkat`} /> : !champ?.top.length ? <p className="empty">{champ ? tr`Belum ada musim yang selesai. Nama pertama di sini bisa jadi namamu.` : tr`Sebentar.`}</p>
           : <ol className="people ranked-list" style={{ counterReset: 'n 0' }}>{champ.top.map((c) => <Person key={c.id} c={c}><strong>{num(c.final)}<small> CP</small></strong></Person>)}</ol>}
       </section>

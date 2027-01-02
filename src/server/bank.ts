@@ -9,7 +9,10 @@ import { seasonAt, seasonOf } from '../shared/season'
 import { prizeOf } from '../shared/musim'
 import { chapterDone, CHAPTERS } from '../shared/lessons'
 import type { Profile } from '../shared/progress'
+import { ADJUST_MAX, REASON_MAX, REASON_MIN } from '../shared/admin'
+import { logAdmin } from './admin'
 import type { Db, Query } from './db'
+import { REWARD_KEYS } from './erase'
 import type { PayStatus } from './midtrans'
 
 export const BANK_SCHEMA = [
@@ -29,6 +32,8 @@ export const BANK_SCHEMA = [
      id text primary key, user_id text not null references users(id) on delete cascade, pack text not null, coin int not null, price int not null,
      status text not null default 'menunggu', created_at timestamptz not null default now(), paid_at timestamptz)`,
   `alter table orders add column if not exists url text`,
+  // Uang asli atau percobaan, supaya pendapatan di halaman admin tidak tercampur pesanan uji.
+  `alter table orders add column if not exists live boolean not null default false`,
   `create index if not exists orders_user on orders (user_id, created_at desc)`,
   `create table if not exists spins (
      id bigserial primary key, user_id text not null references users(id) on delete cascade, event text not null, item text not null, created_at timestamptz not null default now())`,
@@ -61,7 +66,7 @@ const INVITE_PLAY = `select count(*)::int as games, count(distinct (g.created_at
     and (g.record->>'versus' = 'bot' or exists (select 1 from games o where o.id = g.id and o.user_id <> g.user_id and not o.offline and o.user_id <> i.host
       and not exists (select 1 from invites s where s.host = i.host and s.friend = o.user_id)))`
 /** Kotak surat yang sama walau ditulis berbeda: bagian setelah tanda tambah, dan titik di Gmail, tidak membuat alamat baru. */
-const MAILBOX = (e: string) => `(case when ${e} ~ '@(gmail|googlemail)\\.com$' then replace(split_part(split_part(${e}, '@', 1), '+', 1), '.', '') || '@gmail.com' else split_part(split_part(${e}, '@', 1), '+', 1) || '@' || split_part(${e}, '@', 2) end)`
+export const MAILBOX = (e: string) => `(case when ${e} ~ '@(gmail|googlemail)\\.com$' then replace(split_part(split_part(${e}, '@', 1), '+', 1), '.', '') || '@gmail.com' else split_part(split_part(${e}, '@', 1), '+', 1) || '@' || split_part(${e}, '@', 2) end)`
 
 export class BankError extends Error {}
 
@@ -71,7 +76,7 @@ export interface BankOptions {
   /** `sandbox`: halaman bayar percobaan, khusus penguji. `live`: uang asli, untuk semua pemain. Kosong: penguji top up tanpa membayar. */
   pay?: 'sandbox' | 'live'
 }
-export interface Order { id: string; user: string; coin: number; price: number; status: PayStatus; url: string | null }
+export interface Order { id: string; /** null bila pemainnya sudah menghapus akun. */ user: string | null; coin: number; price: number; status: PayStatus; url: string | null }
 
 /** Semua uang dan barang. Setiap transaksi mengunci baris pemain lebih dulu, lalu mengubah saldo, barang, dan buku kas sekaligus. */
 export function createBank(db: Db, opts: BankOptions = {}) {
@@ -197,7 +202,8 @@ export function createBank(db: Db, opts: BankOptions = {}) {
         const [i] = await q(`select p.games, p.days from invites i, lateral (${INVITE_PLAY}) p where i.friend = $1 and i.state = 'jalan' and i.created_at > now() - make_interval(days => $2::int)`, [friend, INVITE.within])
         if (!i || me.guest) return null
         const [twin] = await q(`select 1 from users a join users b on b.id <> a.id and ${MAILBOX('b.email')} = ${MAILBOX('a.email')} where a.id = $1 limit 1`, [friend])
-        if (twin) { await q(`update invites set state = 'batal' where friend = $1`, [friend]); return null }
+        const [again] = await q(`select 1 from users u, lateral (values ${REWARD_KEYS('u')}) k(key) join rewarded r on r.key = k.key where u.id = $1 limit 1`, [friend])
+        if (twin || again) { await q(`update invites set state = 'batal' where friend = $1`, [friend]); return null }
         if (i.games < INVITE.games || i.days < INVITE.days) return null
         const [{ n }] = await q(`select count(*)::int as n from invites where host = $1 and host_paid and paid_at > now() - interval '30 days'`, [host]), hostPaid = n < INVITE.monthly
         await q(`update invites set state = 'lunas', host_paid = $2, paid_at = now() where friend = $1`, [friend, hostPaid])
@@ -263,13 +269,28 @@ export function createBank(db: Db, opts: BankOptions = {}) {
       return deal(q, out)
     }),
 
+    /* ---------- Admin ---------- */
+    /** Admin menambah atau mengurangi saldo seorang pemain. Alasannya wajib dan tersimpan di admin_log; di buku kas pemain hanya ada nomor catatannya. */
+    adjust: (admin: string, id: string, d: { coin: number; token: number }, why: string, ref: string): Promise<void> => db.tx(async (q) => {
+      const reason = why.trim().replace(/\s+/g, ' ')
+      if (![d.coin, d.token].every(Number.isInteger) || (!d.coin && !d.token)) throw new BankError('Jumlahnya harus bilangan bulat dan tidak nol')
+      if (Math.abs(d.coin) > ADJUST_MAX.coin || Math.abs(d.token) > ADJUST_MAX.token) throw new BankError('Jumlahnya melewati batas sekali ubah')
+      if (reason.length < REASON_MIN || reason.length > REASON_MAX) throw new BankError('Alasannya harus 5 sampai 200 karakter')
+      await lock(q, id, admin)
+      const no = await logAdmin(q, { admin, user: id, action: 'saldo', ...d, reason, ref })
+      if (!no) return
+      const [w] = await q('select coin, token from wallets where user_id = $1', [id])
+      if ((w?.coin ?? 0) + d.coin < 0 || (w?.token ?? 0) + d.token < 0) throw new BankError('Saldo pemain tidak cukup untuk dikurangi sebanyak itu')
+      await pay(q, id, d, 'admin', no)
+    }),
+
     /* ---------- Shop ---------- */
     /** Mencatat pesanan top up. Coin baru masuk lewat settleOrder, setelah pembayarannya terbukti. */
     async order(id: string, pack: string): Promise<Order> {
       const c = COIN_PACKS.find((x) => x.id === pack)
       if (!c) throw new BankError('Paket ini tidak tersedia')
       const order = randomUUID()
-      const [r] = await db.query('insert into orders (id, user_id, pack, coin, price) values ($1, $2, $3, $4, $5) returning *', [order, id, c.id, c.coin + c.bonus, c.price])
+      const [r] = await db.query('insert into orders (id, user_id, pack, coin, price, live) values ($1, $2, $3, $4, $5, $6) returning *', [order, id, c.id, c.coin + c.bonus, c.price, opts.pay === 'live'])
       return orderOf(r)
     },
     orderUrl: async (order: string, url: string) => { await db.query('update orders set url = $2 where id = $1', [order, url]) },
@@ -281,6 +302,8 @@ export function createBank(db: Db, opts: BankOptions = {}) {
     settleOrder: (order: string): Promise<Deal | null> => db.tx(async (q) => {
       const [o] = await q(`update orders set status = 'lunas', paid_at = now() where id = $1 and status <> 'lunas' returning user_id, coin, pack`, [order])
       if (!o) return null
+      // Dibayar setelah akunnya dihapus: tercatat lunas supaya dananya bisa dikembalikan, tetapi tidak ada saldo yang diisi.
+      if (!o.user_id) { console.error('Pembayaran masuk untuk akun yang sudah dihapus, pesanan', order); return null }
       const p = (await lock(q, o.user_id)).get(o.user_id)!
       await pay(q, o.user_id, { coin: o.coin }, 'topup', o.pack)
       return deal(q, p)

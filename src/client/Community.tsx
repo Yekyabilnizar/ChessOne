@@ -11,6 +11,7 @@ import { connect, send } from './net'
 import { NotifAsk } from './Notif'
 import { HistoryList, Offline } from './pages'
 import { MessagesTab } from './Pesan'
+import { ReportButton } from './Report'
 import { addFriend, attempt, removeFriend, useFriends } from './social'
 import { api, toast, useStore } from './store'
 import { Confirm, Emblem, Grade, Hero, Icon, Medal, Modal, Nama, Segments } from './ui'
@@ -183,6 +184,7 @@ export function PlayerLayer() {
       {v.club && <p className="club-line"><Crest n={v.club.crest} />{tr`Anggota klub`}{' '}<b>{v.club.name}</b></p>}
       {v.achievements.length > 0 && <div className="earned">{ACHIEVEMENTS.filter((a) => v.achievements.includes(a.id)).map((a) => <span key={a.id} className="badge on" title={a.name}><Emblem n={a.icon} /></span>)}</div>}
       {v.history.length > 0 && <><h3>{tr`Pertandingan terakhir`}</h3><HistoryList list={v.history.slice(0, 5)} user={v.card.id} onOpen={close} /></>}
+      {v.relation !== 'self' && net === 'online' && <ReportButton key={v.card.id} who={{ id: v.card.id }} name={v.card.name} />}
     </Modal>}
     {foe && <Modal title={tr`Tantang ${foe.name}`} onClose={() => setFoe(null)} className="small">
       <p>{tr`Pertandingan classic. Menaikkan XP, tidak mengubah Chess Point.`}</p>

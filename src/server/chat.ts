@@ -19,10 +19,11 @@ export const CHAT_SCHEMA = [
      user_id text not null references users(id) on delete cascade, target text not null references users(id) on delete cascade,
      created_at timestamptz not null default now(), primary key (user_id, target))`,
   'create index if not exists blocks_target on blocks (target)',
-  // Kabar sistem untuk satu pemain, misalnya item yang laku. `url` adalah halaman yang dibuka saat ditekan.
+  // Kabar sistem untuk satu pemain, misalnya item yang laku. `about` adalah pemain yang namanya disebut: kabarnya hilang bila akunnya dihapus. `url` adalah halaman yang dibuka saat ditekan.
   `create table if not exists notices (
      id bigint generated always as identity primary key, user_id text not null references users(id) on delete cascade,
-     body text not null, url text, created_at timestamptz not null default now())`,
+     about text references users(id) on delete cascade, body text not null, url text, created_at timestamptz not null default now())`,
+  'create index if not exists notices_about on notices (about)',
   'create index if not exists notices_user on notices (user_id, id desc)',
   // Kabar pembaruan untuk semua pemain. Waktunya adalah saat server pertama kali menjalankannya, bukan saat ditulis.
   'create table if not exists news (id text primary key, title jsonb not null, body jsonb not null, url text, created_at timestamptz not null default now())',
@@ -78,7 +79,7 @@ export function createChats(db: Db, cards: (ids: string[]) => Promise<Card[]>) {
       return cards((await db.query('select target from blocks where user_id = $1 order by created_at desc', [me])).map((r) => r.target))
     },
 
-    notify: (user: string, body: string, url: string | null = null) => db.query('insert into notices (user_id, body, url) select id, $2, $3 from users where id = $1', [user, body, url]),
+    notify: (user: string, body: string, url: string | null = null, about: string | null = null) => db.query('insert into notices (user_id, body, url, about) select id, $2, $3, (select id from users where id = $4) from users where id = $1', [user, body, url, about]),
     /** Kabar untuk pemain ini dan pembaruan sejak akunnya dibuat, yang terbaru lebih dulu. */
     async notices(me: string): Promise<{ list: Notice[]; unread: number }> {
       const rows = await db.query(`with me as (select u.created_at, coalesce(s.at, u.created_at) as seen from users u left join notice_seen s on s.user_id = u.id where u.id = $1)

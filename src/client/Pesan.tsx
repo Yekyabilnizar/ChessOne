@@ -5,6 +5,7 @@ import { fromServer, lang, locale, tr } from './lang'
 import { useLobby } from './net'
 import { NotifAsk } from './Notif'
 import { loadInbox, markSeen, unread, useInbox } from './inbox'
+import { ReportButton } from './Report'
 import { attempt, useFriends } from './social'
 import { api, toast } from './store'
 import { Confirm, Icon, Medal, Modal, Nama } from './ui'
@@ -144,6 +145,7 @@ function Talk({ id }: { id: string }) {
           <p className={`gelembung ${l.mine ? 'saya' : ''}`}>{l.text}<time dateTime={l.at}>{clock.format(d)}</time></p>
         </Fragment> })}
       </div>
+      {v.lines.some((l) => !l.mine) && <div className="lapor-baris"><ReportButton who={{ id }} name={v.card.name} /></div>}
       {v.open ? <form onSubmit={(e) => { e.preventDefault(); say() }}>
         <textarea rows={1} aria-label={tr`Tulis pesan`} placeholder={tr`Tulis pesan`} value={text} maxLength={CHAT_MAX} onChange={(e) => setText(e.target.value)}
           onKeyDown={(e) => { if (e.key === 'Enter' && !e.shiftKey && !e.nativeEvent.isComposing && matchMedia('(hover: hover)').matches) { e.preventDefault(); say() } }} />

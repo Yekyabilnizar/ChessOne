@@ -1,5 +1,6 @@
 import { tr } from './lang'
 import { useEffect, useRef, useState, type CSSProperties, type MouseEvent, type PointerEvent } from 'react'
+import { linkTo } from '../shared/tautan'
 import { mascotOf } from '../shared/progress'
 import { begin, choose, forced, go, HOME, KINDS, LAST, options, pause, ranking, roll, SIDES, sidesOf, span, type Kind, type Match } from '../shared/selingan'
 import { artUrl } from './art'
@@ -27,7 +28,7 @@ const keep = (kind: Kind, g: Saved | null) => { try { if (g) localStorage.setIte
 
 /** Mengundang teman ke meja lewat tautan atau kode. */
 function share(kind: Kind, code: string) {
-  const url = `${serverUrl}/#meja=${code}`, text = tr`Main ${tr(KINDS[kind].name)} denganku di ChessOne. Kode: ${code}`
+  const url = linkTo(serverUrl, kind, code), text = tr`Main ${tr(KINDS[kind].name)} denganku di ChessOne. Kode: ${code}`
   if (navigator.share && (native || matchMedia('(pointer: coarse)').matches)) navigator.share({ title: 'ChessOne', text, url }).catch(() => {})
   else navigator.clipboard.writeText(`${text} ${url}`).then(() => toast(tr`Undangan disalin. Tempel di chat temanmu.`), () => toast(tr`Tidak bisa menyalin. Salin kodenya manual.`))
 }
@@ -48,7 +49,7 @@ export function SelinganSheet({ kind, onClose, onLocal }: { kind: Kind; onClose:
           : <button type="button" className="btn gold wide" onClick={() => onLocal({ kind, way: way as 'bot' | 'duo', seats: size, pawns })}>{tr`Mulai`}</button>}
         {way === 'friend' && <form onSubmit={(e) => { e.preventDefault(); connect(); send({ t: 'sit', code }); onClose() }}>
           <label htmlFor="meja">{tr`Punya kode dari teman?`}</label>
-          <div className="join"><input id="meja" className="code" placeholder="ABCDE" autoCapitalize="characters" autoComplete="off" value={code} onChange={(e) => setCode((/meja=(\w{5})/i.exec(e.target.value)?.[1] ?? e.target.value.replace(/[^a-z0-9]/gi, '').slice(0, 5)).toUpperCase())} /><button type="submit" className="btn plain" disabled={code.length !== 5}>{tr`Gabung`}</button></div>
+          <div className="join"><input id="meja" className="code" placeholder="ABCDE" autoCapitalize="characters" autoComplete="off" value={code} onChange={(e) => setCode((/(?:meja=|\/(?:ludo|ular)\/)(\w{5})/i.exec(e.target.value)?.[1] ?? e.target.value.replace(/[^a-z0-9]/gi, '').slice(0, 5)).toUpperCase())} /><button type="submit" className="btn plain" disabled={code.length !== 5}>{tr`Gabung`}</button></div>
         </form>}
       </>}
       <details className="sl-rules"><summary>{tr`Cara main`}</summary><Rules kind={kind} /></details>
@@ -171,8 +172,8 @@ function Table(p: Play) {
         </div>
         <div className="sl-log"><h2>{tr`Jalannya permainan`}</h2><ol>{log.map((l) => <li key={l.id} className={l.good ? 'good' : ''}><i>{l.die}</i><b><span className={`sl-nama n${sides[l.seat]}`}>{p.chairs[l.seat].name}</span></b><span>{l.text}</span></li>)}</ol></div>
         <div className="actions">
-          {over ? <Act icon="cup" onClick={() => setCard(true)}>{tr`Lihat hasil`}</Act> : <Act icon="bulb" onClick={() => setRules(true)}>{tr`Cara main`}</Act>}
-          <Act icon="exit" onClick={p.onExit}>{tr`Keluar`}</Act>
+          {over ? <Act icon="cup" onClick={() => setCard(true)} label={tr`Lihat hasil`} /> : <Act icon="bulb" onClick={() => setRules(true)} label={tr`Cara main`} />}
+          <Act icon="exit" onClick={p.onExit} label={tr`Keluar`} />
         </div>
       </aside>
       {rules && <Modal title={tr(KINDS[m.kind].name)} onClose={() => setRules(false)}><Rules kind={m.kind} /></Modal>}

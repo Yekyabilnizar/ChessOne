@@ -27,10 +27,10 @@ export function createCups(store: Store, table: () => Table, call?: Pick<Push, '
     const r = await store.editCup(id, (s, owner) => { before = s.status; rounds = s.rounds.length; return fn(s, owner) })
     if (!r) throw new CupError('Turnamen ini sudah tidak ada')
     const s = r.state, done = s.status === 'selesai' && before !== 'selesai'
-    if (done && s.champion && s.players.length >= 4) await store.edit(s.champion, (p) => applyCup(p, new Date().toISOString()))
+    if (done && s.champion && s.players.length >= 4 && (await store.get(s.champion))) await store.edit(s.champion, (p) => applyCup(p, new Date().toISOString()))
     const [champ] = done && s.champion ? await store.cards([s.champion]) : []
     const text = done ? `${s.rules.name} selesai. Juaranya ${champ?.name ?? 'belum ada'}.` : s.rounds.length > rounds ? `${s.rules.name}: ronde ${s.rounds.length} dimulai` : s.status === 'batal' && before !== 'batal' ? `${s.rules.name} dibatalkan panitia` : undefined
-    if (text) await Promise.all(s.players.map((p) => store.chats.notify(p, text, `#turnamen=${id}`))).catch((e) => console.error('Kabar turnamen gagal disimpan:', e))
+    if (text) await Promise.all(s.players.map((p) => store.chats.notify(p, text, `#turnamen=${id}`, done ? s.champion : null))).catch((e) => console.error('Kabar turnamen gagal disimpan:', e))
     for (const p of s.players) table().tell(p, { t: 'cup', id, ...(text && { text }) })
     if (call && s.status === 'jalan' && s.rounds.length > rounds) void callRound(id, s).catch((e) => console.error('Notifikasi ronde gagal:', e))
     return r
@@ -84,6 +84,10 @@ export function createCups(store: Store, table: () => Table, call?: Pick<Push, '
         if (s.status === 'buka') s.players = s.players.filter((x) => x !== who)
         else if (s.status === 'jalan' && !s.gone.includes(who)) { s.gone.push(who); advance(s, Date.now()) }
       })
+    },
+    /** Akunnya akan dihapus: turnamennya yang belum mulai dibatalkan, dan dia mundur dari yang lain. */
+    async quit(me: string) {
+      for (const c of await store.cupsOf(me)) await (c.hosted && c.open ? api.cancel(c.id, me) : api.drop(c.id, me, me))
     },
     start: async (id: string, me: string) => start(id, (await get(id)).state, me),
     async cancel(id: string, me: string) {

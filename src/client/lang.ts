@@ -2,7 +2,7 @@ import { BOT_LEVELS } from '../shared/engine'
 import { COLLECTION, EVENTS, GIFTS, KEEPS, MISSIONS } from '../shared/economy'
 import { PASS_GIFTS, PASSES } from '../shared/pass'
 import { THEMES } from '../shared/season'
-import { ACHIEVEMENTS, FRAMES, MASCOTS, RARITIES, SCENES, SUITS, TIERS } from '../shared/progress'
+import { ACHIEVEMENTS, FRAMES, GONE, MASCOTS, RARITIES, SCENES, SUITS, TIERS } from '../shared/progress'
 import { SEASON_FRAMES, TITLE_WORD } from '../shared/musim'
 import { CUP_WINDOWS, FORMATS } from '../shared/tourney'
 import { EN, EN_RARITIES } from './en'
@@ -26,6 +26,9 @@ export function tr(s: TemplateStringsArray | string, ...v: unknown[]): string {
   if (key in VOICED) heard.set(out, { key, v })
   return out
 }
+
+/** Nama pemain apa adanya, kecuali pengganti nama akun yang sudah dihapus. */
+export const nameOf = (name: string) => (name === GONE ? tr`Pemain terhapus` : name)
 
 /** Pesan dari server selalu berbahasa Indonesia dan bisa berisi nama, jadi dicocokkan dengan pola di kamus. */
 let patterns: [RegExp, string][] | null = null
