@@ -13,7 +13,12 @@ const shot = (name) => writeFileSync(`${dir}/${String(++shots).padStart(2, '0')}
 async function until(what, f, seconds = 60) {
   for (let t = Date.now(), last; ; await sleep(1000)) {
     try { const v = await f(); if (v) { console.log('ok:', what); return v } } catch (e) { last = e }
-    if (Date.now() - t > seconds * 1000) { shot('gagal'); throw new Error(`Tidak terjadi: ${what}`, { cause: last }) }
+    if (Date.now() - t > seconds * 1000) {
+      shot('gagal')
+      console.log('Layar terakhir:', adb('shell', 'dumpsys', 'window').match(/mCurrentFocus=.*/)?.[0], '|', await dialog().catch(String))
+      console.log(adb('logcat', '-d').split('\n').filter((l) => /Capacitor|PackageInstaller|pembaruan|AndroidRuntime/i.test(l)).slice(-40).join('\n'))
+      throw new Error(`Tidak terjadi: ${what}`, { cause: last })
+    }
   }
 }
 
