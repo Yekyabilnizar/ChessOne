@@ -9,6 +9,8 @@ import { seasonAt, seasonOf } from '../shared/season'
 import { prizeOf } from '../shared/musim'
 import { chapterDone, CHAPTERS } from '../shared/lessons'
 import type { Profile } from '../shared/progress'
+import { ADJUST_MAX, REASON_MAX, REASON_MIN } from '../shared/admin'
+import { logAdmin } from './admin'
 import type { Db, Query } from './db'
 import type { PayStatus } from './midtrans'
 
@@ -29,6 +31,8 @@ export const BANK_SCHEMA = [
      id text primary key, user_id text not null references users(id) on delete cascade, pack text not null, coin int not null, price int not null,
      status text not null default 'menunggu', created_at timestamptz not null default now(), paid_at timestamptz)`,
   `alter table orders add column if not exists url text`,
+  // Uang asli atau percobaan, supaya pendapatan di halaman admin tidak tercampur pesanan uji.
+  `alter table orders add column if not exists live boolean not null default false`,
   `create index if not exists orders_user on orders (user_id, created_at desc)`,
   `create table if not exists spins (
      id bigserial primary key, user_id text not null references users(id) on delete cascade, event text not null, item text not null, created_at timestamptz not null default now())`,
@@ -263,13 +267,28 @@ export function createBank(db: Db, opts: BankOptions = {}) {
       return deal(q, out)
     }),
 
+    /* ---------- Admin ---------- */
+    /** Admin menambah atau mengurangi saldo seorang pemain. Alasannya wajib dan tersimpan di admin_log; di buku kas pemain hanya ada nomor catatannya. */
+    adjust: (admin: string, id: string, d: { coin: number; token: number }, why: string, ref: string): Promise<void> => db.tx(async (q) => {
+      const reason = why.trim().replace(/\s+/g, ' ')
+      if (![d.coin, d.token].every(Number.isInteger) || (!d.coin && !d.token)) throw new BankError('Jumlahnya harus bilangan bulat dan tidak nol')
+      if (Math.abs(d.coin) > ADJUST_MAX.coin || Math.abs(d.token) > ADJUST_MAX.token) throw new BankError('Jumlahnya melewati batas sekali ubah')
+      if (reason.length < REASON_MIN || reason.length > REASON_MAX) throw new BankError('Alasannya harus 5 sampai 200 karakter')
+      await lock(q, id, admin)
+      const no = await logAdmin(q, { admin, user: id, action: 'saldo', ...d, reason, ref })
+      if (!no) return
+      const [w] = await q('select coin, token from wallets where user_id = $1', [id])
+      if ((w?.coin ?? 0) + d.coin < 0 || (w?.token ?? 0) + d.token < 0) throw new BankError('Saldo pemain tidak cukup untuk dikurangi sebanyak itu')
+      await pay(q, id, d, 'admin', no)
+    }),
+
     /* ---------- Shop ---------- */
     /** Mencatat pesanan top up. Coin baru masuk lewat settleOrder, setelah pembayarannya terbukti. */
     async order(id: string, pack: string): Promise<Order> {
       const c = COIN_PACKS.find((x) => x.id === pack)
       if (!c) throw new BankError('Paket ini tidak tersedia')
       const order = randomUUID()
-      const [r] = await db.query('insert into orders (id, user_id, pack, coin, price) values ($1, $2, $3, $4, $5) returning *', [order, id, c.id, c.coin + c.bonus, c.price])
+      const [r] = await db.query('insert into orders (id, user_id, pack, coin, price, live) values ($1, $2, $3, $4, $5, $6) returning *', [order, id, c.id, c.coin + c.bonus, c.price, opts.pay === 'live'])
       return orderOf(r)
     },
     orderUrl: async (order: string, url: string) => { await db.query('update orders set url = $2 where id = $1', [order, url]) },

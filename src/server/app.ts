@@ -10,6 +10,7 @@ import { applyLesson, lessonOf, lessonSolved } from '../shared/lessons'
 import { dailyPuzzle, puzzleSolved } from '../shared/puzzles'
 import { ACCESS, CUP_MINUTES, CUP_SIZES, CUP_WINDOWS, FORMATS, type Access, type CupRules, type Format } from '../shared/tourney'
 import { eventsNow, INVITE, type OrderView } from '../shared/economy'
+import { PLAYER_SORTS, type AdminSummary, type OrderStatus } from '../shared/admin'
 import { BankError, type Order } from './bank'
 import { createBot } from './bot'
 import { createCups, CupError } from './cups'
@@ -26,7 +27,7 @@ const MIME: Record<string, string> = {
 }
 const APP_SCHEME = 'chessone://auth'
 
-export interface AppOptions { store: Store; webDir: string; publicUrl: string; google: GoogleConfig | null; midtrans?: MidtransConfig | null; /** Alamat layanan pengirim kode email. */ emailUrl?: string; trustProxy?: boolean; hub?: HubOptions; push?: Push | null; /** Hosting yang tertidur saat sepi: server membuka alamatnya sendiri selama ada jadwal turnamen yang dekat. */ naps?: boolean }
+export interface AppOptions { store: Store; webDir: string; publicUrl: string; google: GoogleConfig | null; midtrans?: MidtransConfig | null; /** Alamat layanan pengirim kode email. */ emailUrl?: string; /** Email akun yang boleh membuka halaman admin. */ admins?: string[]; trustProxy?: boolean; hub?: HubOptions; push?: Push | null; /** Hosting yang tertidur saat sepi: server membuka alamatnya sendiri selama ada jadwal turnamen yang dekat. */ naps?: boolean }
 
 class HttpError extends Error { constructor(readonly status: number, message: string) { super(message) } }
 
@@ -398,6 +399,58 @@ export function createApp(o: AppOptions) {
     const { sold, ...deal } = await bank.buy(me.id, idOf(b.id), Number(b.price), ref())
     hub.tell(sold.to, { t: 'wallet', text: `Itemmu di Market laku. Kamu menerima ${sold.net} Token One.` })
     return deal
+  })
+
+  /* Halaman admin. Setiap permintaan diperiksa di sini; akun lain mendapat jawaban yang sama dengan alamat yang tidak ada. */
+  const admins = (o.admins ?? []).map((e) => e.trim().toLowerCase()).filter(Boolean)
+  const isAdmin = (p: Profile) => !p.guest && !!p.email && admins.includes(p.email.toLowerCase())
+  const admin = async (req: IncomingMessage): Promise<Profile> => {
+    const t = tokenOf(req), me = t ? await store.byToken(t) : null
+    if (!me || !isAdmin(me)) throw new HttpError(404, 'Tidak ditemukan')
+    limit(`admin:${me.id}`, 240, 60e3)
+    return me
+  }
+  const adminRoute = (route: `${'GET' | 'POST'} ${string}`, run: (me: Profile, q: URLSearchParams, b: Record<string, unknown>) => Promise<unknown>) => {
+    const [method, path] = route.split(' ')
+    routes[`${method} /api/admin/${path}`] = async (req, q) => {
+      const me = await admin(req)
+      return run(me, q, method === 'POST' ? await body(req) : {})
+    }
+  }
+  const pageOf = (q: URLSearchParams) => Math.min(10000, Math.max(0, Math.trunc(Number(q.get('page'))) || 0))
+  /** Dipakai aplikasi untuk menampilkan tautan admin di Profil. */
+  routes['GET /api/admin/me'] = async (req) => ({ admin: isAdmin(await auth(req)) })
+  adminRoute('GET summary', async () => {
+    const s = await store.desk.summary()
+    return { ...s, players: { ...s.players, online: hub.online() }, pay: !o.midtrans ? 'tutup' : o.midtrans.live ? 'live' : 'sandbox' } satisfies AdminSummary
+  })
+  adminRoute('GET players', (_me, q) => store.desk.players((q.get('q') ?? '').trim().slice(0, 120), PLAYER_SORTS.find((s) => s === q.get('sort')) ?? 'baru', pageOf(q)))
+  adminRoute('GET player', async (_me, q) => {
+    const p = await store.desk.player(idOf(q.get('id')))
+    if (!p) throw new HttpError(404, 'Pemain tidak ditemukan')
+    return p
+  })
+  adminRoute('GET ledger', (_me, q) => store.desk.ledger(idOf(q.get('id')), pageOf(q)))
+  adminRoute('GET orders', (_me, q) => store.desk.orders({ user: q.get('id') ? idOf(q.get('id')) : '', status: (['menunggu', 'lunas', 'batal'] as OrderStatus[]).find((s) => s === q.get('status')) ?? '' }, pageOf(q)))
+  adminRoute('GET log', (_me, q) => store.desk.log(pageOf(q)))
+  adminRoute('POST email', async (me, _q, b) => ({ email: await store.desk.email(me.id, idOf(b.id)) }))
+  adminRoute('POST adjust', async (me, _q, b) => {
+    const id = idOf(b.id)
+    await bank.adjust(me.id, id, { coin: Number(b.coin ?? 0), token: Number(b.token ?? 0) }, String(b.reason ?? ''), idOf(b.ref))
+    hub.tell(id, { t: 'wallet', text: 'Saldomu disesuaikan oleh admin ChessOne. Lihat Riwayat saldo di Shop.' })
+    return store.desk.player(id)
+  })
+  // Coin hanya masuk bila Midtrans sendiri menyatakan lunas, sama seperti saat pemain membuka Shop.
+  adminRoute('POST order', async (me, _q, b) => {
+    const x = await bank.findOrder(idOf(b.id))
+    if (!x) throw new HttpError(404, 'Pesanan tidak ditemukan')
+    if (!till) throw new HttpError(503, 'Midtrans belum tersambung di server ini')
+    const { status, fresh } = await checkOrder(x)
+    if (fresh) {
+      await store.desk.note({ admin: me.id, user: x.user, action: 'pesanan', coin: x.coin, reason: `Pesanan ${x.id} sudah lunas di Midtrans` })
+      hub.tell(x.user, { t: 'wallet', text: `Pembayaran diterima. ${x.coin} Coin One masuk ke saldomu.` })
+    }
+    return { status, fresh }
   })
 
   const redirect = (res: ServerResponse, to: string) => { res.writeHead(302, { location: to, 'cache-control': 'no-store' }); res.end() }
