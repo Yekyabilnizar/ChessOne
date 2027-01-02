@@ -6,7 +6,7 @@ import { KEEPS } from '../shared/economy'
 import { CLASSIC_MINUTES, CLUB_LIMIT, CRESTS, type Club, type ClubRow, type Clubs, type PlayerView, type Ranks, type Status } from '../shared/protocol'
 import { CupsTab } from './Cups'
 import { artUrl } from './art'
-import { native, serverUrl } from './env'
+import { InvitedBy, InviteTile, useInvites } from './Ajak'
 import { connect, send } from './net'
 import { NotifAsk } from './Notif'
 import { HistoryList, Offline } from './pages'
@@ -51,19 +51,15 @@ let challenge: (c: { id: string; name: string }) => void = () => {}
 
 /* ---------- Teman ---------- */
 function FriendsTab() {
-  const data = useFriends()
+  const data = useFriends(), [invites, reload] = useInvites()
   const [code, setCode] = useState(''), [busy, setBusy] = useState(false)
   if (!data) return <p className="empty">{tr`Memuat teman…`}</p>
   const order: Status[] = ['online', 'playing', 'offline']
   const list = [...data.friends].sort((a, b) => order.indexOf(a.status) - order.indexOf(b.status))
-  const invite = () => {
-    const text = tr`Tambahkan aku di ChessOne dengan kode ${data.code}: ${serverUrl}`
-    if (navigator.share && (native || matchMedia('(pointer: coarse)').matches)) navigator.share({ text }).catch(() => {})
-    else navigator.clipboard.writeText(text).then(() => toast(tr`Ajakan disalin`), () => toast(tr`Kode temanmu ${data.code}`))
-  }
   return (
     <div className="two">
       <section>
+        {invites?.mine && <InvitedBy r={invites.mine} />}
         <NotifAsk kind="challenge" text={tr`Mau dikabari saat teman menantangmu?`} />
         {data.incoming.length > 0 && <><h2>{tr`Ingin berteman`}</h2><ul className="people">{data.incoming.map((c) => <Person key={c.id} c={c}><button type="button" className="btn gold slim" onClick={() => void addFriend({ id: c.id })}>{tr`Terima`}</button><button type="button" className="round" aria-label={tr`Tolak ${c.name}`} onClick={() => void removeFriend(c.id)}><Icon n="close" /></button></Person>)}</ul></>}
         <h2>{tr`Temanmu${list.length > 0 && `, ${list.length}`}`}</h2>
@@ -71,9 +67,8 @@ function FriendsTab() {
         {data.outgoing.length > 0 && <><h2>{tr`Menunggu jawaban`}</h2><ul className="people">{data.outgoing.map((c) => <Person key={c.id} c={c}><button type="button" className="btn ghost slim" onClick={() => void removeFriend(c.id)}>{tr`Batalkan`}</button></Person>)}</ul></>}
       </section>
       <aside className="tile">
-        <h2>{tr`Kode temanmu`}</h2><output>{data.code}</output>
-        <button type="button" className="btn gold wide" onClick={invite}><Icon n="share" />{tr`Bagikan ajakan`}</button>
-        <form onSubmit={(e) => { e.preventDefault(); setBusy(true); void addFriend({ code }).then((ok) => { setBusy(false); if (ok) { setCode(''); toast(tr`Permintaan terkirim`) } }) }}>
+        <InviteTile code={data.code} v={invites} />
+        <form onSubmit={(e) => { e.preventDefault(); setBusy(true); void addFriend({ code }).then((ok) => { setBusy(false); if (ok) { setCode(''); toast(tr`Permintaan terkirim`); reload() } }) }}>
           <label htmlFor="fcode">{tr`Punya kode dari teman?`}</label>
           <div className="join"><input id="fcode" className="code" placeholder="ABC234" maxLength={6} autoCapitalize="characters" autoComplete="off" value={code} onChange={(e) => setCode(e.target.value.toUpperCase())} /><button type="submit" className="btn plain" disabled={busy || code.trim().length !== 6}>{tr`Tambah`}</button></div>
         </form>

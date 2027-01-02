@@ -9,7 +9,7 @@ import { CRESTS, type Club, type Clubs, type Friends, type PlayerView, type Rela
 import { applyLesson, lessonOf, lessonSolved } from '../shared/lessons'
 import { dailyPuzzle, puzzleSolved } from '../shared/puzzles'
 import { ACCESS, CUP_MINUTES, CUP_SIZES, CUP_WINDOWS, FORMATS, type Access, type CupRules, type Format } from '../shared/tourney'
-import { eventsNow, type OrderView } from '../shared/economy'
+import { eventsNow, INVITE, type OrderView } from '../shared/economy'
 import { BankError, type Order } from './bank'
 import { createBot } from './bot'
 import { createCups, CupError } from './cups'
@@ -38,7 +38,16 @@ export function createApp(o: AppOptions) {
   const till = o.midtrans ? createMidtrans(o.midtrans, `${publicUrl}/api/midtrans`) : null
   const bot = createBot()
   const cups = createCups(store, () => hub, o.push ?? undefined)
-  const hub = createHub(store, bot, { ...o.hub, onCup: cups.done, call: o.push ?? undefined })
+  const hub = createHub(store, bot, { ...o.hub, onCup: cups.done, call: o.push ?? undefined, onPlayed: (id) => void reward(id) })
+  /** Membayar hadiah ajak teman bila syaratnya baru saja lengkap, lalu mengabari keduanya. */
+  const reward = async (id: string) => {
+    try {
+      const r = await store.bank.settleInvite(id)
+      if (!r) return
+      hub.tell(id, { t: 'wallet', text: `Syarat ajakan selesai. ${INVITE.token} Token One masuk ke saldomu.` })
+      if (r.hostPaid) hub.tell(r.host, { t: 'wallet', text: `${r.name} menyelesaikan syarat ajakanmu. ${INVITE.token} Token One masuk ke saldomu.` })
+    } catch (e) { console.error('Hadiah ajak teman gagal diperiksa:', e) }
+  }
   const watch = setInterval(() => {
     void cups.tick().catch((e) => console.error('Turnamen gagal diperiksa:', e))
     void store.turn().catch((e) => console.error('Musim gagal diganti:', e))
@@ -137,7 +146,9 @@ export function createApp(o: AppOptions) {
       if (!email || code.length !== 6) throw new HttpError(400, 'Kodenya terdiri dari 6 angka')
       limit(`otp:${ipOf(req)}`, 40, 1800e3); limit(`otp:${email}`, 15, 1800e3)
       const t = tokenOf(req)
-      return store.email(await mail.check(email, code), t ? await store.byToken(t) : null)
+      const out = await store.email(await mail.check(email, code), t ? await store.byToken(t) : null)
+      await reward(out.profile.id)
+      return out
     },
     'POST /api/auth/exchange': async (req) => {
       limit(`exchange:${ipOf(req)}`, 30, 600e3)
@@ -146,7 +157,9 @@ export function createApp(o: AppOptions) {
       if (!who) throw new HttpError(400, 'Login Google sudah kedaluwarsa. Silakan coba lagi.')
       const t = tokenOf(req)
       const current = t ? await store.byToken(t) : null
-      return store.google(who.sub, cleanName([...who.name].slice(0, 16).join('')) ?? 'Pecatur', current)
+      const out = await store.google(who.sub, cleanName([...who.name].slice(0, 16).join('')) ?? 'Pecatur', current)
+      await reward(out.profile.id)
+      return out
     },
     'POST /api/auth/logout': async (req) => { const t = tokenOf(req); if (t) await store.logout(t); return {} },
     'GET /api/me': async (req) => auth(req),
@@ -204,8 +217,22 @@ export function createApp(o: AppOptions) {
       if (id === me.id) throw new HttpError(400, 'Itu kodemu sendiri. Bagikan ke temanmu.')
       const out = await store.addFriend(me.id, id)
       if (out === 'full') throw new HttpError(400, 'Daftar temanmu sudah penuh')
+      // Pemain baru yang memasukkan kode temannya sendiri, misalnya di aplikasi Android, juga dihitung diajak.
+      if (b.code !== undefined) await store.bank.invite(me.id, id)
       hub.nudge(id, out === 'friend' ? `${me.name} sekarang temanmu` : `${me.name} ingin berteman`)
       return friendsOf(me)
+    },
+    'GET /api/invites': async (req) => { const me = await auth(req); await reward(me.id); return store.bank.invites(me.id) },
+    /** Pemain membuka tautan ajakan: dicatat bila akunnya baru, dan permintaan berteman ikut dikirim. */
+    'POST /api/invites': async (req) => {
+      const me = await auth(req)
+      limit(`friend:${me.id}`, 30, 600e3)
+      const id = await store.byCode(String((await body(req)).code).trim().toUpperCase()), host = id && (await store.get(id))
+      if (!host) throw new HttpError(404, 'Pemain tidak ditemukan. Periksa lagi kodenya.')
+      if (host.id === me.id) throw new HttpError(400, 'Itu kodemu sendiri. Bagikan ke temanmu.')
+      const counted = await store.bank.invite(me.id, host.id), before = await store.relation(me.id, host.id)
+      if (before === 'none' || before === 'incoming') { const out = await store.addFriend(me.id, host.id); if (out !== 'full') hub.nudge(host.id, out === 'friend' ? `${me.name} sekarang temanmu` : `${me.name} ingin berteman`) }
+      return { counted, name: host.name }
     },
     'POST /api/friends/remove': async (req) => {
       const me = await auth(req), id = idOf((await body(req)).id)

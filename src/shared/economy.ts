@@ -184,6 +184,27 @@ export const MISSION_PLIES = 10
 export const missionDay = (now = Date.now()) => Math.floor(now / 86400e3)
 export const nextMissions = (day: number) => (day + 1) * 86400e3
 
+/* ---------- Ajak teman ---------- */
+/**
+ * Pengundang dan temannya sama-sama mendapat Token One setelah temannya benar-benar bermain. Syaratnya dihitung server dari pertandingan online,
+ * termasuk ranked lawan bot. Pertandingan melawan pengundang atau sesama undangannya tidak dihitung, supaya akun ganda tidak bisa saling membantu.
+ */
+export const INVITE = {
+  token: 100,
+  /** Pertandingan yang harus diselesaikan, tersebar paling sedikit di sekian hari yang berbeda. */
+  games: 5, days: 2,
+  /** Panjang pertandingan paling sedikit, dalam langkah kedua pemain. */
+  plies: 20,
+  /** Umur akun paling tua saat diajak, dan batas waktu menyelesaikan syaratnya, dalam hari. */
+  fresh: 7, within: 30,
+  /** Ajakan berhadiah untuk satu pengundang dalam 30 hari. Temannya tetap mendapat hadiah setelah batas ini. */
+  monthly: 10,
+} as const
+/** `jalan` belum selesai, `simpan` tinggal menyimpan akun, `lunas` sudah dibayar, `lewat` waktunya habis, `batal` bukan pemain baru. */
+export type InviteState = 'jalan' | 'simpan' | 'lunas' | 'lewat' | 'batal'
+export interface InviteRow { id: string; name: string; games: number; days: number; state: InviteState; /** Pengundang mendapat hadiahnya; false bila batas bulanannya sudah habis. */ paid: boolean }
+export interface InviteView { /** Teman yang kamu ajak, terbaru lebih dulu. */ list: InviteRow[]; /** Sisa ajakan berhadiah bulan ini. */ left: number; /** Ajakan yang kamu terima; nama dan id milik pengundangmu. */ mine: InviteRow | null }
+
 /* ---------- Data yang dikirim server ---------- */
 export interface Wallet { coin: number; token: number; /** Kemajuan misi hari ini. */ missions: { id: string; n: number; taken: boolean }[]; day: number; /** Kemajuan Tiket Musim. */ pass: PassView; /** Apakah pemain ini sudah bisa top up. */ topup: boolean; /** Halaman bayarnya percobaan, tanpa uang asli. */ sandbox: boolean }
 /** Keadaan pesanan top up. */
@@ -194,5 +215,5 @@ export interface SpinResult extends Deal { won: ItemKey[]; pity: Pity }
 export interface RouletteView { event: string | null; pity: Pity; history: { item: ItemKey; at: string }[] }
 export interface Listing { id: string; item: ItemKey; price: number; seller: string; sellerId: string; mine: boolean; at: string }
 export interface MarketView { list: Listing[]; mine: Listing[]; /** Harga termurah sekarang dan terakhir terjual, per barang. */ prices: Record<string, { low: number | null; last: number | null }> }
-export type LedgerKind = 'topup' | 'tukar' | 'shop' | 'roulette' | 'misi' | 'kelas' | 'musim' | 'beli' | 'jual' | 'tiket'
+export type LedgerKind = 'topup' | 'tukar' | 'shop' | 'roulette' | 'misi' | 'kelas' | 'musim' | 'beli' | 'jual' | 'ajak' | 'tiket'
 export interface LedgerRow { coin: number; token: number; kind: LedgerKind; note: string; at: string }

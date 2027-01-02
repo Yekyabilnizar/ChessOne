@@ -12,6 +12,7 @@ import { Arena, useStage, useWide } from './Arena'
 import { Jaka } from './Jaka'
 import { answer, cancelLobby, connect, disconnect, search, send, useLobby } from './net'
 import { EmailLogin } from './Email'
+import { holdInvite, InviteNote, useInviteLink } from './Ajak'
 import { Community, PARTS, PlayerLayer, type Part } from './Community'
 import { Lobby } from './Lobby'
 import { LocalSelingan, OnlineSelingan, SelinganSheet, TableWait, type SelinganSetup } from './Selingan'
@@ -58,6 +59,7 @@ function Login() {
       <div className="login-box">
         <h1 className="logo">{tr`ChessOne`}</h1>
         <p>{tr`Catur klasik dan ranked, online maupun offline.`}</p>
+        <InviteNote />
         {email && <EmailLogin onStep={setStep} />}
         {step === 'email' && google && <button type="button" className="btn white wide" onClick={() => void loginGoogle()}><GoogleG />{tr`Masuk dengan Google`}</button>}
         {!google && !email && <p className="fine">{!serverUrl ? tr`Versi ini berjalan offline. Masuk sebagai tamu untuk mulai main.` : net === 'connecting' ? tr`Menghubungi server untuk login email…` : net === 'offline' ? tr`Kamu sedang offline. Login email tersedia saat tersambung.` : tr`Login email belum dinyalakan di server ini.`}</p>}
@@ -169,7 +171,7 @@ export function App() {
   const lobby = useLobby()
   const [route, setRoute] = useState(routeNow), { tab } = route
   const incoming = useFriends()?.incoming.length ?? 0
-  useFriendSync(); useWalletSync(); useSeasonSync()
+  useFriendSync(); useWalletSync(); useSeasonSync(); useInviteLink()
   const [sheet, setSheet] = useState<Mode | null>(null)
   const [invited, setInvited] = useState(() => sessionStorage.getItem(INVITED))
   const [fun, setFun] = useState<Kind | null>(null), [seated, setSeated] = useState(() => sessionStorage.getItem(SEATED))
@@ -183,6 +185,8 @@ export function App() {
       // Tautan undangan: kodenya disimpan dulu, karena pemain baru harus masuk sebelum bisa bergabung.
       const j = /^#gabung=(\w{5})$/.exec(location.hash)
       if (j) { history.replaceState(null, '', '#main'); sessionStorage.setItem(INVITED, j[1].toUpperCase()); setInvited(j[1].toUpperCase()) }
+      const a = /^#ajak=(\w{6})$/.exec(location.hash)
+      if (a) { history.replaceState(null, '', '#main'); holdInvite(a[1].toUpperCase()) }
       const k = /^#meja=(\w{5})$/.exec(location.hash)
       if (k) { history.replaceState(null, '', '#main'); sessionStorage.setItem(SEATED, k[1].toUpperCase()); setSeated(k[1].toUpperCase()) }
       setRoute(routeNow())

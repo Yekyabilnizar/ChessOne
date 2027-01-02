@@ -1,6 +1,6 @@
 import { tr } from './lang'
 import { useEffect, useState } from 'react'
-import { MISSIONS, nextMissions } from '../shared/economy'
+import { INVITE, MISSIONS, nextMissions } from '../shared/economy'
 import { num, Price } from './Goods'
 import { NotifAsk } from './Notif'
 import { Offline } from './pages'
@@ -38,6 +38,7 @@ export function Missions({ onClose }: { onClose: () => void }) {
           )
         })}</ul>
         <p className="fine">{tr`${got} dari ${MISSIONS.length} sudah diambil. Pertandingan online dan ranked lawan bot dihitung, asalkan paling sedikit 5 langkah.`}</p>
+        <a className="btn plain wide" href="#teman" onClick={onClose}><Icon n="users" />{tr`Ajak teman`}<Price kind="token" n={INVITE.token} /></a>
       </>}
     </Modal>
   )

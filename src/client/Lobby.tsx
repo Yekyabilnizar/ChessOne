@@ -99,7 +99,7 @@ export function Lobby({ onPlay, onResume, onSelingan, room, onRoom }: { /** Memb
               <span className="gbr"><Big n="parang-bk" /></span><Label long={tr`Turnamen`} note={!online ? tr`Butuh koneksi internet` : open.length ? `${open[0].name}, ${open[0].status === 'jalan' ? tr`berjalan` : tr`${open[0].joined}/${open[0].size} pemain`}` : tr`Buat turnamen sendiri`} />{open.length > 0 && <i className="ping">{open.length}</i>}
             </a>
             <a href="#teman">
-              <span className="gbr"><Big n="banda-wn" /></span><Label long={tr`Teman`} note={!online ? tr`Butuh koneksi internet` : here.length ? tr`${here.length} online` : friends?.friends.length ? tr`Belum ada yang online` : tr`Tambah teman`} />{here.length > 0 && <i className="ping on">{here.length}</i>}
+              <span className="gbr"><Big n="banda-wn" /></span><Label long={tr`Teman`} note={!online ? tr`Butuh koneksi internet` : here.length ? tr`${here.length} online` : friends?.friends.length ? tr`Belum ada yang online` : tr`Ajak, dapat Token One`} />{here.length > 0 && <i className="ping on">{here.length}</i>}
             </a>
           </div>}
           </div>
