@@ -134,7 +134,6 @@ pip install bpy numpy scikit-image pillow opencv-python-headless
 mkdir render
 python -c "import sys; sys.path.insert(0, 'art'); import pieces; pieces.save_models('render/model.blend')"
 python art/skins.py render/model.blend render
-python art/icon.py render/model.blend render
 python art/pusaka.py render/model.blend render   # bidak, papan, dan gambar pameran lima bundel Legendaris
 npm run art render
 npm run art:latar render   # gambar pameran bundel
@@ -143,6 +142,7 @@ python art/latar.py render/model.blend render-latar
 npm run art:latar render-latar
 python art/koin.py render/model.blend render-koin
 python art/selingan.py huruf.ttf render-selingan   # papan Ludo, papan Ular Tangga, dan baki dadu; huruf.ttf = Plus Jakarta Sans tebal
+node scripts/logo.mjs               # ikon aplikasi, Android, dan notifikasi dari src/shared/logo.ts
 node scripts/koin.mjs render-koin   # Coin One dan Token One
 node scripts/selingan.mjs render-selingan
 node scripts/koleksi.mjs            # lambang tingkat koleksi dan bingkai hadiahnya

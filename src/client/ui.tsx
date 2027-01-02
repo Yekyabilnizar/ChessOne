@@ -1,6 +1,7 @@
 import { tr } from './lang'
 import { useEffect, useRef, type CSSProperties, type ReactNode } from 'react'
 import { KEEPS } from '../shared/economy'
+import { LOGO } from '../shared/logo'
 import { TIERS, tierIndex } from '../shared/progress'
 import { artUrl, hdPiece } from './art'
 
@@ -45,6 +46,8 @@ const ICONS: Record<string, string> = {
   clock: 'M12 2a10 10 0 1 0 0 20 10 10 0 0 0 0-20Zm0 3a7 7 0 1 1 0 14 7 7 0 0 1 0-14Zm-1.300 2.500v5.300l4 2.600 1.300-2.100-2.700-1.800v-4Z',
   exit: 'M4 3h10v3H7v12h7v3H4Zm12 4 5 5-5 5v-3.5h-6v-3h6Z',
 }
+/** Lambang ChessOne; kotaknya pas di tepi gambar. */
+export const LogoMark = () => <svg className="logo-mark" viewBox="23 8 55 79" aria-hidden><path d={LOGO} /></svg>
 export const Icon = ({ n }: { n: string }) => <svg className="icon" viewBox="0 0 24 24" aria-hidden><path d={ICONS[n]} fill="currentColor" fillRule="evenodd" /></svg>
 
 const PIECE_ICON: Record<string, string> = { pawn: 'p', knight: 'n', rook: 'r', queen: 'q', king: 'k' }
