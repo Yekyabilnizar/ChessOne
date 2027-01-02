@@ -32,6 +32,18 @@ export const EN: Record<string, string> = {
   'Kembali ke room {0}': 'Back to room {0}', 'Lanjutkan pertandingan': 'Resume game', 'Pilih mode': 'Choose a mode', 'Classic': 'Classic', 'Dapat XP': 'Earn XP', 'Ranked': 'Ranked', 'Rebut CP': 'Win CP', 'Ranked, {0} menit': 'Ranked, {0} minutes', 'Main': 'Games',
   // Pengaturan
   'Pengaturan': 'Settings', 'Bahasa': 'Language', 'Musik': 'Music', 'Efek suara': 'Sound effects', 'Suara {0}': "{0}'s voice", '{0} berbicara dalam bahasa Inggris, di luar pertandingan.': '{0} speaks English, outside of games.', 'Nyala': 'On', 'Mati': 'Off', 'Matikan musik': 'Turn music off', 'Nyalakan musik': 'Turn music on',
+  // Notifikasi
+  'Notifikasi': 'Notifications', 'Notifikasi di perangkat ini': 'Notifications on this device', 'Tantangan teman': 'Friend challenges', 'Giliran turnamen': 'Tournament turns', 'Misi harian baru': 'New daily missions',
+  'Saat teman atau anggota klub menantangmu, atau menunggu di room-mu.': 'When a friend or clubmate challenges you or is waiting in your room.', 'Saat ronde baru dimulai dan saat lawanmu sudah siap.': 'When a new round starts and when your opponent is ready.',
+  'Sekali sehari, sekitar pukul 07.00 WIB.': 'Once a day, at around 07:00 Jakarta time (00:00 UTC).', 'Kirim contoh notifikasi': 'Send a sample notification', 'Nyalakan': 'Turn on',
+  'Di iPhone dan iPad, pasang ChessOne dulu: tekan tombol Bagikan di Safari, lalu Tambah ke Layar Utama. Setelah itu buka ChessOne dari sana.': 'On iPhone and iPad, install ChessOne first: tap Share in Safari, then Add to Home Screen. Then open ChessOne from there.',
+  'Notifikasi diblokir untuk situs ini. Izinkan lewat pengaturan situs di browsermu, lalu muat ulang halaman.': 'Notifications are blocked for this site. Allow them in your browser’s site settings, then reload the page.',
+  'Notifikasi bisa diatur setelah kamu tersambung ke server.': 'You can set up notifications once you are connected to the server.', 'Notifikasi belum diizinkan di perangkat ini.': 'Notifications are not allowed on this device yet.',
+  'Notifikasi belum bisa diatur di perangkat ini. Coba lagi.': 'Notifications could not be set up on this device. Try again.', 'Contoh dikirim. Tutup atau tinggalkan ChessOne sebentar untuk melihatnya.': 'Sample sent. Close or leave ChessOne for a moment to see it.',
+  'Misi harian baru sudah siap': 'New daily missions are ready', '{0} misi dan satu teka-teki baru menunggumu.': '{0} missions and a new puzzle are waiting for you.', 'Notifikasi sudah menyala': 'Notifications are on', 'Kabar dari ChessOne akan muncul seperti ini.': 'News from ChessOne will look like this.',
+  'Mau dikabari saat misi berganti?': 'Want to know when the missions change?', 'Mau dikabari saat giliranmu tiba?': 'Want to know when it is your turn?', 'Mau dikabari saat teman menantangmu?': 'Want to know when a friend challenges you?',
+  '{0} sedang tidak membuka ChessOne, jadi notifikasi dikirim ke perangkatnya. Papannya terbuka begitu tantanganmu diterima.': '{0} does not have ChessOne open, so a notification was sent to their device. The board opens once they accept.',
+  'Notifikasi belum tersedia di server ini': 'Notifications are not available on this server', 'Perangkat ini tidak bisa menerima notifikasi': 'This device cannot receive notifications', 'Perangkat ini belum terdaftar. Matikan lalu nyalakan lagi notifikasinya.': 'This device is not registered yet. Turn notifications off and on again.',
   // Papan
   'Skakmat!': 'Checkmate!', 'Skak!': 'Check!', 'Pilih promosi': 'Choose a promotion', 'pion': 'pawn', 'kuda': 'knight', 'gajah': 'bishop', 'benteng': 'rook', 'menteri': 'queen', 'raja': 'king', 'putih': 'white', 'hitam': 'black',
   // Komunitas

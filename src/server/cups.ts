@@ -2,6 +2,7 @@ import { applyCup, type Card } from '../shared/progress'
 import type { CupView, Friend, ServerMsg, Status } from '../shared/protocol'
 import { advance, begin, CUP_MIN, findMatch, record, sides, standings, type CupRules, type CupState } from '../shared/tourney'
 import type { CupRecord, Store } from './db'
+import type { Push } from './push'
 
 interface Table {
   status: (id: string) => Status
@@ -15,7 +16,12 @@ export const HOST_LIMIT = 3
 /** Turnamen yang tidak pernah dimulai ditutup setelah dua minggu. */
 const STALE = 14 * 86400e3
 
-export function createCups(store: Store, table: () => Table) {
+export function createCups(store: Store, table: () => Table, call?: Pick<Push, 'round' | 'ready'>) {
+  /** Notifikasi HP untuk yang mendapat lawan di ronde baru. */
+  const callRound = async (id: string, s: CupState) => {
+    const names = new Map((await store.cards(s.players)).map((c) => [c.id, c.name]))
+    for (const m of s.rounds.at(-1)!.matches) if (m.b && !m.win) for (const [me, foe] of [[m.w, m.b], [m.b, m.w]]) await call!.round(me, { id, name: s.rules.name, window: s.rules.window }, s.rounds.length, names.get(foe) ?? 'Pemain')
+  }
   const change = async <T>(id: string, fn: (s: CupState, owner: string) => T) => {
     let before = '', rounds = 0
     const r = await store.editCup(id, (s, owner) => { before = s.status; rounds = s.rounds.length; return fn(s, owner) })
@@ -25,6 +31,7 @@ export function createCups(store: Store, table: () => Table) {
     const [champ] = done && s.champion ? await store.cards([s.champion]) : []
     const text = done ? `${s.rules.name} selesai. Juaranya ${champ?.name ?? 'belum ada'}.` : s.rounds.length > rounds ? `${s.rules.name}: ronde ${s.rounds.length} dimulai` : s.status === 'batal' && before !== 'batal' ? `${s.rules.name} dibatalkan panitia` : undefined
     for (const p of s.players) table().tell(p, { t: 'cup', id, ...(text && { text }) })
+    if (call && s.status === 'jalan' && s.rounds.length > rounds) void callRound(id, s).catch((e) => console.error('Notifikasi ronde gagal:', e))
     return r
   }
   const seeds = async (s: CupState) => {
@@ -98,6 +105,7 @@ export function createCups(store: Store, table: () => Table) {
       const foe = m.w === me ? m.b : m.w
       if (m.ready.length < 2) {
         const [c] = await store.cards([me])
+        void call?.ready(foe, { id, name: s.rules.name }, c?.name ?? 'Pemain').catch((e) => console.error('Notifikasi siap gagal:', e))
         return table().tell(foe, { t: 'cup', id, text: `${c?.name} sudah siap di ${s.rules.name}` })
       }
       const out = await table().pair({ id, name: s.rules.name }, m.w, m.b, s.rules.minutes)
@@ -125,6 +133,14 @@ export function createCups(store: Store, table: () => Table) {
         const m = s.rounds.at(-1)?.matches.find((m) => !m.win && m.live === game)
         if (s.status === 'jalan' && m) record(s, m, game, winner, Date.now())
       })
+    },
+    /** Ada turnamen yang harus dimulai atau ronde yang batasnya habis dalam `ms` ke depan. */
+    async soon(ms: number, now = Date.now()): Promise<boolean> {
+      for (const id of await store.activeCups()) {
+        const s = (await store.cup(id))?.state, at = s?.status === 'buka' ? (s.players.length >= CUP_MIN ? s.rules.startAt : null) : s?.rounds.at(-1)?.due
+        if (at && Date.parse(at) - now < ms) return true
+      }
+      return false
     },
     /** Pemeriksaan berkala: jadwal mulai, batas waktu ronde, dan pertandingan yang hilang karena server dimulai ulang. */
     async tick(now = Date.now()) {

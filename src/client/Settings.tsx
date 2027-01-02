@@ -1,6 +1,7 @@
 import { useState } from 'react'
 import { mascotOf } from '../shared/progress'
 import { lang, setLang, tr, type Lang } from './lang'
+import { NotifSettings } from './Notif'
 import { toggleMusic, toggleSound, toggleVoice, useStore } from './store'
 import { Icon, Modal, Segments } from './ui'
 
@@ -26,6 +27,7 @@ function Settings({ onClose }: { onClose: () => void }) {
         {Switch({ label: tr`Musik`, on: music, flip: toggleMusic })}
         {Switch({ label: tr`Efek suara`, on: sound, flip: toggleSound })}
         {Switch({ label: tr`Suara ${name}`, on: voice, flip: toggleVoice, note: tr`${name} berbicara dalam bahasa Inggris, di luar pertandingan.` })}
+        <NotifSettings />
       </div>
     </Modal>
   )

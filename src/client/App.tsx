@@ -22,6 +22,7 @@ import { useFriendSync, useFriends } from './social'
 import { initMusic, playScene, syncMusic } from './music'
 import { play } from './sound'
 import { LangPicker } from './Settings'
+import { listenNotif, refreshNotif } from './kabar'
 import { hush } from './voice'
 import { finishGoogle, getState, loginGoogle, loginGuest, toast, useStore } from './store'
 import { Big, GoogleG, Icon, Medal, Modal, Rank, Segments } from './ui'
@@ -124,7 +125,7 @@ function Waiting() {
   useEffect(() => { const t = setInterval(() => setNow(Date.now()), 500); return () => clearInterval(t) }, [])
   if (dare) return (
     <Modal title={tr`Menunggu ${dare.name}`} onClose={cancelLobby} className="small wait">
-      <Jaka mood="pikir" /><p>{tr`Tantangan classic ${dare.minutes} menit sudah dikirim. Papannya terbuka begitu diterima.`}</p>
+      <Jaka mood="pikir" /><p>{dare.away ? tr`${dare.name} sedang tidak membuka ChessOne, jadi notifikasi dikirim ke perangkatnya. Papannya terbuka begitu tantanganmu diterima.` : tr`Tantangan classic ${dare.minutes} menit sudah dikirim. Papannya terbuka begitu diterima.`}</p>
       <button type="button" className="btn plain wide" onClick={cancelLobby}>{tr`Batalkan`}</button>
     </Modal>
   )
@@ -183,6 +184,7 @@ export function App() {
     }
     on()
     addEventListener('hashchange', on)
+    listenNotif()
     if (native) void import('@capacitor/app').then(({ App: Native }) => {
       void Native.addListener('appUrlOpen', ({ url }) => {
         const code = /^chessone:\/\/auth\/?\?code=([\w-]+)$/.exec(url)?.[1]
@@ -197,6 +199,7 @@ export function App() {
   }, [])
   // Koneksi tanding hanya dibuka saat masuk; server akan mengirim ulang pertandingan yang belum selesai.
   useEffect(() => { if (token && net === 'online') connect(); if (!token) disconnect() }, [token, net])
+  useEffect(refreshNotif, [token, net])
   useEffect(() => { if (!invited || !token || net !== 'online') return; sessionStorage.removeItem(INVITED); setInvited(null); connect(); send({ t: 'join', code: invited }) }, [invited, token, net])
   // Kodenya baru dilupakan setelah beberapa detik, jadi halaman yang termuat ulang di tengah jalan tetap bergabung.
   useEffect(() => { if (!seated || !token || net !== 'online') return; setSeated(null); connect(); send({ t: 'sit', code: seated }); setTimeout(() => sessionStorage.removeItem(SEATED), 4000) }, [seated, token, net])
