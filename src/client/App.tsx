@@ -74,7 +74,7 @@ function Login() {
 }
 
 /** Menerima kode yang ditempel dengan spasi, atau seluruh tautan undangan. */
-const tidy = (v: string) => (/gabung=(\w{5})/i.exec(v)?.[1] ?? v.replace(/[^a-z0-9]/gi, '').slice(0, 5)).toUpperCase()
+const tidy = (v: string) => (/gabung[=/](\w{5})/i.exec(v)?.[1] ?? v.replace(/[^a-z0-9]/gi, '').slice(0, 5)).toUpperCase()
 const INVITED = 'chessone.undangan', SEATED = 'chessone.meja'
 /** Kekuatan lawan digambarkan dengan bidak, dari pion sampai raja. */
 const STRENGTH = ['jati-wp', 'jati-wn', 'parang-wb', 'bromo-wq', 'majapahit-wk']
