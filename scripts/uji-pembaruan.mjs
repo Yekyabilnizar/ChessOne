@@ -14,7 +14,7 @@ async function until(what, f, seconds = 60) {
   for (let t = Date.now(), last; ; await sleep(1000)) {
     try { const v = await f(); if (v) { console.log('ok:', what); return v } } catch (e) { last = e }
     if (Date.now() - t > seconds * 1000) {
-      shot('gagal')
+      try { shot('gagal') } catch { throw new Error(`Emulator mati saat menunggu: ${what}`, { cause: last }) }
       console.log('Layar terakhir:', adb('shell', 'dumpsys', 'window').match(/mCurrentFocus=.*/)?.[0], '|', await dialog().catch(String))
       console.log(adb('logcat', '-d').split('\n').filter((l) => /Capacitor|PackageInstaller|pembaruan|AndroidRuntime/i.test(l)).slice(-40).join('\n'))
       throw new Error(`Tidak terjadi: ${what}`, { cause: last })
@@ -92,8 +92,6 @@ try {
   await press('Perbarui'); await says('Unduhannya terputus')
   console.log('Semua pembaruan berjalan.')
 } finally {
-  writeFileSync(`${dir}/logcat.log`, adb('logcat', '-d'))
   server.close(); server.closeAllConnections()
-  // Server adb yang dimulai dari sini bisa menahan proses ini tetap hidup.
-  setTimeout(() => process.exit(), 1000).unref()
+  try { writeFileSync(`${dir}/logcat.log`, adb('logcat', '-d')) } catch (e) { console.log('logcat tidak bisa dibaca:', e.message) }
 }
