@@ -1,3 +1,4 @@
+import { SeasonChip } from './Season'
 import { locale, tr } from './lang'
 import { useEffect, useState } from 'react'
 import { ACHIEVEMENTS, levelOf, TIERS, tierIndex, titleName, type Card } from '../shared/progress'
@@ -7,6 +8,7 @@ import { CupsTab } from './Cups'
 import { artUrl } from './art'
 import { native, serverUrl } from './env'
 import { connect, send } from './net'
+import { NotifAsk } from './Notif'
 import { HistoryList, Offline } from './pages'
 import { addFriend, attempt, removeFriend, useFriends } from './social'
 import { api, toast, useStore } from './store'
@@ -23,7 +25,7 @@ const FACE: Record<Part, { title: string; text: string; look: string; piece: str
   turnamen: { title: tr`Turnamen`, text: tr`Adakan sendiri atau ikut punya orang lain. Undian dan klasemennya berjalan otomatis.`, look: 'piala', piece: 'majapahit-wk' },
   teman: { title: tr`Teman`, text: tr`Lihat siapa yang sedang online, lalu tantang langsung.`, look: 'teman', piece: 'banda-wn' },
   klub: { title: tr`Klub`, text: tr`Kumpulkan poin bersama anggota klubmu setiap pekan.`, look: 'klub', piece: 'candi-wr' },
-  peringkat: { title: tr`Peringkat`, text: tr`Pemain dengan Chess Point tertinggi di ChessOne.`, look: 'puncak', piece: 'jati-bk' },
+  peringkat: { title: tr`Peringkat`, text: tr`Pemain dengan Chess Point tertinggi di musim ini.`, look: 'puncak', piece: 'jati-bk' },
 }
 export function Community({ part, open, onRanked }: { part: Part; open: string | null; onRanked: () => void }) {
   const { net } = useStore(), incoming = useFriends()?.incoming.length ?? 0
@@ -62,9 +64,10 @@ function FriendsTab() {
   return (
     <div className="two">
       <section>
+        <NotifAsk kind="challenge" text={tr`Mau dikabari saat teman menantangmu?`} />
         {data.incoming.length > 0 && <><h2>{tr`Ingin berteman`}</h2><ul className="people">{data.incoming.map((c) => <Person key={c.id} c={c}><button type="button" className="btn gold slim" onClick={() => void addFriend({ id: c.id })}>{tr`Terima`}</button><button type="button" className="round" aria-label={tr`Tolak ${c.name}`} onClick={() => void removeFriend(c.id)}><Icon n="close" /></button></Person>)}</ul></>}
         <h2>{tr`Temanmu${list.length > 0 && `, ${list.length}`}`}</h2>
-        {list.length ? <ul className="people">{list.map((c) => <Person key={c.id} c={c} status={c.status}>{c.status === 'online' && dare(c)}</Person>)}</ul> : <p className="empty">{tr`Belum ada teman di sini. Bagikan kodemu, atau buka profil pemain dari Peringkat.`}</p>}
+        {list.length ? <ul className="people">{list.map((c) => <Person key={c.id} c={c} status={c.status}>{(c.status === 'online' || (c.status === 'offline' && c.reach)) && dare(c)}</Person>)}</ul> : <p className="empty">{tr`Belum ada teman di sini. Bagikan kodemu, atau buka profil pemain dari Peringkat.`}</p>}
         {data.outgoing.length > 0 && <><h2>{tr`Menunggu jawaban`}</h2><ul className="people">{data.outgoing.map((c) => <Person key={c.id} c={c}><button type="button" className="btn ghost slim" onClick={() => void removeFriend(c.id)}>{tr`Batalkan`}</button></Person>)}</ul></>}
       </section>
       <aside className="tile">
@@ -119,7 +122,7 @@ function ClubView({ id, mine, onBack, onChange }: { id: string; mine: string | n
         <Person key={r.id} c={r} status={r.status}>
           {r.id === c.owner && <span className="title">{tr`Ketua`}</span>}
           <strong>{by === 'cp' ? r.cp : r.week}<small>{by === 'cp' ? ' CP' : ' poin'}</small></strong>
-          {inside && r.id !== me.id && r.status === 'online' && dare(r)}
+          {inside && r.id !== me.id && (r.status === 'online' || (r.status === 'offline' && r.reach)) && dare(r)}
           {c.owner === me.id && r.id !== me.id && <button type="button" className="round" aria-label={tr`Keluarkan ${r.name}`} onClick={() => setKick(r)}><Icon n="close" /></button>}
         </Person>))}</ol>
       {bye && <Confirm title={tr`Keluar dari klub?`} text={c.members === 1 ? tr`Kamu anggota terakhir, jadi klub ini akan dihapus.` : c.owner === me.id ? tr`Anggota terlama akan menjadi ketua yang baru.` : tr`Kamu bisa bergabung lagi kapan saja.`} yes={tr`Keluar`} onNo={() => setBye(false)} onYes={() => { setBye(false); void attempt(() => api('POST', '/api/clubs/leave')).then((ok) => { if (ok) onChange(null) }) }} />}
@@ -149,7 +152,8 @@ function RanksTab({ onRanked }: { onRanked: () => void }) {
   const week = kind === 'week', unit = week ? tr`poin` : 'CP'
   return (
     <section>
-      <header className="bar-head"><p>{week ? tr`Menang online 3 poin, seri 1 poin. Mulai lagi setiap Senin.` : tr`Berdasarkan Chess Point dari ranked.`}{data?.rank ? tr` Kamu di peringkat ${data.rank}.` : ''}</p><Segments label={tr`Jenis peringkat`} value={kind} options={[['all', tr`Chess Point`], ['week', tr`Pekan ini`]]} onChange={setKind} /></header>
+      <header className="bar-head"><p>{week ? tr`Menang online 3 poin, seri 1 poin. Mulai lagi setiap Senin.` : tr`Berdasarkan Chess Point dari ranked, diatur ulang tiap musim.`}{data?.rank ? tr` Kamu di peringkat ${data.rank}.` : ''}</p><Segments label={tr`Jenis peringkat`} value={kind} options={[['all', tr`Chess Point`], ['week', tr`Pekan ini`]]} onChange={setKind} /></header>
+      {!week && <SeasonChip />}
       {!data ? <p className="empty">{tr`Memuat peringkat…`}</p> : !data.top.length ? <div className="empty"><p>{tr`${week ? tr`Belum ada kemenangan online pekan ini.` : tr`Belum ada yang punya Chess Point.`} Jadilah yang pertama!`}</p><button type="button" className="btn gold" onClick={onRanked}>{tr`Main ranked`}</button></div>
         : <>
           {data.top.length >= 3 && <ol className="podium">{[1, 0, 2].map((i) => { const r = data.top[i]; return <li key={r.id} className={`p${i + 1}`}><button type="button" onClick={() => showPlayer(r.id)}><Medal cp={r.cp} frame={r.frame} /><b><Nama h={r.honor}>{r.name}</Nama></b><small>{r.points} {unit}</small><i>{i + 1}</i></button></li> })}</ol>}
@@ -175,7 +179,7 @@ export function PlayerLayer() {
         {v.relation === 'none' && <button type="button" className="btn gold" onClick={() => void addFriend({ id: v.card.id })}><Icon n="plus" />{tr`Tambah teman`}</button>}
         {v.relation === 'sent' && <button type="button" className="btn plain" onClick={() => void removeFriend(v.card.id)}>{tr`Batalkan permintaan`}</button>}
         {v.relation === 'incoming' && <button type="button" className="btn gold" onClick={() => void addFriend({ id: v.card.id })}>{tr`Terima pertemanan`}</button>}
-        {v.relation === 'friend' && <><button type="button" className="btn ghost" onClick={() => void removeFriend(v.card.id)}>{tr`Hapus teman`}</button><button type="button" className="btn gold" disabled={v.status !== 'online'} onClick={() => { close(); setFoe(v.card) }}>{tr`Tantang`}</button></>}
+        {v.relation === 'friend' && <><button type="button" className="btn ghost" onClick={() => void removeFriend(v.card.id)}>{tr`Hapus teman`}</button><button type="button" className="btn gold" disabled={v.status === 'playing' || (v.status === 'offline' && !v.reach)} onClick={() => { close(); setFoe(v.card) }}>{tr`Tantang`}</button></>}
       </div>}
       <dl className="quick"><div><dt>{tr`Chess Point`}</dt><dd>{v.card.cp}</dd></div><div><dt>{tr`Pertandingan`}</dt><dd>{(['classic', 'ranked'] as const).reduce((n, k) => n + v.stats[k].win + v.stats[k].draw + v.stats[k].loss, 0)}</dd></div><div><dt>{tr`Menang`}</dt><dd>{v.stats.classic.win + v.stats.ranked.win}</dd></div></dl>
       {v.club && <p className="club-line"><Crest n={v.club.crest} />{tr`Anggota klub`}{' '}<b>{v.club.name}</b></p>}

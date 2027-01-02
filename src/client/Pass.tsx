@@ -17,7 +17,7 @@ const KIND: Partial<Record<Gear, string>> = { ...KINDS, title: tr`Gelar` }
 const TRACKS: Track[] = ['gratis', 'emas']
 const trackName = (t: Track) => (t === 'emas' ? tr`Jalur emas` : tr`Jalur gratis`)
 const date = new Intl.DateTimeFormat(locale, { day: 'numeric', month: 'long', timeZone: 'Asia/Jakarta' })
-const daysLeft = (end: number) => Math.max(0, Math.ceil((end - Date.now()) / 86400e3))
+const daysLeft = (end: number) => Math.max(0, Math.floor((end - Date.now()) / 86400e3))
 type Claimed = Deal & { got: Prize[] }
 
 const GiftArt = ({ g, big }: { g: Gift; big?: boolean }) => (g.slot === 'title' ? <span className="gelar">{g.name}</span> : g.slot === 'fx' && big ? <FxDemo id={g.id} /> : <GearArt slot={g.slot} id={g.id} />)
@@ -57,14 +57,14 @@ function Road({ pass, s }: { pass: Pass; s: PassState }) {
           {s.gold ? <span className="tiket-punya"><Icon n="check" />{tr`Jalur emas terbuka`}</span> : <button type="button" className={`btn ${ripe.length ? 'plain' : 'gold'}`} onClick={() => setBuying(true)}>{tr`Buka jalur emas`}<Price kind="koin" n={pass.price} /></button>}
         </div>
       </div>
-      <aside><Purse /><small>{left > 1 ? tr`Berakhir ${date.format(end - 1)}, ${left} hari lagi` : tr`Berakhir hari ini pukul 24.00 WIB`}</small></aside>
+      <aside><Purse /><small>{left > 0 ? tr`Berakhir ${date.format(end - 1)}, ${left} hari lagi` : tr`Berakhir hari ini pukul 24.00 WIB`}</small></aside>
     </header>
     {late && <div className="kosong tiket-lalu"><Icon n="gift" /><div><b>{tr`Hadiah Musim ${late.season} belum diambil`}</b><p>{tr`${ripeSlips(late).length} hadiah yang sudah kamu buka masih menunggu sampai musim ini berakhir.`}</p></div><button type="button" className="btn gold slim" disabled={busy} onClick={() => void claim(late.season)}>{tr`Ambil`}</button></div>}
 
     <section>
       <header className="bar-head"><h2>{pass.name}</h2><p>{pass.blurb} {tr`Ketuk hadiah untuk melihatnya lebih dekat.`}</p></header>
       <div className="jalur-kepala" aria-hidden><span>{tr`Jalur gratis`}</span><i /><span className="emas">{!s.gold && <Icon n="lock" />}{tr`Jalur emas`}</span></div>
-      <ol className="jalur">{pass.levels.map((l, i) => {
+      <ol className="tiket-jalur">{pass.levels.map((l, i) => {
         const level = i + 1, reached = level <= at
         return (
           <li key={level} className={reached ? 'sampai' : level === at + 1 ? 'kini' : ''}>
@@ -125,7 +125,7 @@ function BuyModal({ pass, s, left, onClose }: { pass: Pass; s: PassState; left: 
   return (
     <Modal title={tr`Buka jalur emas`} onClose={onClose} className="beli jalur-beli r2">
       <ul className="isi-emas">{list.map(({ g, level }) => <li key={giftKey(g)} className={`r${g.rare}`}><span className={`art of-${g.slot}`}>{g.slot === 'title' ? <Icon n="star" /> : <GiftArt g={g} />}</span><div><b>{g.name}</b><small>{KIND[g.slot]}, {tr`tingkat ${level}`}</small></div>{level <= at && <Icon n="check" />}</li>)}</ul>
-      <p>{now ? tr`${now} hadiah langsung bisa diambil. Sisanya terbuka saat kamu mencapai tingkatnya.` : tr`Tiap hadiah terbuka saat kamu mencapai tingkatnya dengan bermain.`} {tr`Sisa waktu musim ini ${left} hari. Tingkat yang belum tercapai saat musim berakhir tidak terbuka.`}</p>
+      <p>{now ? tr`${now} hadiah langsung bisa diambil. Sisanya terbuka saat kamu mencapai tingkatnya.` : tr`Tiap hadiah terbuka saat kamu mencapai tingkatnya dengan bermain.`} {left > 0 ? tr`Sisa waktu musim ini ${left} hari.` : tr`Musim ini berakhir hari ini pukul 24.00 WIB.`} {tr`Tingkat yang belum tercapai saat musim berakhir tidak terbuka.`}</p>
       <After kind="koin" have={coin} cost={pass.price} />
       {short ? <a className="btn gold wide" href="#shop">{tr`Isi Coin One di Shop`}</a> : <button type="button" className="btn gold wide" disabled={busy} onClick={() => { setBusy(true); void trade('pass/buy', { season: s.season }).then((d) => { setBusy(false); if (d) { play('win'); onClose() } }) }}>{tr`Buka`}<Price kind="koin" n={pass.price} /></button>}
     </Modal>

@@ -3,6 +3,7 @@ import { COLLECTION, EVENTS, GIFTS, KEEPS, MISSIONS } from '../shared/economy'
 import { PASS_GIFTS, PASSES } from '../shared/pass'
 import { THEMES } from '../shared/season'
 import { ACHIEVEMENTS, FRAMES, MASCOTS, RARITIES, SCENES, SUITS, TIERS } from '../shared/progress'
+import { SEASON_FRAMES, TITLE_WORD } from '../shared/musim'
 import { CUP_WINDOWS, FORMATS } from '../shared/tourney'
 import { EN, EN_RARITIES } from './en'
 import { heard, VOICED } from './lines'
@@ -39,7 +40,7 @@ export function fromServer(text: string): string {
 // Nama barang, tingkat, dan pencapaian ada di kode bersama yang juga dipakai server; di aplikasi cukup diganti di tempatnya.
 if (lang === 'en') {
   const put = (list: readonly { name: string; blurb?: string }[]) => { for (const x of list as { name: string; blurb?: string }[]) { x.name = tr(x.name); if (x.blurb) x.blurb = tr(x.blurb) } }
-  put(TIERS); put(TIERS.map((t) => t.skin)); put(ACHIEVEMENTS); put(MASCOTS); put(SUITS); put(SCENES); put(FRAMES); put(BOT_LEVELS); put(Object.values(FORMATS)); put(COLLECTION); put(PASSES); put(THEMES); put(PASSES.flatMap((p) => p.levels.flatMap((l) => [l.gratis, l.emas].flatMap((x) => x?.gifts ?? [])))); put(PASS_GIFTS); put(EVENTS); put(MISSIONS); put(KEEPS); put(KEEPS.flatMap((k) => k.gifts)); put(KEEPS.flatMap((k) => k.perks ?? [])); put(GIFTS)
+  put(TIERS); put(TIERS.map((t) => t.skin)); put(ACHIEVEMENTS); put(MASCOTS); put(SUITS); put(SCENES); put(FRAMES); put(BOT_LEVELS); put(Object.values(FORMATS)); put(COLLECTION); put(PASSES); put(THEMES); put(PASSES.flatMap((p) => p.levels.flatMap((l) => [l.gratis, l.emas].flatMap((x) => x?.gifts ?? [])))); put(PASS_GIFTS); put(EVENTS); put(MISSIONS); put(KEEPS); put(KEEPS.flatMap((k) => k.gifts)); put(KEEPS.flatMap((k) => k.perks ?? [])); put(GIFTS); put(SEASON_FRAMES); put([TITLE_WORD])
   EN_RARITIES.forEach((n, i) => { (RARITIES as unknown as string[])[i] = n })
   for (const w of CUP_WINDOWS as unknown as [number, string][]) w[1] = tr(w[1])
 }

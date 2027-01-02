@@ -7,6 +7,7 @@ import { Person, showPlayer } from './Community'
 import { CupMap, cupTime, HowTo, Journey, Match, news, num, roundName, Route, Stages } from './CupMap'
 import { native, serverUrl } from './env'
 import { connect, useLobby } from './net'
+import { NotifAsk } from './Notif'
 import { attempt, loadCups, useCups } from './social'
 import { api, toast, useStore } from './store'
 import { Big, Confirm, Icon, Modal, Segments } from './ui'
@@ -120,6 +121,7 @@ function CupPage({ id }: { id: string }) {
         {!mine.live && (link === 'on' ? <button type="button" className={`btn ${ready ? 'ghost' : 'gilt'}`} disabled={busy} onClick={() => void act('ready', { on: !ready })}>{ready ? tr`Batal siap` : tr`Aku siap`}</button> : <button type="button" className="btn plain" disabled={link === 'connecting'} onClick={connect}>{link === 'connecting' ? tr`Menyambungkan…` : tr`Sambungkan lagi`}</button>)}
       </div>}
       {info && <div className="tile now"><small>{info.small}</small><h2>{info.title}</h2><p>{info.text}</p></div>}
+      {inside && !out && (v.status === 'buka' || v.status === 'jalan') && <NotifAsk kind="cup" text={tr`Mau dikabari saat giliranmu tiba?`} />}
       {v.status !== 'batal' && <Stages v={v} name={name} />}
       {v.status === 'jalan' && !inside && <p className="note">{tr`Kamu menonton turnamen ini. Pendaftarannya sudah ditutup.`}</p>}
 

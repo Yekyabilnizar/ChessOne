@@ -1,6 +1,7 @@
 import { tr } from './lang'
 import { useEffect, useState } from 'react'
-import { dayNumber, levelProgress, puzzleStreak, TIERS, tierIndex, titleName, type Mode } from '../shared/progress'
+import { nextLesson } from '../shared/lessons'
+import { dayNumber, games, levelProgress, puzzleStreak, TIERS, tierIndex, titleName, type Mode } from '../shared/progress'
 import { gradeOf, honorOf, ripeGrades } from '../shared/collection'
 import { KEEPS } from '../shared/economy'
 import { RANKED_MINUTES } from '../shared/protocol'
@@ -21,6 +22,7 @@ import { usePassRipe } from './Pass'
 import { useWallet } from './purse'
 import { MusicButton } from './MusicButton'
 import { SettingsButton } from './Settings'
+import { SeasonChip } from './Season'
 import { again } from './voice'
 import { setOf, useStore } from './store'
 import { Bar, Big, Icon, Medal, Nama, Rank } from './ui'
@@ -43,13 +45,16 @@ export function Lobby({ onPlay, onResume, onSelingan, room, onRoom }: { /** Memb
   const daily = dailyPuzzle(today), solved = (p.puzzle?.last ?? 0) >= today, streak = puzzleStreak(p, today)
   const here = friends?.friends.filter((f) => f.status !== 'offline') ?? [], open = cups?.filter((c) => c.status !== 'selesai') ?? [], online = net === 'online'
   // Jaka mengajak bicara sesuai keadaan pemain. Ketuk dia untuk kalimat berikutnya.
+  const pupil = !!nextLesson(p), newbie = pupil && !p.kelas && games(p) === 0
   const lines = [
+    newbie && tr`Baru kenal catur? Ayo belajar bersamaku.`,
     saved && tr`Pertandingan kita kemarin belum selesai.`,
     !solved && tr`Ada teka-teki mat dalam ${daily.mate}. Berani coba?`,
     here.length > 0 && tr`${here[0].name} sedang online. Tantang saja.`,
     mode === 'ranked' ? tr`Ranked? Aku suka nyalimu.` : tr`Papan sudah siap. Kamu jalan dulu?`,
     next && tr`${next.cp - p.cp} CP lagi, papan ${next.skin.name} jadi milikmu.`,
     !p.mascot && tr`Mau ditemani Rara? Pilih maskotmu di Lemari.`,
+    pupil && !!p.kelas && tr`Pelajaran berikutnya sudah siap. Mau lanjut?`,
     streak > 1 && tr`${streak} hari beruntun. Jangan sampai putus.`,
   ].filter((x) => !!x) as string[]
   const [turn, setTurn] = useState(0), [talk, setTalk] = useState(false), line = lines[turn % lines.length]
@@ -113,12 +118,13 @@ export function Lobby({ onPlay, onResume, onSelingan, room, onRoom }: { /** Memb
       </div>
 
       {misi && <Missions onClose={() => setMisi(false)} />}
-      {talk && <p className="says" key={line}>{line}</p>}
+      {talk && (line === tr`Baru kenal catur? Ayo belajar bersamaku.` || line === tr`Pelajaran berikutnya sudah siap. Mau lanjut?` ? <a className="says" key={line} href="#belajar">{line}<b>{tr`Mulai belajar`}<Icon n="right" /></b></a> : <p className="says" key={line}>{line}</p>)}
 
       <section className="launch" aria-label={tr`Main`}>
         {seeks.slice(0, wide ? 3 : 1).map((s) => <button key={s.id} type="button" className="hud seek" onClick={() => search(s.mode, s.mode === 'ranked' ? 0 : s.minutes)}><i /><span><b>{s.mode === 'ranked' ? tr`Ada yang mencari lawan ranked` : tr`${s.name} mencari lawan`}</b><small>{s.mode === 'ranked' ? tr`${s.minutes} menit, memperebutkan CP` : tr`Classic ${s.minutes ? tr`${s.minutes} menit` : tr`waktu bebas`}, level ${s.level}`}</small></span><em>{tr`Lawan`}</em></button>)}
         {room && <button type="button" className="hud resume" onClick={onRoom}><Icon n="users" />{tr`Kembali ke room ${room}`}</button>}
         {saved && <button type="button" className="hud resume" onClick={onResume}><Icon n="undo" />{tr`Lanjutkan pertandingan`}</button>}
+        <SeasonChip />
         <div className="sarang">
           <div role="group" aria-label={tr`Pilih mode`}>
             <button type="button" className="seg seg-2" aria-pressed={mode === 'classic'} onClick={() => pick('classic')}><Big n="jati-wn" /><b>{tr`Classic`}</b><small>{tr`Dapat XP`}</small></button>

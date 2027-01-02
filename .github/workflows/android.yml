@@ -17,6 +17,10 @@ jobs:
       - uses: actions/setup-java@v6
         with: { distribution: temurin, java-version: 21, cache: gradle }
       - run: npm ci
+      # Berkas google-services.json disimpan sebagai secret. Tanpa itu, aplikasi tetap jadi dengan pengingat harian saja.
+      - run: |
+          if [ -n "$GOOGLE_SERVICES" ]; then printf '%s' "$GOOGLE_SERVICES" > android/app/google-services.json; echo "VITE_FCM=1" >> "$GITHUB_ENV"; fi
+        env: { GOOGLE_SERVICES: '${{ secrets.GOOGLE_SERVICES_JSON }}' }
       - run: npm run android:sync
         env: { VITE_SERVER_URL: "${{ vars.SERVER_URL || 'https://chessone.getcomput.com' }}" }
       - run: ./gradlew assembleDebug --no-daemon

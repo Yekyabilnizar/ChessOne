@@ -1,6 +1,7 @@
 import { locale, tr } from './lang'
 import { useState, type ReactNode } from 'react'
 import { collectible, countOf, giftOf, GIFTS, keyOf, type Collectible, type ItemSlot, type Motif } from '../shared/economy'
+import { readTitle } from '../shared/musim'
 import { pointsOf } from '../shared/collection'
 import { passGift } from '../shared/pass'
 import { ACHIEVEMENTS, RARITIES, special, suitColor, type Gear } from '../shared/progress'
@@ -47,7 +48,7 @@ export function GearArt({ slot, id }: { slot: Gear; id: string }) {
           : slot === 'suit' ? <Swatch color={suitColor(id)} motif={special('suit', id)?.motif} />
             : slot === 'scene' ? <img className="view" alt="" loading="lazy" src={artUrl(`latar-${id}`)} />
               : slot === 'frame' ? <Medal cp={cp} frame={id} />
-                : id ? <span className="badge on">{giftOf('title', id) ? <img src={artUrl(`koleksi-${GIFTS.find((g) => g.slot === 'title' && g.id === id)!.grade}-kecil`)} alt="" /> : passGift('title', id) ? <Icon n="star" /> : <Emblem n={ACHIEVEMENTS.find((a) => a.id === id)!.icon} />}</span> : <span className="badge"><Icon n="close" /></span>
+                : id ? <span className="badge on">{readTitle(id) ? <img src={artUrl(`pangkat-${readTitle(id)!.tier}-kecil`)} alt="" /> : giftOf('title', id) ? <img src={artUrl(`koleksi-${GIFTS.find((g) => g.slot === 'title' && g.id === id)!.grade}-kecil`)} alt="" /> : passGift('title', id) ? <Icon n="star" /> : <Emblem n={ACHIEVEMENTS.find((a) => a.id === id)!.icon} />}</span> : <span className="badge"><Icon n="close" /></span>
   )
 }
 const Swatch = ({ color, motif }: { color: string; motif?: Motif }) => (

@@ -6,6 +6,8 @@ import {
 import { gradeOf, taken } from '../shared/collection'
 import { GAME_POINTS, giftKey, MISSION_POINTS, passOf, ripeSlips, slip, type PassState, type PassView, type Prize, type Track } from '../shared/pass'
 import { seasonAt, seasonOf } from '../shared/season'
+import { prizeOf } from '../shared/musim'
+import { chapterDone, CHAPTERS } from '../shared/lessons'
 import type { Profile } from '../shared/progress'
 import type { Db, Query } from './db'
 import type { PayStatus } from './midtrans'
@@ -182,6 +184,29 @@ export function createBank(db: Db, opts: BankOptions = {}) {
       const profile: Profile = keys.length ? { ...p, tiket: [...new Set([...(p.tiket ?? []), ...keys])] } : p
       if (keys.length) await q('update users set profile = $2 where id = $1', [id, JSON.stringify(profile)])
       return { profile, out: { got: ripe.map((r) => r.prize) } }
+    }),
+
+    /** Menutup layar akhir satu musim dan mengambil hadiahnya. Aman dipanggil ulang. */
+    season: (id: string, no: number): Promise<Deal> => db.tx(async (q) => {
+      const p = (await lock(q, id)).get(id)!, s = p.musim?.find((x) => x.no === no)
+      if (!s) throw new BankError('Hadiah musim ini tidak ada')
+      if (s.taken) return deal(q, p)
+      const out: Profile = { ...p, musim: p.musim!.map((x) => (x === s ? { ...x, taken: true } : x)) }, prize = prizeOf(s)
+      await q('update users set profile = $2 where id = $1', [id, JSON.stringify(out)])
+      if (prize) await pay(q, id, { token: prize.token }, 'musim', String(no))
+      return deal(q, out)
+    }),
+
+    /** Hadiah Token One satu bab kelas catur, sekali untuk tiap akun. */
+    chapter: (id: string, chapter: string): Promise<Deal> => db.tx(async (q) => {
+      const p = (await lock(q, id)).get(id)!, c = CHAPTERS.find((x) => x.id === chapter)
+      if (!c) throw new BankError('Bab ini tidak ada')
+      if (p.kelas?.gifts.includes(c.id)) return deal(q, p)
+      if (!chapterDone(p, c)) throw new BankError('Selesaikan semua pelajaran di bab ini dulu')
+      const out: Profile = { ...p, kelas: { done: p.kelas!.done, gifts: [...p.kelas!.gifts, c.id] } }
+      await q('update users set profile = $2 where id = $1', [id, JSON.stringify(out)])
+      await pay(q, id, { token: c.token }, 'kelas', c.id)
+      return deal(q, out)
     }),
 
     /* ---------- Shop ---------- */

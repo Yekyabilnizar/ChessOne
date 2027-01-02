@@ -101,6 +101,29 @@ window.ring = (name, S) => {
     for (let k = 0; k < 5; k++) { const f = k - 2, a = Math.PI / 2 - f * .42, L = .36 - Math.abs(f) * .055, x = f * .13, y = 1.02 - Math.abs(f) * .03; add(petal(L, .09, .07), M.emas, x, y, .03, a); add(petal(L * .6, .034, .05), M.pucat, x + Math.cos(a) * .05, y + Math.sin(a) * .05, .08, a); add(gem(k === 2 ? .06 : .04), berlian, x + Math.cos(a) * (L + .03), y + Math.sin(a) * (L + .03), .05) }
     add(new THREE.TorusGeometry(.095, .02, 12, 40), M.pucat, 0, 1.05, .14); add(gem(.088), berlian, 0, 1.05, .14)
   }
+  // Bingkai musim Ranked: pita enamel bermotif batik di antara dua cincin emas. Versi agung ditambah permata, daun ukir, dan mahkota.
+  const [, theme, grand] = /^musim-(\w+?)(-agung)?$/.exec(name) ?? []
+  if (theme) {
+    const enamel = (c) => new THREE.MeshPhysicalMaterial({ color: c, roughness: .22, metalness: .1, clearcoat: 1, clearcoatRoughness: .05, envMap: room, envMapIntensity: .9, side: THREE.DoubleSide })
+    const ENAMEL = { parang: '#14100c', megamendung: '#0d2f6e', truntum: '#101a33', sekarjagad: '#14100c' }, at = (r, a) => [Math.cos(a) * r, Math.sin(a) * r], R = 1.02
+    add(new THREE.TorusGeometry(.885, .034, 20, 200), M.emas); add(new THREE.TorusGeometry(1.155, .034, 20, 200), M.emas); add(new THREE.RingGeometry(.885, 1.155, 200), enamel(ENAMEL[theme]), 0, 0, -.02)
+    if (theme === 'parang') round(20, R, (x, y, a) => { // bilah miring berkait, tersambung ujung ke ujung
+      const t = a + Math.PI / 2 - .75, c = Math.cos(t), d = Math.sin(t); add(petal(.34, .062, .06), M.emas, x - c * .17, y - d * .17, -.005, t); add(petal(.2, .018, .04), M.pucat, x - c * .1, y - d * .1, .045, t)
+      const [u, v] = at(R + .005, a + Math.PI / 20); add(gem(.022), berlian, u, v, .02) })
+    if (theme === 'megamendung') round(12, .93, (x, y, a) => { // awan bertingkat
+      [[.105, M.pucat], [.073, M.emas], [.042, M.pucat]].forEach(([r, m]) => add(new THREE.TorusGeometry(r, .0125, 10, 40, Math.PI), m, x, y, .01, a - Math.PI / 2))
+      for (const s of [-1, 1]) { const [u, v] = at(.935, a + s * .17); [[.06, M.emas], [.033, M.pucat]].forEach(([r, m]) => add(new THREE.TorusGeometry(r, .011, 10, 32, Math.PI), m, u, v, .01, a + s * .17 - Math.PI / 2)) } })
+    if (theme === 'truntum') round(16, R, (x, y, a, k) => { const n = k % 2 ? 6 : 8, L = k % 2 ? .07 : .115; for (let j = 0; j < n; j++) add(petal(L, L * .2, .03), k % 2 ? M.pucat : M.emas, x, y, .0, a + j / n * 2 * Math.PI); add(new THREE.SphereGeometry(L * .2, 20, 14), M.pucat, x, y, .025) })
+    if (theme === 'sekarjagad') { const C = ['#7c1420', '#0f4a3a', '#123a78', '#8a5a12'].map(enamel); round(12, R, (x, y, a, k) => {
+      add(new THREE.RingGeometry(.9, 1.14, 24, 1, a - Math.PI / 12, Math.PI / 6), C[k % 4], 0, 0, -.012); const w = a + Math.PI / 12, [u, v] = at(.9, w); add(petal(.24, .02, .03), M.pucat, u, v, 0, w)
+      if (k % 2) for (let j = 0; j < 4; j++) add(petal(.095, .034, .03), M.emas, x, y, .005, a + Math.PI / 4 + j * Math.PI / 2); else { add(new THREE.TorusGeometry(.066, .013, 10, 36), M.emas, x, y, .005); add(gem(.036), berlian, x, y, .015) } }) }
+    if (grand) {
+      const open = (a) => Math.sin(a) < .9
+      round(44, 1.17, (x, y, a, k) => open(a) && add(petal(k % 2 ? .11 : .17, .06, .045), M.emas, x, y, -.05, a)); round(36, 1.155, (x, y) => add(gem(.03), berlian, x, y, .035))
+      for (let k = 0; k < 5; k++) { const f = k - 2, a = Math.PI / 2 - f * .42, L = .25 - Math.abs(f) * .04, x = f * .1, y = 1.16 - Math.abs(f) * .022; add(petal(L, .07, .06), M.emas, x, y, .04, a); add(petal(L * .6, .026, .04), M.pucat, x + Math.cos(a) * .04, y + Math.sin(a) * .04, .08, a); add(gem(k === 2 ? .045 : .03), berlian, x + Math.cos(a) * (L + .01), y + Math.sin(a) * (L + .01), .06) }
+      add(new THREE.TorusGeometry(.082, .018, 12, 40), M.pucat, 0, 1.16, .13); add(gem(.075), berlian, 0, 1.16, .13)
+    }
+  }
   scene.add(g); gl.setSize(S, S, false); cam.position.set(0, 0, 1.5 / Math.tan(THREE.MathUtils.degToRad(8))); cam.lookAt(0, 0, 0); gl.render(scene, cam)
   const url = gl.domElement.toDataURL('image/png'); scene.remove(g); return url
 }

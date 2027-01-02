@@ -1,3 +1,4 @@
+import { CHAPTERS } from '../shared/lessons'
 import { locale, tr } from './lang'
 import { useEffect, useState } from 'react'
 import { COIN_PACKS, COLLECTION, collectible, keyOf, MISSIONS, TOKEN_PACKS, type CoinPack, type LedgerRow, type TokenPack } from '../shared/economy'
@@ -96,7 +97,7 @@ function LedgerModal({ onClose }: { onClose: () => void }) {
   useEffect(() => { void attempt(() => api<LedgerRow[]>('GET', '/api/ledger')).then((r) => (r ? setRows(r) : onClose())) }, [])
   const name = (r: LedgerRow) => {
     const c = collectible(r.note)?.name ?? ''
-    return { topup: tr`Top up`, tukar: tr`Tukar ke Token One`, shop: c, roulette: tr`Magic Roulette, ${r.note} putaran`, misi: MISSIONS.find((m) => m.id === r.note)?.name ?? tr`Misi harian`, beli: tr`Membeli ${c}`, jual: tr`${c} laku`, tiket: r.coin < 0 ? tr`Jalur emas Musim ${r.note}` : tr`Hadiah Tiket Musim ${r.note}` }[r.kind]
+    return { topup: tr`Top up`, tukar: tr`Tukar ke Token One`, shop: c, roulette: tr`Magic Roulette, ${r.note} putaran`, misi: MISSIONS.find((m) => m.id === r.note)?.name ?? tr`Misi harian`, musim: tr`Hadiah Musim ${r.note}`, kelas: tr`Kelas catur: ${tr(CHAPTERS.find((x) => x.id === r.note)?.name ?? '')}`, beli: tr`Membeli ${c}`, jual: tr`${c} laku`, tiket: r.coin < 0 ? tr`Jalur emas Musim ${r.note}` : tr`Hadiah Tiket Musim ${r.note}` }[r.kind]
   }
   const signed = (n: number) => `${n > 0 ? '+' : '−'}${num(Math.abs(n))}`
   return (
