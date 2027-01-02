@@ -105,7 +105,7 @@ export const EVENTS: RouletteEvent[] = [{
 export const eventNow = (now = Date.now()) => EVENTS.filter((e) => Date.parse(e.start) <= now && (!e.end || now < Date.parse(e.end))).at(-1) ?? null
 /** Peluang tiap kelangkaan dalam persen; jumlahnya 100. Di dalam satu kelangkaan semua barang berpeluang sama. */
 export const ODDS = [58, 30, 10, 2] as const
-export const SPIN_COST: Record<1 | 10, number> = { 1: 30, 10: 270 }
+export const SPIN_COST: Record<1 | 10, number> = { 1: 55, 10: 500 }
 /** Jaminan: Epik atau lebih paling lambat putaran ke-10, Legendaris paling lambat ke-60. */
 export const SURE_EPIC = 10, SURE_LEGEND = 60
 /** Putaran sejak terakhir mendapat Epik ke atas dan Legendaris. */

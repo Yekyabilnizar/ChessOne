@@ -7,7 +7,7 @@ import { COLLECTION, collectible, countOf, KEEPS } from './economy'
 import { FRAMES, owns, rarity, SCENES, SUITS, TIERS, type Gear, type Holder } from './progress'
 
 /** Poin per kelangkaan, Umum sampai Legendaris. `main`: terbuka dari bermain. `pusaka`: dari Shop, Magic Roulette, dan Market. */
-export const COLLECT_POINTS = { main: [25, 50, 100, 200], pusaka: [50, 200, 800, 3000] } as const
+export const COLLECT_POINTS = { main: [5, 10, 20, 40], pusaka: [10, 50, 200, 3000] } as const
 export type Source = keyof typeof COLLECT_POINTS
 
 export interface Entry { slot: Gear; id: string; name: string; rare: number; points: number; from: Source }

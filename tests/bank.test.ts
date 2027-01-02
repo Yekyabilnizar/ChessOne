@@ -80,9 +80,9 @@ describe('Shop', () => {
 })
 
 it('Magic Roulette memotong coin, memberi barang, dan mengingat jaminan', async () => {
-  const a = await player('Edo', 400), r = ref()
+  const a = await player('Edo', 600), r = ref()
   const ten = (await call('/api/roulette/spin', a.token, { n: 10, event: 'gerhana', ref: r })).body
-  expect(ten.won).toHaveLength(10); expect(ten.wallet.coin).toBe(400 - SPIN_COST[10])
+  expect(ten.won).toHaveLength(10); expect(ten.wallet.coin).toBe(600 - SPIN_COST[10])
   expect(ten.won.some((k: string) => collectible(k)!.rare >= 2)).toBe(true)
   expect((await call('/api/roulette/spin', a.token, { n: 10, event: 'gerhana', ref: r })).body.won).toEqual(ten.won)
   const one = (await call('/api/roulette/spin', a.token, { n: 1, event: 'gerhana', ref: ref() })).body
