@@ -10,24 +10,27 @@ Main di https://chessone.getcomput.com
 
 - **Classic**: lawan komputer (5 tingkat) dan dua pemain satu perangkat, semuanya tanpa internet. Secara online bisa mencari lawan atau main bareng teman lewat kode. Classic menaikkan level saja.
 - **Ranked**: 30 menit per pemain, lawan dipilih dari yang Chess Point-nya terdekat. Menaikkan level dan Chess Point (CP). Bila 15 detik belum ada lawan, pemain bisa memilih bot dengan perubahan CP setengahnya.
+- **Musim Ranked**: tiga bulan sekali, berganti tiap 1 Januari, 1 April, 1 Juli, dan 1 Oktober pukul 00.00 WIB. Saat berganti, CP menjadi setengahnya (paling tinggi 1.000). Pemain yang menyelesaikan 5 pertandingan ranked mendapat Token One, gelar, dan bingkai batik sesuai rank tertingginya. Papan, CP tertinggi, pencapaian, dan riwayat tidak berubah.
 - **Akun**: email (kode 6 angka), tamu, atau Google. Akun tamu bisa disimpan ke email atau Google tanpa kehilangan kemajuan.
 - **Cari lawan**: dipasangkan otomatis dengan pemain yang sedang mencari; pencarian juga tampil di lobi pemain lain.
 - **Turnamen custom**: siapa pun bisa mengadakan turnamen gugur, liga, atau Swiss untuk 3 sampai 32 pemain, dengan waktu, batas ronde, jadwal, dan undangan sendiri. Undian, papan, dan klasemen berjalan otomatis. Halamannya menunjukkan langkahmu berikutnya, peta jalur menuju juara, dan cara mainnya.
 - **Teman dan klub**: tambah teman lewat kode, lihat siapa yang online, tantang langsung, dan bandingkan poin pekanan antaranggota klub.
 - **Ajak teman**: pemain baru yang datang lewat tautan atau kode teman, dan pengundangnya, masing-masing mendapat 100 Token One setelah pemain baru itu menyelesaikan 5 pertandingan online di 2 hari berbeda. Dihitung dan dibayar server; akunnya harus tersimpan, pertandingan melawan pengundang atau sesama undangannya tidak dihitung, dan pengundang dibayar paling banyak untuk 10 teman dalam 30 hari. Angkanya ada di `INVITE` (`economy.ts`).
 - **Teka-teki**: satu soal skakmat setiap hari dengan hitungan hari beruntun, dan ratusan soal latihan.
+- **Belajar catur**: 23 pelajaran interaktif bersama Jaka atau Rara, dari cara jalan bidak sampai taktik dasar, di halaman Teka-teki. Tiap pelajaran memberi 20 XP, tiap bab memberi Token One, dan semuanya selesai membuka gelar Lulusan Kelas Catur. Bisa dikerjakan offline; server memeriksa jawabannya sebelum memberi hadiah.
 - **Ludo dan Ular Tangga**: permainan selingan di papan dan dengan bidak catur, untuk 2 sampai 4 pemain: lawan komputer, satu perangkat, cari lawan online, atau lewat kode. Tidak menambah XP dan tidak mengubah CP.
 - **Putar ulang**: setiap pertandingan bisa diputar ulang, dianalisis, dibagikan lewat tautan, dan disalin sebagai PGN.
 - **Lobi 3D**: Jaka berdiri di papan raksasa dengan bidak dan latar yang sedang dipakai; geser untuk memutarnya.
 - **Maskot pilihan**: Jaka atau Rara, dipilih di Lemari, menemani di lobi, papan, dan teka-teki.
 - **Lemari**: maskot, jas, papan, set bidak, efek gerak, latar lobi, bingkai profil, dan gelar, dengan empat tingkat kelangkaan. Semuanya langsung dicoba di panggung 3D.
-- **Coin One dan Token One**: Coin One hanya dari top up, untuk membeli item di Shop dan memutar Magic Roulette. Token One dari misi harian atau ditukar dari Coin One, untuk jual beli item antarpemain di Market. Coin bisa menjadi token, tidak sebaliknya, dan keduanya tidak bisa diuangkan.
+- **Coin One dan Token One**: Coin One hanya dari top up, untuk membeli item di Shop dan memutar Magic Roulette. Token One dari misi harian, kelas catur, atau ditukar dari Coin One, untuk jual beli item antarpemain di Market. Coin bisa menjadi token, tidak sebaliknya, dan keduanya tidak bisa diuangkan.
 - **Magic Roulette**: lima bundel yang bisa dipilih (Pusaka Gerhana, Kawung Agung, Garuda Kencana, Naga Samudra, Keris Pamor). Tiap bundel punya tiga Legendaris: bidak, efek gerak, dan papan. Peluangnya ditampilkan, dan jaminan Epik serta Legendaris dihitung per bundel. Legendaris yang belum dimiliki selalu keluar lebih dulu, mendapatkannya disambut adegan layar penuh, dan efek gerak Legendaris menutup skakmat dengan pertunjukan singkat di sekitar raja. Semua efek berada di bawah bidak dan selesai sekitar setengah detik setelah bidak mendarat. Bundel baru cukup ditambahkan ke `EVENTS`.
 - **Efek gerak**: animasi saat bidak melangkah, dipasang di Lemari. Di pertandingan online, lawan ikut melihatnya.
 - **Koleksi**: setiap item di Lemari memberi poin sesuai kelangkaannya, termasuk salinannya. Delapan tingkat, dari Pemula sampai Mahakolektor, masing-masing membuka hadiah khusus yang tidak dijual: gelar, bingkai, jas bermotif, papan, bidak, dan latar lobi. Mulai Kolektor ada keistimewaan yang terlihat oleh lawan: nama emas, sambutan di awal pertandingan online, dan nomor urut di Dinding Pusaka.
 - **Market**: pemain menjual item dengan harganya sendiri; 5% dipotong saat laku.
 - **Misi harian**: enam misi yang dihitung server, berganti pukul 00.00 UTC (07.00 WIB), bersama teka-teki harian.
-- **Profil**: statistik, grafik CP, 20 pencapaian, dan riwayat pertandingan.
+- **Profil**: statistik, grafik CP, 21 pencapaian, dan riwayat pertandingan.
+- **Notifikasi**: kabar ke HP atau komputer saat teman menantang, saat giliran turnamen tiba, dan saat misi harian berganti. Tiap jenis dinyalakan dan dimatikan sendiri di Pengaturan, per perangkat. Teman yang menyalakannya bisa ditantang walau sedang tidak online.
 - **Offline**: hasil main offline disimpan di perangkat dan dikirim saat tersambung lagi.
 
 ## Level, Chess Point, dan papan
@@ -80,6 +83,11 @@ Untuk mengembangkan, jalankan `npm run dev`. Pengujian: `npm test`.
    - **Notifikasi:** isi Payment Notification URL di dashboard, Sandbox dan Production, dengan `https://chessone.getcomput.com/api/midtrans`. Status pembayaran selalu ditanyakan langsung ke Midtrans, jadi notifikasi palsu tidak memberi coin.
    - Pengembalian dana dari dashboard Midtrans tidak menarik Coin One kembali.
    - Jangan pernah menyimpan Server Key di repository.
+7. **Notifikasi.** Di browser langsung jalan: kuncinya dibuat server sekali dan disimpan di database. Workflow "Bangunkan server" mengunjungi server tiap jam supaya kabar harian dan jadwal turnamen tetap jalan di paket gratis; GitHub mematikannya bila repository tidak berubah selama 60 hari, dan bisa dinyalakan lagi di tab Actions. Di aplikasi Android, pengingat misi harian juga langsung jalan, sedangkan tantangan dan turnamen butuh Firebase (gratis):
+   - Di [Firebase Console](https://console.firebase.google.com), buat project, tambahkan aplikasi Android dengan nama paket `id.chessone.app`, lalu unduh `google-services.json`.
+   - Di GitHub, buka Settings, Secrets and variables, Actions, lalu buat secret `GOOGLE_SERVICES_JSON` berisi seluruh isi berkas itu.
+   - Di Firebase, buka Project settings, Service accounts, Generate new private key. Isi `FCM_SERVICE_ACCOUNT` di Render dengan seluruh isi berkasnya. Jangan pernah menyimpannya di repository.
+   - Jalankan ulang workflow "Aplikasi Android", lalu pasang APK yang baru.
 
 APK dari workflow ditandatangani dengan kunci uji coba yang berganti tiap kali dibangun, jadi versi lama perlu dihapus sebelum memasang yang baru. Untuk Google Play, bangun versi release dengan kunci milik sendiri.
 
@@ -89,9 +97,12 @@ Server menyimpan antrean dan pertandingan yang berjalan di memori, jadi jalankan
 
 - `src/shared`: mesin catur, aturan XP dan CP, format pesan. Dipakai bersama oleh aplikasi dan server.
 - `src/shared/tourney.ts`: aturan turnamen. `src/shared/puzzles.json`: bank teka-teki, dibuat dan dibuktikan oleh `scripts/puzzles.ts`.
+- `src/shared/lessons.ts`: pelajaran kelas catur dan pemeriksaannya; `tests/kelas.test.ts` mencocokkan jawabannya dengan mesin catur. Terjemahannya di `src/client/en-kelas.ts`.
 - `src/shared/economy.ts`: item, harga, peluang, dan misi. `src/server/bank.ts`: semua perubahan saldo, tercatat di tabel `ledger`. `src/server/midtrans.ts`: pembayaran top up.
 - `src/shared/collection.ts`: poin dan album koleksi, dihitung dari `COLLECTION` sehingga item baru ikut terhitung. Tingkat, syarat poin, dan hadiahnya ada di `KEEPS` (`economy.ts`).
+- `src/shared/season.ts`: jadwal dan tema musim. `src/shared/musim.ts`: pengaturan ulang CP dan hadiah musim. Server mengganti musim lewat `turn()` di `src/server/db.ts`, termasuk bila sedang tidur saat musimnya berganti.
 - `src/shared/selingan.ts`: aturan Ludo dan Ular Tangga. `src/server/tables.ts`: meja onlinenya; dadu dikocok server.
+- `src/server/push.ts`: isi dan pengiriman notifikasi. `src/client/kabar.ts`: izin dan pendaftaran perangkat. `public/notif.js`: bagian service worker yang menampilkannya.
 - `src/client`: tampilan (React). Gaya bidak bisa dipilih: 3D atau 2D.
 - `src/client/pusaka.ts`: gambar dan gerakan lima efek gerak Legendaris; efek bawaan ada di `fx.ts`.
 - `src/server`: akun, pertandingan online (WebSocket), dan database.

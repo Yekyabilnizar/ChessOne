@@ -1,0 +1,13 @@
+# Server gratis tertidur saat sepi. Kunjungan tiap jam membuat notifikasi harian (07.00 WIB) dan jadwal turnamen tetap jalan.
+name: Bangunkan server
+on:
+  schedule: [{ cron: '3 * * * *' }]
+  workflow_dispatch:
+permissions: {}
+jobs:
+  kunjungi:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - run: curl -fsS --retry 4 --retry-all-errors --retry-delay 15 --max-time 90 "$SERVER/healthz"
+        env: { SERVER: "${{ vars.SERVER_URL || 'https://chessone.getcomput.com' }}" }

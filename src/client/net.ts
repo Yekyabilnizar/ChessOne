@@ -26,7 +26,7 @@ export interface Lobby {
   table: (TableView & { at: number }) | null
   emote: { n: number; at: number } | null
   /** Tantangan yang kamu kirim, dan yang datang dari pemain lain. */
-  dare: { name: string; minutes: number } | null
+  dare: { name: string; minutes: number; away?: boolean } | null
   invite: { from: string; seat: Seat; minutes: number } | null
   /** Bertambah setiap kali daftar teman berubah di server. */
   social: number
@@ -127,7 +127,7 @@ function receive(m: ServerMsg) {
     case 'queued': return set({ queue: { mode: m.mode, since: Date.now(), botAt: Date.now() + m.botAfterMs }, table: null, room: null, dare: null })
     case 'room': return set({ room: { code: m.code, minutes: m.minutes }, queue: null, wait: null, dare: null })
     case 'waiting': return set({ wait: { name: m.name, minutes: m.minutes, code: joining }, table: null, queue: null, room: null, dare: null })
-    case 'challenging': return set({ dare: { name: m.name, minutes: m.minutes }, table: null, queue: null, room: null })
+    case 'challenging': return set({ dare: { name: m.name, minutes: m.minutes, away: m.away }, table: null, queue: null, room: null })
     case 'challenged': return set({ invite: { from: m.from, seat: m.seat, minutes: m.minutes } })
     case 'withdrawn': if (lobby.invite?.from === m.from) { set({ invite: null }); toast(tr`Tantangannya sudah dibatalkan`) } return
     case 'cup': set({ cups: lobby.cups + 1 }); if (m.text) toast(fromServer(m.text)); return

@@ -5,7 +5,7 @@ import { getState } from './store'
 
 // Rekaman dibuat oleh scripts/suara.py: satu berkas per kalimat untuk tiap maskot.
 const FILES = import.meta.glob<string>('./suara/*.mp3', { query: '?url', import: 'default', eager: true })
-const LOBBY = new Set(Object.keys(VOICED).slice(0, 8))
+const LOBBY = new Set(Object.keys(VOICED).slice(0, 10))
 /** Kalimat yang muncul bersamaan dengan gong; menunggu sebentar supaya terdengar jelas. */
 const LATE: Record<string, number> = { 'Selamat bertanding. Kuasai pusat papan sejak awal.': 1.3, 'Putih jalan lebih dulu. Selamat bertanding.': 1.3, 'Permainan yang bagus. Kamu pantas menang.': 0.9, 'Kali ini aku unggul. Tinjau langkahmu, lalu coba lagi.': 0.9, 'Kemenangan yang bagus.': 0.9, 'Tinjau langkahmu, lalu coba lagi.': 0.9 }
 

@@ -1,6 +1,6 @@
 /**
  * Aturan ekonomi: dua mata uang, koleksi barang, Shop, Magic Roulette, Market, dan misi harian.
- * Coin One hanya dari top up, untuk membeli barang dan memutar Magic Roulette. Token One dari misi atau ditukar dari Coin One, untuk jual beli antarpemain.
+ * Coin One hanya dari top up, untuk membeli barang dan memutar Magic Roulette. Token One dari misi, kelas catur, atau ditukar dari Coin One, untuk jual beli antarpemain.
  * Coin bisa menjadi token, tidak pernah sebaliknya, dan keduanya tidak bisa diuangkan. Semua perubahan saldo terjadi di server.
  */
 import type { Gear, Profile } from './progress'
@@ -214,5 +214,5 @@ export interface SpinResult extends Deal { won: ItemKey[]; pity: Pity }
 export interface RouletteView { event: string | null; pity: Pity; history: { item: ItemKey; at: string }[] }
 export interface Listing { id: string; item: ItemKey; price: number; seller: string; sellerId: string; mine: boolean; at: string }
 export interface MarketView { list: Listing[]; mine: Listing[]; /** Harga termurah sekarang dan terakhir terjual, per barang. */ prices: Record<string, { low: number | null; last: number | null }> }
-export type LedgerKind = 'topup' | 'tukar' | 'shop' | 'roulette' | 'misi' | 'beli' | 'jual' | 'ajak'
+export type LedgerKind = 'topup' | 'tukar' | 'shop' | 'roulette' | 'misi' | 'kelas' | 'musim' | 'beli' | 'jual' | 'ajak'
 export interface LedgerRow { coin: number; token: number; kind: LedgerKind; note: string; at: string }
