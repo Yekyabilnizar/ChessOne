@@ -6,6 +6,7 @@ import { BOT_LEVELS } from '../shared/engine'
 import { applyPuzzle, cleanName, cleanText, dayNumber, GEAR, owns, validOfflineGame, type Card, type GameRecord, type Profile } from '../shared/progress'
 import { gradeOf, honorOf } from '../shared/collection'
 import { CRESTS, type Club, type Clubs, type Friends, type PlayerView, type Relation } from '../shared/protocol'
+import { applyLesson, lessonOf, lessonSolved } from '../shared/lessons'
 import { dailyPuzzle, puzzleSolved } from '../shared/puzzles'
 import { ACCESS, CUP_MINUTES, CUP_SIZES, CUP_WINDOWS, FORMATS, type Access, type CupRules, type Format } from '../shared/tourney'
 import { eventsNow, type OrderView } from '../shared/economy'
@@ -174,6 +175,14 @@ export function createApp(o: AppOptions) {
       if (!Array.isArray(moves) || !moves.every((m) => typeof m === 'string') || !puzzleSolved(dailyPuzzle(day), moves)) throw new HttpError(400, 'Jawabannya belum tepat')
       return store.edit(me.id, (p) => applyPuzzle(p, day))
     },
+    'POST /api/lesson': async (req) => {
+      const me = await auth(req)
+      limit(`lesson:${me.id}`, 60, 60e3)
+      const b = await body(req), lesson = lessonOf(String(b.id))
+      if (!lesson) throw new HttpError(400, 'Pelajaran ini tidak ditemukan')
+      if (!lessonSolved(lesson, b.answers)) throw new HttpError(400, 'Jawabannya belum tepat')
+      return store.edit(me.id, (p) => applyLesson(p, lesson.id))
+    },
     'GET /api/friends': async (req) => friendsOf(await auth(req)),
     'POST /api/friends': async (req) => {
       const me = await auth(req)
@@ -284,6 +293,7 @@ export function createApp(o: AppOptions) {
   const saved = (me: Profile) => { if (me.guest) throw new HttpError(403, 'Simpan akunmu ke email atau Google dulu di Profil') }
   bankRoute('missions/claim', (me, b) => bank.claim(me.id, String(b.id)))
   bankRoute('collection/claim', (me, b) => bank.gift(me.id, Number(b.grade)))
+  bankRoute('lesson/claim', (me, b) => bank.chapter(me.id, String(b.chapter)))
   bankRoute('shop/topup', async (me, b) => {
     saved(me)
     if (!(await bank.wallet(me)).topup) throw new HttpError(503, 'Top up belum dibuka')
