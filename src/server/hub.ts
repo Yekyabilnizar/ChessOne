@@ -4,6 +4,7 @@ import { Chess } from 'chess.js'
 import type { WebSocket } from 'ws'
 import type { Bot } from './bot'
 import type { Store } from './db'
+import type { Push } from './push'
 import { createTables, isTableMsg, type TableOptions } from './tables'
 import { CLASSIC_MINUTES, EMOTES, RANKED_MINUTES, type ClientMsg, type GameView, type Seat, type Seek, type ServerMsg, type Status } from '../shared/protocol'
 import { levelOf, mascotOf, naturalEnd, uciToMove, type Color, type EndReason, type Mode, type Profile } from '../shared/progress'
@@ -17,7 +18,7 @@ interface Game {
   drawOffer: Color | null; over: GameView['over']; rematchBy: Color | null; botLevel: number
   cup: GameView['cup']
 }
-export interface HubOptions { botAfterMs?: number; awayMs?: number; botDelayMs?: number; beatMs?: number; table?: TableOptions; onCup?: (cup: string, game: string, winner: string | null) => Promise<void> }
+export interface HubOptions { botAfterMs?: number; awayMs?: number; botDelayMs?: number; beatMs?: number; table?: TableOptions; onCup?: (cup: string, game: string, winner: string | null) => Promise<void>; /** Notifikasi HP; true bila pemainnya punya perangkat yang menerima. */ call?: Pick<Push, 'challenge' | 'room'> }
 
 const other = (c: Color): Color => (c === 'w' ? 'b' : 'w')
 const seatOf = (p: Profile): Seat => ({ name: p.name, level: levelOf(p.xp), cp: p.cp, bot: false, frame: p.frame || undefined, title: p.title || undefined, honor: honorOf(p), ...(p.fx && { fx: p.fx }) })
@@ -95,6 +96,7 @@ export function createHub(store: Store, bot: Bot, opts: HubOptions = {}) {
     const now = clients.get(room.host)
     if (!now || (now === host && now.ws.readyState !== 1)) {
       leaveLobby(c); c.wait = room.host; waits.set(room.host, c)
+      void opts.call?.room(room.host, { id: c.id, name: c.seat.name }).catch((e) => console.error('Notifikasi room gagal:', e))
       return send(c, { t: 'waiting', name: room.name, minutes: room.minutes })
     }
     if (engaged(now)) return send(c, { t: 'error', text: `${room.name} sedang bertanding. Coba lagi sebentar.` })
@@ -275,14 +277,19 @@ export function createHub(store: Store, bot: Bot, opts: HubOptions = {}) {
         if (busy) return push(g)
         if (typeof m.to !== 'string' || m.to === c.id || !CLASSIC_MINUTES.includes(m.minutes as any)) return
         const { to, minutes } = m
-        void store.mayChallenge(c.id, to).then((ok) => {
+        void store.mayChallenge(c.id, to).then(async (ok) => {
+          const busyFoe = () => { const f = clients.get(to); return !!f && engaged(f) }
+          // HP yang layarnya mati bisa masih tampak tersambung, jadi notifikasi dikirim juga ke yang online. Yang sedang membuka game tidak melihatnya dua kali.
+          const called = ok && !busyFoe() && !!(await opts.call?.challenge(to, { id: c.id, name: c.seat.name }, minutes).catch((e) => { console.error('Notifikasi tantangan gagal:', e); return false }))
           const foe = clients.get(to)
-          const no = !ok ? 'Kamu hanya bisa menantang teman atau anggota klubmu.' : !foe ? 'Pemain ini sedang tidak online.' : engaged(foe) ? 'Pemain ini sedang bertanding.' : null
-          if (no || !foe) return send(c, { t: 'error', text: no! })
+          const no = !ok ? 'Kamu hanya bisa menantang teman atau anggota klubmu.' : busyFoe() ? 'Pemain ini sedang bertanding.' : !foe && !called ? 'Pemain ini sedang tidak online.' : null
+          if (no) return send(c, { t: 'error', text: no })
           if (clients.get(c.id) !== c || engaged(c)) return
           leaveLobby(c)
           c.dare = { to, minutes }
-          send(c, { t: 'challenging', name: foe.seat.name, minutes })
+          const name = foe?.seat.name ?? (await store.get(to))?.name ?? 'Pemain'
+          if (c.dare?.to !== to) return
+          send(c, { t: 'challenging', name, minutes, ...(!foe && { away: true }) })
           send(foe, { t: 'challenged', from: c.id, seat: c.seat, minutes })
         }).catch((e) => console.error('Gagal menantang:', e))
         return
@@ -358,6 +365,8 @@ export function createHub(store: Store, bot: Bot, opts: HubOptions = {}) {
           return
         }
         if (tables.back(p.id)) return
+        // Tantangan yang dikirim selagi dia tidak tersambung, misalnya yang dibuka lewat notifikasi.
+        for (const x of clients.values()) if (x.dare?.to === p.id) send(c, { t: 'challenged', from: x.id, seat: x.seat, minutes: x.dare.minutes })
         // Room miliknya masih terbuka: tampilkan lagi, atau langsung mulai bila temannya sudah menunggu.
         const me = c, room = await store.room('host', p.id).catch(() => null)
         if (!room || clients.get(p.id) !== me || me.game || me.queue || me.room || tables.seated(p.id)) return
