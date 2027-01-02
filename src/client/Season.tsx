@@ -8,6 +8,7 @@ import { artUrl } from './art'
 import { Person } from './Community'
 import { GearArt, num, Price } from './Goods'
 import { Offline } from './pages'
+import { PassBand } from './Pass'
 import { trade } from './purse'
 import { attempt } from './social'
 import { play } from './sound'
@@ -73,6 +74,7 @@ export function SeasonPage({ onRanked }: { onRanked: () => void }) {
         </div>
         <span className="kol-lambang"><Crest no={s.no} tier={tier} /></span>
       </header>
+      <PassBand />
 
       <section>
         <header className="bar-head"><h2>{tr`Hadiah musim ini`}</h2><p>{tr`Mengikuti rank tertinggi yang kamu capai di musim ini, walau CP-mu turun lagi setelahnya.`}</p></header>

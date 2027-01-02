@@ -193,6 +193,8 @@ export async function openStore(url: string | undefined, dir: string, bank: Bank
       }
     },
     bank: createBank(db, bank),
+    /** Perintah langsung ke database; hanya dipakai pengujian. */
+    sql: db.query,
     devices: createDevices(db),
     logout: (token: string) => db.query('delete from sessions where token_hash = $1', [hash(token)]),
     edit,

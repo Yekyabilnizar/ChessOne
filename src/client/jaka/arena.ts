@@ -33,6 +33,7 @@ const LIGHT: Record<string, { sun: string; power: number; from: [number, number,
   senja: { sun: '#ff9a4d', power: 7, from: [2.4, 1.5, -3.2], sky: '#a9c4e6', cool: 2.2, key: '#ffe2c4', front: 2.3, env: .3, mist: '#b06a42', dust: '#ffc07a', rays: .2, birds: 1, dim: '#c4a69a' },
   fajar: { sun: '#ffe3b5', power: 4.6, from: [-2.6, 1.7, -3], sky: '#b8d0ea', cool: 1.9, key: '#f4f2ee', front: 2.1, env: .34, mist: '#aeb6ba', dust: '#fff1d6', rays: .15, birds: 1, dim: '#dcdcdc' },
   gerhana: { sun: '#ffb45e', power: 7.4, from: [2.2, 1.9, -3.2], sky: '#c9a06a', cool: 1.7, key: '#ffe6c6', front: 1.9, env: .2, mist: '#7a5530', dust: '#ffce85', rays: .2, birds: 0, dim: '#ffffff' },
+  kencana: { sun: '#ffac45', power: 7.6, from: [1.6, 1.7, -3.2], sky: '#d9a066', cool: 1.8, key: '#ffe4c0', front: 2.2, env: .26, mist: '#a8692c', dust: '#ffd083', rays: .22, birds: 1, dim: '#e6d6c6' },
   lentera: { sun: '#ffa04a', power: 6.2, from: [1.2, 1.8, -3.2], sky: '#c98f58', cool: 1.7, key: '#ffe2c0', front: 2, env: .2, mist: '#4a3524', dust: '#ffbe70', rays: .14, birds: 0, dim: '#ffffff' },
   malam: { sun: '#8fb6ff', power: 6, from: [2.6, 2.4, -3], sky: '#5f86d6', cool: 2.4, key: '#ffe9cf', front: 1.9, env: .16, mist: '#33507e', dust: '#a9c8ff', rays: .1, birds: 0, dim: '#ffffff' },
 }

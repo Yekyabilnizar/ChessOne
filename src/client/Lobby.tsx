@@ -18,6 +18,7 @@ import { SelinganDoors } from './Selingan'
 import type { Kind } from '../shared/selingan'
 import { MiniWheel } from './Roulette'
 import { Missions, useRipe } from './Missions'
+import { usePassRipe } from './Pass'
 import { useWallet } from './purse'
 import { MusicButton } from './MusicButton'
 import { SettingsButton } from './Settings'
@@ -63,7 +64,7 @@ export function Lobby({ onPlay, onResume, onSelingan, room, onRoom }: { /** Memb
   }, [talk, turn])
   useEffect(() => { tapped.run = () => { again(); setTurn((n) => n + (talk ? 1 : 0)); setTalk(true) }; return () => { tapped.run = null } }, [talk])
   const ripe = ripeGrades(p).length, grade = gradeOf(p)
-  const gifts = useRipe(), wallet = useWallet(), [misi, setMisi] = useState(false)
+  const gifts = useRipe() + usePassRipe(), wallet = useWallet(), [misi, setMisi] = useState(false)
   const [folds, setFolds] = useState(readFold), shut = (k: Panel) => folds.includes(k)
   const fold = (k: Panel) => { const v = shut(k) ? folds.filter((x) => x !== k) : [...folds, k]; setFolds(v); try { localStorage.setItem(FOLD, JSON.stringify(v)) } catch { /* penyimpanan diblokir */ } }
   const news = gifts + (solved ? 0 : 1) + open.length, goods = online ? ripe : 0

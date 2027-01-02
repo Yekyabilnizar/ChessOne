@@ -726,6 +726,7 @@ body::before { background: radial-gradient(80% 55% at 50% -6%, rgb(226 180 95 / 
 
 /* ---------- Koleksi: tingkat, hadiah, dan album ---------- */
 .medal:is(.f-anyam, .f-pendar, .f-mahkota)::after { inset: -25%; padding: 0; border-radius: 0; mask: none; background: var(--gambar) center / 100% 100% no-repeat; filter: drop-shadow(0 2px 2px rgb(0 0 0 / .5)); z-index: 1; }
+.medal.f-kencana::after { inset: -25%; padding: 0; border-radius: 0; mask: none; background: url('/art/bingkai-kencana.webp') center / 100% 100% no-repeat; filter: drop-shadow(0 2px 2px rgb(0 0 0 / .5)); z-index: 1; } .f-sogan { --ring: repeating-conic-gradient(#5b3620 0 13deg, #2c170b 17deg 27deg, #e9c27a 28.500deg 30deg); }
 .f-anyam { --gambar: url('/art/bingkai-anyam.webp'); } .f-pendar { --gambar: url('/art/bingkai-pendar.webp'); } .f-mahkota { --gambar: url('/art/bingkai-mahkota.webp'); }
 .medal:is(.f-pendar, .f-mahkota)::before { content: ''; position: absolute; z-index: 2; inset: -6%; border-radius: 50%; background: conic-gradient(transparent 0 62%, rgb(255 226 160 / .15) 74%, #fff3d2 97%, transparent); mask: radial-gradient(closest-side, transparent 82%, #000 85% 97%, transparent); mix-blend-mode: screen; animation: putar 4.5s linear infinite; }
 .grade { display: inline-block; width: 22px; height: 22px; flex: none; vertical-align: -5px; margin-left: 6px; }
@@ -827,6 +828,43 @@ body::before { background: radial-gradient(80% 55% at 50% -6%, rgb(226 180 95 / 
 @media (max-width: 899px) and (max-height: 480px) { .sisi .menu-lobi:not(.ciut) { padding-right: 52px; } .sisi .menu-lobi:not(.ciut) .gagang { width: 42px; height: 100%; background: none; } .menu-lobi:not(.ciut) .gagang::before { display: none; } }
 @media (max-width: 899px) and (max-height: 700px) { .lobby:has(.menu-lobi:not(.ciut)) .says { display: none; } } @media (min-width: 1000px) and (max-width: 1199px) { .says { max-width: 178px; } }
 
+/* ---------- Tiket Musim: dua jalur hadiah dengan nomor tingkat di tengahnya ---------- */
+.tiket-top { background: linear-gradient(90deg, rgb(13 11 9 / .96) 12%, rgb(13 11 9 / .7) 52%, rgb(13 11 9 / .18)), var(--latar) 50% 32% / cover, #0f1012; display: flex; justify-content: space-between; gap: 24px; }
+.tiket-top > div { display: grid; gap: 10px; justify-items: start; max-width: 620px; } .tiket-top .row { flex-wrap: wrap; margin-top: 8px; align-items: center; } .tiket-top .row .btn { flex: none; padding-inline: 22px; }
+.tiket-musim { color: var(--gold); font-weight: 650; font-size: 16px; }
+.tiket-top > aside { display: grid; gap: 10px; justify-items: end; align-content: space-between; } .tiket-top > aside small { color: var(--ink); text-shadow: 0 1px 4px #000; text-align: right; }
+.tiket-maju { display: flex; align-items: center; gap: 18px; width: min(460px, 100%); } .tiket-maju > div { flex: 1; display: grid; gap: 7px; } .tiket-maju small { color: var(--soft); }
+.tiket-angka { flex: none; display: grid; justify-items: center; align-content: center; width: 78px; height: 78px; border: 0 solid; border-image: var(--ukir-padat) 40 fill / 18px; } .tiket-angka small { font-size: 13px; line-height: 1.2; color: var(--mute); } .tiket-angka b { font: 750 30px/1 var(--display); color: var(--gold); font-variant-numeric: tabular-nums; }
+.tiket-punya { display: inline-flex; align-items: center; justify-content: center; gap: 8px; min-height: 48px; color: var(--gold); font-weight: 650; }
+.tiket-lalu { margin-top: 18px; gap: 16px; } .tiket-lalu > .icon { width: 34px; height: 34px; color: var(--gold); } .tiket-lalu > div { flex: 1; }
+.jalur-kepala { display: none; }
+.tiket-jalur { display: grid; gap: 26px 8px; grid-template-columns: repeat(10, minmax(0, 1fr)); margin-top: 18px; }
+.tiket-jalur li { display: grid; grid-template-rows: 152px 46px 152px; }
+.petak { position: relative; display: grid; grid-template-rows: 1fr auto; align-content: stretch; overflow: hidden; text-align: center; border-radius: 3px; background: radial-gradient(90% 60% at 50% 36%, color-mix(in srgb, var(--rare, #888) 30%, var(--panel)), var(--panel) 82%); box-shadow: var(--card); transition: filter .2s; }
+.petak:hover { filter: brightness(1.16); } .petak.gratis { grid-row: 1; } .petak.emas { grid-row: 3; } .petak.emas:not(.hampa) { background: radial-gradient(90% 60% at 50% 36%, color-mix(in srgb, var(--rare) 34%, #1d150b), #15100a 84%); box-shadow: inset 0 0 0 1px rgb(226 180 95 / .5); }
+.petak.hampa { background: none; box-shadow: inset 0 0 0 1px rgb(221 222 224 / .06); }
+.petak .art { display: grid; place-items: center; overflow: hidden; min-height: 0; } .petak .art.of-board > * { width: 72px; box-shadow: 0 6px 14px rgb(0 0 0 / .5); } .petak .art.of-frame .medal { width: 52px; } .petak .art.of-suit svg { width: 76px; align-self: end; } .petak .art.of-pieces .duo { width: 104px; } .petak .art .view { width: 100%; height: 100%; aspect-ratio: auto; object-fit: cover; } .petak .art.of-fx img { width: 76px; } .petak .art.of-token img { width: 58px; } .petak .gelar { font-size: 13px; padding: 5px 7px; border-image-width: 10px; max-width: 94%; }
+.petak > b { padding: 6px 5px 8px; font-size: 13px; line-height: 1.25; font-weight: 600; } .petak > small { padding: 0 5px 7px; margin-top: -6px; font-size: 13px; }
+.petak.got .art { opacity: .5; } .tanda { position: absolute; top: 5px; right: 5px; width: 24px; height: 24px; display: grid; place-items: center; border-radius: 50%; background: rgb(12 13 15 / .85); color: var(--soft); } .tanda .icon { width: 14px; height: 14px; } .petak.got .tanda { color: var(--win); }
+.petak.ready { box-shadow: inset 0 0 0 1.5px var(--gold), 0 0 20px rgb(226 180 95 / .28); } .tanda.siap { background: var(--gilt); color: var(--on-gold); }
+.simpul { grid-row: 2; position: relative; display: grid; place-items: center; } .simpul::before { content: ''; position: absolute; left: -4px; right: -4px; top: 50%; height: 3px; margin-top: -1.5px; background: rgb(221 222 224 / .16); } .sampai .simpul::before { background: var(--gold); }
+.simpul b { position: relative; width: 32px; height: 32px; display: grid; place-items: center; font: 700 15px/1 var(--display); font-variant-numeric: tabular-nums; background: #1b1c20; color: var(--soft); border-radius: 50%; box-shadow: inset 0 0 0 1px var(--edge), 0 0 0 4px var(--bg); }
+.sampai .simpul b { background: var(--gilt); color: var(--on-gold); } .kini .simpul b { box-shadow: inset 0 0 0 2px var(--gold), 0 0 0 4px var(--bg); color: var(--gold); }
+.poin-musim { margin-top: 16px; display: grid; grid-template-columns: 1fr 1fr; gap: 14px; } .poin-musim > div { padding: 16px 18px; background: var(--panel); box-shadow: var(--card); border-radius: 3px; } .poin-musim h3 { margin-bottom: 8px; color: var(--soft); } .poin-musim li { display: flex; justify-content: space-between; gap: 12px; padding: 9px 0; border-top: 1px solid var(--line); } .poin-musim li b { color: var(--gold); font-variant-numeric: tabular-nums; }
+.tiket .fine { margin-top: 12px; }
+.pajang.of-token > img { width: 150px; }
+.isi-emas { display: grid; gap: 7px; grid-template-columns: 1fr 1fr; } .isi-emas li { display: flex; align-items: center; gap: 10px; padding: 6px 8px; background: var(--raise); box-shadow: var(--card); border-radius: 3px; } .isi-emas li > div { flex: 1; display: grid; } .isi-emas b { font-size: 14px; } .isi-emas small { font-size: 13px; } .isi-emas li > .icon { color: var(--win); flex: none; }
+.isi-emas .art { flex: none; width: 48px; height: 48px; display: grid; place-items: center; overflow: hidden; color: var(--gold); } .isi-emas .art.of-frame .medal { width: 32px; } .isi-emas .art .view { height: 100%; aspect-ratio: auto; object-fit: cover; }
+.tiket-pita { position: relative; display: flex; align-items: center; gap: 14px; padding: 10px 16px 10px 12px; color: var(--ink); text-decoration: none; border-radius: 3px; background: linear-gradient(90deg, rgb(226 180 95 / .2), rgb(226 180 95 / .05)), var(--raise); box-shadow: inset 0 0 0 1px rgb(226 180 95 / .5); } .tiket-pita:hover { filter: brightness(1.12); } .tiket-pita .tiket-angka { width: 62px; height: 62px; border-image-width: 14px; } .tiket-pita .tiket-angka b { font-size: 23px; } .tiket-isi { flex: 1; display: grid; gap: 6px; } .tiket-isi small { color: var(--soft); } .tiket-pita > .icon { color: var(--gold); } .tiket-pita .ping { position: static; }
+.toko .tiket-pita { margin-bottom: 26px; } .musim .tiket-pita { margin-top: 22px; }
+@media (max-width: 1099px) and (min-width: 700px) { .tiket-jalur { grid-template-columns: repeat(5, minmax(0, 1fr)); } }
+@media (max-width: 699px) {
+  .tiket-top { flex-direction: column-reverse; gap: 14px; background: linear-gradient(0deg, rgb(13 11 9 / .95) 30%, rgb(13 11 9 / .35)), var(--latar) 62% 30% / cover; } .tiket-top > aside { justify-items: start; } .tiket-top > div { width: 100%; }
+  .tiket-top .row, .tiket-top .row .btn { width: 100%; }
+  .jalur-kepala { display: grid; grid-template-columns: 1fr 46px 1fr; text-align: center; font-weight: 650; padding: 10px 0; position: sticky; top: 0; z-index: 3; background: var(--bg); } .jalur-kepala .emas { color: var(--gold); display: flex; gap: 6px; align-items: center; justify-content: center; }
+  .tiket-jalur { grid-template-columns: 1fr; gap: 8px; margin-top: 0; } .tiket-jalur li { grid-template: 128px / 1fr 46px 1fr; } .petak.gratis, .petak.emas, .simpul { grid-row: 1; } .petak.gratis { grid-column: 1; } .simpul { grid-column: 2; } .petak.emas { grid-column: 3; }
+  .simpul::before { left: 50%; right: auto; top: -4px; bottom: -4px; width: 3px; height: auto; margin: 0 0 0 -1.5px; } .poin-musim { grid-template-columns: 1fr; } .tiket-lalu { flex-wrap: wrap; }
+}
 /* ---------- Musim Ranked ---------- */
 .medal[class*='f-musim-']::after { inset: -25%; padding: 0; border-radius: 0; mask: none; background: var(--gambar) center / 100% 100% no-repeat; filter: drop-shadow(0 2px 2px rgb(0 0 0 / .5)); z-index: 1; }
 .f-musim-parang { --gambar: url('/art/bingkai-musim-parang.webp'); } .f-musim-parang-agung { --gambar: url('/art/bingkai-musim-parang-agung.webp'); }

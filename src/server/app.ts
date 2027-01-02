@@ -324,6 +324,8 @@ export function createApp(o: AppOptions) {
   const saved = (me: Profile) => { if (me.guest) throw new HttpError(403, 'Simpan akunmu ke email atau Google dulu di Profil') }
   bankRoute('missions/claim', (me, b) => bank.claim(me.id, String(b.id)))
   bankRoute('collection/claim', (me, b) => bank.gift(me.id, Number(b.grade)))
+  bankRoute('pass/buy', (me, b, ref) => bank.buyPass(me.id, Number(b.season), ref()))
+  bankRoute('pass/claim', (me, b, ref) => bank.claimPass(me.id, Number(b.season), b.level === undefined ? null : { track: String(b.track), level: Number(b.level) }, ref()))
   bankRoute('season/claim', (me, b) => bank.season(me.id, Number(b.no)))
   bankRoute('lesson/claim', (me, b) => bank.chapter(me.id, String(b.chapter)))
   bankRoute('shop/topup', async (me, b) => {
