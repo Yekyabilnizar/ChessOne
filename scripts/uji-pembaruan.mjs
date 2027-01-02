@@ -55,11 +55,17 @@ const tap = (what, match, seconds) => until(`menekan ${what}`, () => {
 }, seconds)
 const version = () => Number(/versionCode=(\d+)/.exec(adb('shell', 'dumpsys', 'package', app))[1])
 const open = () => adb('shell', 'am', 'start', '-W', '-n', `${app}/.MainActivity`)
-const kept = () => until('data aplikasi tetap ada', async () => (await page(`localStorage.getItem('tanda')`)) === 'akun-tamu')
+/** Aplikasi dibuka lagi sampai hidup: Android bisa menutupnya sesaat setelah memasang. */
+const kept = () => until('data aplikasi tetap ada', async () => {
+  try { adb('shell', 'pidof', app) } catch { open(); await sleep(4000) }
+  return (await page(`localStorage.getItem('tanda')`)) === 'akun-tamu'
+}, 120)
 
 try {
   adb('reverse', 'tcp:8099', 'tcp:8099')
   publish(102)
+  // Emulator tanpa kartu grafis lambat; jendela "tidak merespons" milik Android menutupi layarnya.
+  adb('shell', 'settings', 'put', 'global', 'hide_error_dialogs', '1')
   adb('install', `${dir}/101.apk`)
   open()
   await says('Versi baru sudah ada', 90)
@@ -77,15 +83,15 @@ try {
   await sleep(1500); shot('terpasang')
 
   publish(103)
-  open(); await kept()
-  await says('Versi baru sudah ada'); await press('Perbarui')
+  await kept()
+  await says('Versi baru sudah ada', 90); await press('Perbarui')
   // Pembaruan kedua dalam 30 detik tidak boleh diam-diam, jadi Android bertanya dulu, sama seperti di Android 11 ke bawah.
   await tap('Update di jendela Android', /text="(Update|Install)"/i)
   await until('versi 103 terpasang', () => version() === 103, 90)
 
   publish(104)
-  open(); await kept()
-  await says('Versi baru sudah ada'); await press('Perbarui')
+  await kept()
+  await says('Versi baru sudah ada', 90); await press('Perbarui')
   await says('Android menolak memasang versi ini', 90); shot('kunci-lain')
   if (version() !== 103) throw new Error('APK dengan kunci lain terpasang')
 
