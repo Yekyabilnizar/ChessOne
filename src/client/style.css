@@ -618,7 +618,7 @@ body::before { background: radial-gradient(80% 55% at 50% -6%, rgb(226 180 95 / 
 .menu-lobi :is(a, button) { position: relative; color: var(--ink); text-decoration: none; transition: background .2s, filter .2s; } .menu-lobi .gbr { display: grid; grid-template: 100% / 100%; place-items: center; flex: none; } .menu-lobi .gbr > * { width: auto; max-width: 100%; height: 100%; object-fit: contain; filter: drop-shadow(0 4px 5px rgb(0 0 0 / .55)); } .menu-lobi .gbr .still { height: auto; width: 84%; border-radius: 2px; box-shadow: 0 0 0 1px rgb(226 180 95 / .6); } .ping.on { background: var(--win); }
 @media (min-width: 900px) {
   .sisi { grid-area: 1 / 3; align-self: start; margin-top: 24px; display: grid; gap: 12px; animation: in-right .55s .2s cubic-bezier(.2, .8, .2, 1) backwards; }
-  .menu-lobi { display: grid; gap: 12px; } .menu-lobi .pendek { display: none; } .daftar, .rak-toko { border: 0 solid; border-image: var(--ukir) 40 fill / 26px; padding: 7px; }
+  .menu-lobi { display: grid; gap: 12px; } .menu-lobi .pendek { display: none; } .lipat { border: 0 solid; border-image: var(--ukir) 40 fill / 26px; padding: 7px; }
   .daftar { display: grid; } .daftar > * { display: flex; align-items: center; gap: 14px; width: 100%; height: 70px; padding: 0 14px 0 10px; text-align: left; } .daftar > * + * { box-shadow: inset 0 1px rgb(226 180 95 / .2); } .daftar > :hover, .rak-toko > :hover { background: linear-gradient(90deg, rgb(226 180 95 / .2), rgb(226 180 95 / .04)); }
   .daftar .gbr { width: 50px; height: 54px; } .daftar .teks { flex: 1; min-width: 0; display: grid; gap: 1px; } .daftar b { font: 700 17px/1.25 var(--display); letter-spacing: -.02em; } .daftar small { color: var(--soft); font-size: 14px; line-height: 1.3; display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; } .daftar .ping { position: static; flex: none; }
   .rak-toko { display: grid; grid-template-columns: repeat(3, 1fr); } .rak-toko > * { display: grid; justify-items: center; align-content: center; gap: 5px; height: 88px; } .rak-toko > * + * { box-shadow: inset 1px 0 rgb(226 180 95 / .2); } .rak-toko .gbr { height: 44px; } .rak-toko b { font-weight: 620; font-size: 14px; } .rak-toko small { display: none; }
@@ -630,7 +630,7 @@ body::before { background: radial-gradient(80% 55% at 50% -6%, rgb(226 180 95 / 
 @media (min-width: 900px) and (max-width: 1199px) { .perkakas { gap: 5px; } .perkakas .purse, .tools { gap: 5px; } .perkakas .purse a { padding-inline: 7px; } .perkakas .tools .round { width: 40px; } .daftar > * { gap: 9px; padding-inline: 6px; } .daftar .gbr { width: 40px; } .daftar b { font-size: 15px; } .daftar small { font-size: 13px; } .says { left: calc(50% + 70px); } }
 @media (max-width: 899px) {
   .tabs a[href='#tekateki'] { display: none; } .tabs a[href='#shop'] { order: 0; }
-  .lobby { grid-template: auto auto minmax(0, 1fr) auto auto / minmax(0, 1fr); } .sisi, .sisi .menu-lobi > * { display: contents; } .perkakas { grid-row: 2; } .launch { grid-row: 5; } 
+  .lobby { grid-template: auto auto minmax(0, 1fr) auto auto / minmax(0, 1fr); } .sisi, .sisi .lipat, .sisi .daftar, .sisi .rak-toko { display: contents; } .perkakas { grid-row: 2; } .launch { grid-row: 5; } 
   .sisi .menu-lobi { grid-row: 4; display: grid; grid-template-columns: repeat(6, auto); padding: 6px 8px; border: 0 solid; border-image: var(--ukir) 40 fill / 22px; } .menu-lobi .di-tab, .menu-lobi .panjang, .menu-lobi small { display: none; }
   .menu-lobi :is(a, button) { display: grid; justify-items: center; align-content: center; gap: 4px; height: 66px; padding: 0; } .menu-lobi .gbr { height: 34px; } .menu-lobi .gbr .still { width: 30px; } .menu-lobi .teks { display: grid; } .menu-lobi b { font: 600 12px/1.2 var(--text); letter-spacing: -.01em; white-space: nowrap; } .menu-lobi .ping { left: calc(50% + 7px); right: auto; top: 1px; min-width: 18px; height: 18px; font-size: 11px; line-height: 18px; padding: 0 4px; }
   .says { position: static; grid-area: 3 / 1; align-self: end; margin: 0 auto; }
@@ -802,3 +802,27 @@ body::before { background: radial-gradient(80% 55% at 50% -6%, rgb(226 180 95 / 
 @media (max-width: 899px) { .launch:has(.resume + .resume) { grid-template-columns: 1fr 1fr; } .launch:has(.resume + .resume) > :not(.resume) { grid-column: 1 / -1; } .launch:has(.resume + .resume) .resume { font-size: 13px; line-height: 1.25; } }
 @media (max-width: 899px) and (max-height: 700px) { .launch:has(.resume) .seek { display: none; } .launch:has(> .hud) { --s: min(calc((100vw - 42px) / 3.25), 12.6dvh, 84px); gap: 7px; } .launch:has(> .hud) .sarang { --d: calc(var(--s) * 1.12 + 3px); } }
 @media (max-width: 899px) and (max-height: 480px) { .launch:has(> .hud) { --s: 72px; } .launch:has(> .hud) .sarang { --d: 80px; } .launch:has(.resume) { display: flex; flex-direction: row-reverse; align-items: center; justify-content: center; gap: 8px; } .launch .sarang { flex: none; } .launch .resume { flex: 0 1 auto; min-width: 0; padding-inline: 14px; font-size: 14px; } }
+
+/* panel lobi yang bisa diciutkan: kepala panel di laptop, telinga kecil di atas bar pada HP */
+.gagang .icon { width: 18px; height: 18px; color: var(--gold); rotate: -90deg; transition: rotate .25s; } .gagang[aria-expanded=true] .icon { rotate: 90deg; }
+@media (min-width: 900px) {
+  .gagang { display: flex; align-items: center; gap: 8px; width: 100%; height: 36px; padding: 0 12px 0 14px; text-align: left; } .gagang:hover { background: linear-gradient(90deg, rgb(226 180 95 / .2), rgb(226 180 95 / .04)); }
+  .gagang b { flex: 1; font: 650 14px/1.2 var(--text); color: var(--gold); white-space: nowrap; } .gagang .ping { position: static; } .gagang + * { box-shadow: inset 0 1px rgb(226 180 95 / .35); animation: buka .28s cubic-bezier(.2, .8, .2, 1); }
+  @keyframes buka { from { opacity: 0; clip-path: inset(0 0 100%); translate: 0 -8px; } to { clip-path: inset(0); } }
+}
+@media (min-width: 900px) and (max-height: 740px) { .gagang { height: 32px; } }
+@media (min-width: 900px) and (max-height: 620px) { .gagang { height: 28px; } }
+@media (max-width: 899px) {
+  .sisi .menu-lobi { position: relative; } .sisi .menu-lobi .gagang { position: absolute; left: 50%; bottom: calc(100% - 5px); translate: -50% 0; display: grid; place-items: center; width: 64px; height: 24px; background: linear-gradient(#1d1f23, #0f1012); clip-path: polygon(12px 0, calc(100% - 12px) 0, 100% 100%, 0 100%); }
+  .sisi .menu-lobi .gagang b { display: none; } .gagang .icon { width: 20px; height: 20px; }
+  .lobby:has(.menu-lobi:not(.ciut)) .says { margin-bottom: 16px; }
+  .sisi .menu-lobi.ciut { display: block; justify-self: center; padding: 0; } .sisi .menu-lobi.ciut .gagang { position: static; translate: none; display: flex; gap: 8px; width: auto; height: 42px; padding: 0 16px 0 20px; background: none; clip-path: none; }
+  .sisi .menu-lobi.ciut .gagang b { display: block; font-size: 15px; } .menu-lobi.ciut .gagang .ping { position: static; }
+}
+@media (max-width: 899px) and (max-height: 480px) { .sisi .menu-lobi:not(.ciut) { padding-right: 44px; } .sisi .menu-lobi:not(.ciut) .gagang { left: auto; right: 6px; bottom: 0; top: 0; translate: none; width: 40px; height: 100%; background: none; clip-path: none; } }
+@media (max-width: 899px) {
+  .gagang .icon { rotate: 90deg; } .gagang[aria-expanded=true] .icon { rotate: -90deg; }
+  .sisi .menu-lobi:not(.ciut) .gagang { width: 88px; height: 28px; background: linear-gradient(#f0cd86, #a5793a); isolation: isolate; } .menu-lobi:not(.ciut) .gagang::before { content: ''; position: absolute; z-index: -1; inset: 1.5px 1.5px 0; background: linear-gradient(#22242a, #0f1012); clip-path: inherit; }
+}
+@media (max-width: 899px) and (max-height: 480px) { .sisi .menu-lobi:not(.ciut) { padding-right: 52px; } .sisi .menu-lobi:not(.ciut) .gagang { width: 42px; height: 100%; background: none; } .menu-lobi:not(.ciut) .gagang::before { display: none; } }
+@media (max-width: 899px) and (max-height: 700px) { .lobby:has(.menu-lobi:not(.ciut)) .says { display: none; } } @media (min-width: 1000px) and (max-width: 1199px) { .says { max-width: 178px; } }

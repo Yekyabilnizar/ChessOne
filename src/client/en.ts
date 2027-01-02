@@ -368,4 +368,9 @@ export const EN: Record<string, string> = {
   "Nama di sini terukir selamanya, sesuai urutan siapa yang lebih dulu sampai.": "Names here are carved forever, in the order they arrived.",
   "Nomor 1 masih kosong. Jadilah yang pertama.": "Number 1 is still open. Be the first.",
   "{0} nomor {1} di Dinding Pusaka": "{0} number {1} on the Heirloom Wall",
+  "Kegiatan": "Activities",
+  "Toko dan koleksi": "Shop and collection",
+  "Menu": "Menu",
+  "Buka {0}": "Open {0}",
+  "Ciutkan {0}": "Minimise {0}",
 }
