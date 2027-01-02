@@ -10,6 +10,7 @@ def androidxEspressoCoreVersion = rootProject.ext.androidxEspressoCoreVersion
 // Diisi oleh workflow "Aplikasi Android". Tanpa kunci, APK memakai kunci uji coba milik komputer ini.
 def keystore = System.getenv('ANDROID_KEYSTORE')
 def build = (System.getenv('ANDROID_BUILD') ?: '1').toInteger()
+def updates = System.getenv('ANDROID_UPDATE_URL') ?: 'https://github.com/yekyabilnizar/chessone/releases/download/android-terbaru'
 
 android {
     namespace = "id.chessone.app"
@@ -21,7 +22,9 @@ android {
         versionCode build
         versionName "1.0.$build"
         // Alamat ChessOne.apk dan versi.json yang diperiksa aplikasi untuk memperbarui diri.
-        buildConfigField 'String', 'UPDATE_URL', "\"${System.getenv('ANDROID_UPDATE_URL') ?: 'https://github.com/yekyabilnizar/chessone/releases/download/android-terbaru'}\""
+        buildConfigField 'String', 'UPDATE_URL', "\"$updates\""
+        // HTTP biasa hanya untuk server uji di scripts/uji-pembaruan.mjs.
+        manifestPlaceholders = [cleartext: updates.startsWith('http://127.0.0.1:').toString()]
         testInstrumentationRunner "androidx.test.runner.AndroidJUnitRunner"
         aaptOptions {
              // Files and dirs to omit from the packaged assets dir, modified to accommodate modern web apps.

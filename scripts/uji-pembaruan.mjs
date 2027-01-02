@@ -1,0 +1,92 @@
+// Memperbarui aplikasi dari dalam aplikasi di emulator Android, seperti yang dilakukan pemain. Dijalankan oleh .github/workflows/uji-android.yml.
+// Pemakaian: node scripts/uji-pembaruan.mjs <folder berisi 101.apk sampai 104.apk>
+import { execFileSync } from 'node:child_process'
+import { createHash } from 'node:crypto'
+import { readFileSync, writeFileSync } from 'node:fs'
+import { createServer } from 'node:http'
+
+const dir = process.argv[2], app = 'id.chessone.app'
+const adb = (...a) => execFileSync('adb', a, { encoding: 'utf8', maxBuffer: 1 << 26, stdio: ['ignore', 'pipe', 'pipe'] })
+const sleep = (ms) => new Promise((r) => setTimeout(r, ms))
+let shots = 0
+const shot = (name) => writeFileSync(`${dir}/${String(++shots).padStart(2, '0')}-${name}.png`, execFileSync('adb', ['exec-out', 'screencap', '-p'], { maxBuffer: 1 << 26 }))
+async function until(what, f, seconds = 60) {
+  for (let t = Date.now(), last; ; await sleep(1000)) {
+    try { const v = await f(); if (v) { console.log('ok:', what); return v } } catch (e) { last = e }
+    if (Date.now() - t > seconds * 1000) { shot('gagal'); throw new Error(`Tidak terjadi: ${what}`, { cause: last }) }
+  }
+}
+
+let live
+const publish = (build) => { const apk = readFileSync(`${dir}/${build}.apk`); live = { apk, json: JSON.stringify({ build, size: apk.length, sha256: createHash('sha256').update(apk).digest('hex') }) } }
+const server = createServer((req, res) => { console.log('server:', req.url); res.end(req.url === '/versi.json' ? live.json : req.url === '/ChessOne.apk' ? live.apk : '') }).listen(8099, '127.0.0.1')
+
+/** Menjalankan JavaScript di dalam aplikasi. */
+async function page(expression) {
+  const pid = adb('shell', 'pidof', app).trim()
+  adb('forward', 'tcp:9333', `localabstract:webview_devtools_remote_${pid}`)
+  const [tab] = await (await fetch('http://127.0.0.1:9333/json')).json(), ws = new WebSocket(tab.webSocketDebuggerUrl)
+  try {
+    return await new Promise((done, fail) => {
+      setTimeout(() => fail(new Error('aplikasi tidak menjawab')), 10000)
+      ws.onerror = ws.onclose = () => fail(new Error('sambungan putus'))
+      ws.onopen = () => ws.send(JSON.stringify({ id: 1, method: 'Runtime.evaluate', params: { expression, returnByValue: true } }))
+      ws.onmessage = (e) => { const m = JSON.parse(e.data); if (m.id === 1) done(m.result.result.value) }
+    })
+  } finally { ws.close() }
+}
+const dialog = () => page(`document.querySelector('dialog[open]')?.innerText ?? ''`)
+const press = (label) => page(`[...document.querySelectorAll('dialog[open] button')].find((b) => b.innerText.trim() === '${label}')?.click() ?? true`)
+const says = (text, seconds) => until(`aplikasi menampilkan "${text}"`, async () => (await dialog()).includes(text), seconds)
+/** Menekan tombol milik Android, bukan milik aplikasi. */
+const tap = (what, match, seconds) => until(`menekan ${what}`, () => {
+  adb('shell', 'uiautomator', 'dump', '/sdcard/ui.xml')
+  const node = adb('shell', 'cat', '/sdcard/ui.xml').match(/<node [^>]*>/g).find((n) => match.test(n))
+  if (!node) return false
+  const [x1, y1, x2, y2] = /bounds="\[(\d+),(\d+)\]\[(\d+),(\d+)\]"/.exec(node).slice(1).map(Number)
+  adb('shell', 'input', 'tap', String((x1 + x2) >> 1), String((y1 + y2) >> 1))
+  return true
+}, seconds)
+const version = () => Number(/versionCode=(\d+)/.exec(adb('shell', 'dumpsys', 'package', app))[1])
+const open = () => adb('shell', 'am', 'start', '-W', '-n', `${app}/.MainActivity`)
+const kept = () => until('data aplikasi tetap ada', async () => (await page(`localStorage.getItem('tanda')`)) === 'akun-tamu')
+
+try {
+  adb('reverse', 'tcp:8099', 'tcp:8099')
+  publish(102)
+  adb('install', `${dir}/101.apk`)
+  open()
+  await says('Versi baru sudah ada', 90)
+  await page(`localStorage.setItem('tanda', 'akun-tamu')`); await sleep(1500); shot('tawaran')
+
+  await press('Perbarui')
+  await until('Android membuka layar izin', () => /mCurrentFocus=.*settings/i.test(adb('shell', 'dumpsys', 'window')))
+  await sleep(1500); shot('izin')
+  adb('shell', 'input', 'keyevent', 'KEYCODE_BACK')
+  await says('Izin memasang belum diberikan')
+  await press('Perbarui')
+  await tap('sakelar izin', /class="android.widget.Switch"/)
+  await sleep(1000); adb('shell', 'input', 'keyevent', 'KEYCODE_BACK')
+  await tap('Update di jendela Android', /text="(Update|Install)"/i, 90)
+  await until('versi 102 terpasang', () => version() === 102)
+  await sleep(1500); shot('terpasang')
+
+  publish(103)
+  open(); await kept()
+  await says('Versi baru sudah ada'); await press('Perbarui')
+  // Dari versi yang dipasang ChessOne sendiri, Android 12 ke atas tidak bertanya lagi.
+  await until('versi 103 terpasang tanpa pertanyaan Android', () => version() === 103, 90)
+
+  publish(104)
+  open(); await kept()
+  await says('Versi baru sudah ada'); await press('Perbarui')
+  await says('Android menolak memasang versi ini', 90); shot('kunci-lain')
+  if (version() !== 103) throw new Error('APK dengan kunci lain terpasang')
+
+  live.json = live.json.replace(/"sha256":"../, '"sha256":"00')
+  await press('Perbarui'); await says('Unduhannya terputus')
+  console.log('Semua pembaruan berjalan.')
+} finally {
+  writeFileSync(`${dir}/logcat.log`, adb('logcat', '-d'))
+  server.close(); server.closeAllConnections()
+}
