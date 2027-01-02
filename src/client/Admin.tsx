@@ -4,6 +4,7 @@ import { ADJUST_MAX, REASON_MAX, REASON_MIN, type AdminLedgerRow, type AdminLogR
 import { levelOf } from '../shared/progress'
 import { uuid } from './env'
 import { Health } from './AdminHealth'
+import { FairReview } from './Fair'
 import { Money } from './Goods'
 import { Offline } from './pages'
 import { ledgerName } from './Shop'
@@ -13,7 +14,8 @@ import { Icon, Modal, Segments } from './ui'
 import './admin.css'
 
 const num = (n: number) => n.toLocaleString('id-ID'), rp = (n: number) => `Rp${num(n)}`
-const time = new Intl.DateTimeFormat('id-ID', { day: 'numeric', month: 'short', year: 'numeric', hour: '2-digit', minute: '2-digit' }), when = (at: string) => time.format(new Date(at))
+const time = new Intl.DateTimeFormat('id-ID', { day: 'numeric', month: 'short', year: 'numeric', hour: '2-digit', minute: '2-digit' })
+export const when = (at: string) => time.format(new Date(at))
 const date = new Intl.DateTimeFormat('id-ID', { day: 'numeric', month: 'short', year: 'numeric' })
 const get = <T,>(path: string) => api<T>('GET', `/api/admin/${path}`)
 
@@ -23,6 +25,7 @@ const SECTIONS: { id: string; name: string; view: (key: string) => ReactNode }[]
   { id: 'pemain', name: 'Pemain', view: (id) => (id ? <Player key={id} id={id} /> : <Players />) },
   { id: 'topup', name: 'Top up', view: () => <Orders /> },
   { id: 'error', name: 'Error', view: () => <Health /> },
+  { id: 'laporan', name: 'Laporan', view: () => <FairReview /> },
   { id: 'catatan', name: 'Catatan', view: () => <Log /> },
 ]
 
@@ -50,7 +53,7 @@ function useData<T>(path: string) {
 const Wait = ({ failed, again }: { failed: boolean; again: () => void }) => failed ? <div className="empty"><p>Datanya belum bisa dimuat.</p><button type="button" className="btn slim" onClick={again}>Coba lagi</button></div> : <p className="empty">Memuat…</p>
 
 /** Daftar berhalaman. `path` yang berubah memulai lagi dari atas. */
-function List<T>({ path, empty, row }: { path: string; empty: string; row: (r: T, again: () => void) => ReactNode }) {
+export function List<T>({ path, empty, row }: { path: string; empty: string; row: (r: T, again: () => void) => ReactNode }) {
   const [page, setPage] = useState({ path, n: 0 }), n = page.path === path ? page.n : 0
   const { data, failed, again } = useData<Page<T>>(`${path}${path.includes('?') ? '&' : '?'}page=${n}`)
   if (!data) return <Wait failed={failed} again={again} />
@@ -179,7 +182,7 @@ function Orders() {
 }
 
 /* ---------- Catatan ---------- */
-const ACTION: Record<AdminLogRow['action'], string> = { saldo: 'Ubah saldo', pesanan: 'Periksa pesanan', email: 'Buka email' }
+const ACTION: Record<AdminLogRow['action'], string> = { saldo: 'Ubah saldo', pesanan: 'Periksa pesanan', email: 'Buka email', tinjau: 'Tinjau laporan' }
 const Log = () => <>
   <p className="fine">Semua yang dilakukan lewat halaman ini. Catatannya tidak bisa diubah atau dihapus dari sini.</p>
   <List<AdminLogRow> path="log" empty="Belum ada catatan." row={(r) => (

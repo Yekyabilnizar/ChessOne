@@ -3,6 +3,7 @@ import { createApp } from './app'
 import { fetchBackup, load, readVault } from './backup'
 import { openStore, type Db } from './db'
 import { watchServer } from './errors'
+import { createJudge } from './inspector'
 import { createPush, readFcm } from './push'
 
 const env = process.env
@@ -32,7 +33,7 @@ const google = env.GOOGLE_CLIENT_ID && env.GOOGLE_CLIENT_SECRET ? { clientId: en
 const fcm = readFcm(env.FCM_SERVICE_ACCOUNT)
 const push = await createPush(store.devices, { subject: publicUrl, fcm })
 
-const app = createApp({ store, push, vault, admins, naps: !!env.RENDER, google, midtrans, emailUrl: env.EMAIL_AUTH_URL, publicUrl, trustProxy: !!env.RENDER || env.TRUST_PROXY === '1', webDir })
+const app = createApp({ store, push, vault, admins, judge: createJudge, naps: !!env.RENDER, google, midtrans, emailUrl: env.EMAIL_AUTH_URL, publicUrl, trustProxy: !!env.RENDER || env.TRUST_PROXY === '1', webDir })
 app.server.listen(port, () => {
   console.log(`ChessOne berjalan di ${publicUrl}`)
   if (!google) console.log('Login Google nonaktif: isi GOOGLE_CLIENT_ID dan GOOGLE_CLIENT_SECRET untuk menyalakannya.')

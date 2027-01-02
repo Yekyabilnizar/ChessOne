@@ -22,3 +22,8 @@
 .adm-error > div { min-width: 0; } .adm-error b { overflow-wrap: anywhere; }
 .adm-error summary { cursor: pointer; padding: 8px 0; font-size: 13px; color: var(--mute); }
 .adm-error pre { margin: 0; white-space: pre-wrap; overflow-wrap: anywhere; font-size: 12px; line-height: 1.6; }
+/* Laporan: satu kartu per pemain. */
+.admin .adm-list .adm-tinjau { display: grid; gap: 10px; padding: 18px 4px; align-items: stretch; } .adm-tinjau header { display: flex; flex-wrap: wrap; align-items: baseline; gap: 4px 12px; font-size: 18px; }
+.adm-tinjau em { font-style: normal; font-size: 14px; font-weight: 600; color: var(--gold); } .adm-tinjau li em { margin-left: 8px; } .adm-tinjau li a { color: inherit; text-underline-offset: 3px; }
+.admin .adm-tinjau li { display: grid; gap: 2px; padding: 10px 0; min-height: 0; border: 0; border-top: 1px solid var(--line); } .adm-tinjau small, .adm-tinjau .fine { color: var(--mute); } .adm-tinjau span { overflow-wrap: anywhere; }
+.adm-tinjau summary { cursor: pointer; min-height: 44px; display: list-item; align-content: center; } .adm-tinjau form { display: grid; gap: 8px; } .admin .adm-tinjau .row { display: flex; gap: 12px; max-width: 460px; }
