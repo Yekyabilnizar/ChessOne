@@ -237,7 +237,7 @@ export function TableWait() {
 
 /** Pintu masuk kecil di lobi; catur tetap pilihan utamanya. */
 export const SelinganDoors = ({ onOpen }: { onOpen: (k: Kind) => void }) => (
-  <div className="sl-doors" role="group" aria-label={tr`Permainan selingan`}>
-    {(['ludo', 'ular'] as const).map((k) => <button key={k} type="button" onClick={() => onOpen(k)}><img src={manUri(k === 'ludo' ? 1 : 3)} alt="" /><b>{tr(KINDS[k].name)}</b></button>)}
+  <div role="group" aria-label={tr`Permainan selingan`}>
+    {(['ludo', 'ular'] as const).map((k) => <button key={k} type="button" className={`seg seg-${k === 'ludo' ? 1 : 4}`} onClick={() => onOpen(k)}><img src={manUri(k === 'ludo' ? 1 : 3)} alt="" /><b>{tr(KINDS[k].name)}</b></button>)}
   </div>
 )

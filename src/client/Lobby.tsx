@@ -54,7 +54,7 @@ export function Lobby({ onPlay, onResume, onSelingan, room, onRoom }: { /** Memb
   const ripe = ripeGrades(p).length, grade = gradeOf(p)
   const gifts = useRipe(), wallet = useWallet(), [misi, setMisi] = useState(false)
   const tier = tierIndex(p.cp), above = TIERS[tier + 1]
-  useStage({ shot: 'lobi', heat: mode === 'ranked' ? 1.7 : 1, say: talk ? line : undefined, board: p.board, pieces: setOf(p), scene: p.scene || 'senja', ...(wide ? { far: .92, y: .1 } : { far: innerHeight < 700 ? 1.85 : 1.6, y: -.03 }) })
+  useStage({ shot: 'lobi', heat: mode === 'ranked' ? 1.7 : 1, say: talk ? line : undefined, board: p.board, pieces: setOf(p), scene: p.scene || 'senja', ...(wide ? { far: 1.05, y: .05 } : { far: innerHeight < 700 ? 1.85 : 1.6, y: -.03 }) })
   const pick = (m: Mode) => { if (m !== mode) { setTurn(lines.findIndex((l) => l === tr`Ranked? Aku suka nyalimu.` || l === tr`Papan sudah siap. Kamu jalan dulu?`)); setTalk(true) } setMode(m); localStorage.setItem(KEY, m) }
   return (
     <div className="lobby">
@@ -102,11 +102,13 @@ export function Lobby({ onPlay, onResume, onSelingan, room, onRoom }: { /** Memb
         {seeks.slice(0, wide ? 3 : 1).map((s) => <button key={s.id} type="button" className="hud seek" onClick={() => search(s.mode, s.mode === 'ranked' ? 0 : s.minutes)}><i /><span><b>{s.mode === 'ranked' ? tr`Ada yang mencari lawan ranked` : tr`${s.name} mencari lawan`}</b><small>{s.mode === 'ranked' ? tr`${s.minutes} menit, memperebutkan CP` : tr`Classic ${s.minutes ? tr`${s.minutes} menit` : tr`waktu bebas`}, level ${s.level}`}</small></span><em>{tr`Lawan`}</em></button>)}
         {room && <button type="button" className="hud resume" onClick={onRoom}><Icon n="users" />{tr`Kembali ke room ${room}`}</button>}
         {saved && <button type="button" className="hud resume" onClick={onResume}><Icon n="undo" />{tr`Lanjutkan pertandingan`}</button>}
-        <SelinganDoors onOpen={onSelingan} />
-        <div className="altar" role="group" aria-label={tr`Pilih mode`}>
-          <button type="button" className="niche" aria-pressed={mode === 'classic'} onClick={() => pick('classic')}><Big n="jati-wn" /><span><b>{tr`Classic`}</b><small>{tr`Dapat XP`}</small></span></button>
-          <button type="button" className="niche" aria-pressed={mode === 'ranked'} onClick={() => pick('ranked')}><Big n="majapahit-wk" /><span><b>{tr`Ranked`}</b><small>{tr`Rebut CP`}</small></span></button>
-          <button type="button" className="go" onClick={() => onPlay(mode)}><b>{tr`Mulai`}</b><small>{mode === 'ranked' ? tr`Ranked, ${RANKED_MINUTES} menit` : 'Classic'}</small></button>
+        <div className="sarang">
+          <div role="group" aria-label={tr`Pilih mode`}>
+            <button type="button" className="seg seg-2" aria-pressed={mode === 'classic'} onClick={() => pick('classic')}><Big n="jati-wn" /><b>{tr`Classic`}</b><small>{tr`Dapat XP`}</small></button>
+            <button type="button" className="seg seg-3" aria-pressed={mode === 'ranked'} onClick={() => pick('ranked')}><Big n="majapahit-wk" /><b>{tr`Ranked`}</b><small>{tr`Rebut CP`}</small></button>
+            <button type="button" className="seg seg-0" onClick={() => onPlay(mode)}><Icon n="crown" /><b>{tr`Mulai`}</b><small>{mode === 'ranked' ? tr`Ranked, ${RANKED_MINUTES} menit` : 'Classic'}</small></button>
+          </div>
+          <SelinganDoors onOpen={onSelingan} />
         </div>
       </section>
     </div>

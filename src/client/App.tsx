@@ -190,7 +190,7 @@ export function App() {
         if (code) { void import('@capacitor/browser').then(({ Browser }) => Browser.close()).catch(() => {}); void finishGoogle(code) }
       })
     })
-    const tap = (e: MouseEvent) => { if ((e.target as Element).closest?.('.btn, nav a, a.tile, .segments button, .niche, .go, .menu-lobi button, .ways button, .levels button, .slot, .item, .good, .pack, .tingkat, .kartu, .sl-doors button, .gerai a')) play('tap') }
+    const tap = (e: MouseEvent) => { if ((e.target as Element).closest?.('.btn, nav a, a.tile, .segments button, .seg, .menu-lobi button, .ways button, .levels button, .slot, .item, .good, .pack, .tingkat, .kartu, .sl-doors button, .gerai a')) play('tap') }
     addEventListener('click', tap)
     const quiet = initMusic()
     return () => { quiet(); removeEventListener('hashchange', on); removeEventListener('click', tap) }
