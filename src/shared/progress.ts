@@ -60,6 +60,8 @@ export interface Profile {
   /** Musim Ranked yang sedang dijalani, dan yang sudah selesai. Hanya diubah server. */
   season?: Standing
   musim?: PastSeason[]
+  /** Kelas catur: pelajaran yang selesai dan bab yang hadiahnya sudah diambil. */
+  kelas?: { done: string[]; gifts: string[] }
   createdAt: string
   history: HistoryEntry[]
 }
@@ -109,6 +111,8 @@ interface Ctx { p: Profile; g: GameRecord; replay: ReturnType<typeof replayGame>
 export interface Achievement { id: string; name: string; blurb: string; icon: string; goal?: (p: Profile) => [number, number]; test: (c: Ctx) => boolean }
 const total = (p: Profile, k: keyof Tally) => p.stats.classic[k] + p.stats.ranked[k]
 export const games = (p: Profile) => total(p, 'win') + total(p, 'draw') + total(p, 'loss')
+/** Jumlah pelajaran di lessons.ts, yang memakai berkas ini; kecocokannya diperiksa di tests/kelas.test.ts. */
+export const LESSON_COUNT = 23
 export const ACHIEVEMENTS: Achievement[] = [
   { id: 'debut', name: 'Langkah Pertama', blurb: 'Selesaikan satu pertandingan', icon: 'pawn', goal: (p) => [games(p), 1], test: ({ p }) => games(p) >= 1 },
   { id: 'menang1', name: 'Kemenangan Perdana', blurb: 'Menangkan satu pertandingan', icon: 'star', goal: (p) => [total(p, 'win'), 1], test: ({ p }) => total(p, 'win') >= 1 },
@@ -125,6 +129,7 @@ export const ACHIEVEMENTS: Achievement[] = [
   { id: 'teka1', name: 'Pemecah Teka-teki', blurb: 'Jawab satu teka-teki harian', icon: 'bulb', goal: (p) => [p.puzzle?.solved ?? 0, 1], test: () => false },
   { id: 'teka7', name: 'Rajin Berlatih', blurb: 'Jawab teka-teki harian 7 hari beruntun', icon: 'flame', goal: (p) => [p.puzzle?.best ?? 0, 7], test: () => false },
   { id: 'teka30', name: 'Mata Elang', blurb: 'Jawab 30 teka-teki harian', icon: 'queen', goal: (p) => [p.puzzle?.solved ?? 0, 30], test: () => false },
+  { id: 'lulus', name: 'Lulusan Kelas Catur', blurb: 'Selesaikan semua pelajaran di kelas catur', icon: 'bulb', goal: (p) => [p.kelas?.done.length ?? 0, LESSON_COUNT], test: () => false },
   { id: 'juara', name: 'Juara Turnamen', blurb: 'Juarai turnamen dengan paling sedikit 4 pemain', icon: 'cup', goal: (p) => [p.cups ?? 0, 1], test: () => false },
   { id: 'level5', name: 'Pemain Matang', blurb: 'Capai level 5', icon: 'star', goal: (p) => [levelOf(p.xp), 5], test: ({ p }) => levelOf(p.xp) >= 5 },
   { id: 'level10', name: 'Guru Catur', blurb: 'Capai level 10', icon: 'star', goal: (p) => [levelOf(p.xp), 10], test: ({ p }) => levelOf(p.xp) >= 10 },
@@ -298,7 +303,7 @@ export function owns(p: Holder, slot: Gear, id: string): boolean {
 
 /** Kelangkaan barang, dari yang paling mudah didapat. */
 export const RARITIES = ['Umum', 'Langka', 'Epik', 'Legendaris'] as const
-const RARE_TITLES: Record<string, number> = { debut: 0, menang1: 0, teka1: 0, online: 0, menang50: 3, empu: 3, raja: 3, teka30: 3, menang10: 2, juara: 2, level10: 2, kudamat: 2, teka7: 2 }
+const RARE_TITLES: Record<string, number> = { debut: 0, menang1: 0, teka1: 0, online: 0, lulus: 2, menang50: 3, empu: 3, raja: 3, teka30: 3, menang10: 2, juara: 2, level10: 2, kudamat: 2, teka7: 2 }
 export function rarity(slot: Gear, id: string): number {
   const own = collectible(`${slot}.${id}`) ?? giftOf(slot, id) ?? (slot === 'title' ? readTitle(id) : slot === 'frame' ? SEASON_FRAMES.find((f) => f.id === id) : null)
   if (own) return own.rare

@@ -5,6 +5,7 @@ import type { Color } from '../shared/progress'
 import { boardUrl, hdPiece, pieceUri } from './art'
 import { moveFx } from './fx'
 import { hush } from './jaka/hush'
+import { Icon } from './ui'
 
 const NAMES: Record<string, string> = { p: tr`pion`, n: tr`kuda`, b: tr`gajah`, r: tr`benteng`, q: tr`menteri`, k: tr`raja` }
 interface Unit { id: string; type: string; color: Color; sq: string }
@@ -12,7 +13,7 @@ interface Unit { id: string; type: string; color: Color; sq: string }
 /** Mengikuti tiap bidak dari petak awalnya, supaya perpindahannya bisa dianimasikan. */
 function track(moves: Move[], start?: string): Unit[] {
   const at = new Map<string, Unit>()
-  if (start) { for (const s of new Chess(start).board().flat()) if (s) at.set(s.square, { id: s.square, type: s.type, color: s.color, sq: s.square }) }
+  if (start) { for (const s of new Chess(start, { skipValidation: true }).board().flat()) if (s) at.set(s.square, { id: s.square, type: s.type, color: s.color, sq: s.square }) }
   else 'rnbqkbnr'.split('').forEach((type, i) => {
     const f = 'abcdefgh'[i]
     for (const [sq, t, color] of [[f + 1, type, 'w'], [f + 2, 'p', 'w'], [f + 7, 'p', 'b'], [f + 8, type, 'b']] as [string, string, Color][]) at.set(sq, { id: sq, type: t, color, sq })
@@ -44,11 +45,13 @@ interface Props {
   fx?: Partial<Record<Color, string>>
   /** Warna yang boleh digerakkan sekarang; null berarti papan hanya ditonton. */
   movable: Color | null
+  /** Petak berbintang yang harus didatangi, untuk kelas catur. */
+  stars?: string[]
   hint?: { from: string; to: string } | null
   onMove: (uci: string) => void
 }
 
-export function Board({ chess, moves, skin, pieces = skin, start, flip = false, fx, movable, hint, onMove }: Props) {
+export function Board({ chess, moves, skin, pieces = skin, start, flip = false, fx, movable, hint, stars, onMove }: Props) {
   const ref = useRef<HTMLDivElement>(null)
   const [sel, setSel] = useState<string | null>(null)
   const [promo, setPromo] = useState<{ from: string; to: string } | null>(null)
@@ -143,9 +146,10 @@ export function Board({ chess, moves, skin, pieces = skin, start, flip = false, 
           {cells.map((sq) => {
             const p = chess.get(sq as Square)
             const cls = [last && (sq === last.from || sq === last.to) && 'last', sq === sel && 'sel', sq === checked && 'check', targets.has(sq) && (p ? 'take' : 'dot'), hint && (sq === hint.from || sq === hint.to) && 'hint'].filter(Boolean).join(' ')
-            return <button key={sq} type="button" className={cls} aria-label={`${sq}${p ? `, ${NAMES[p.type]} ${p.color === 'w' ? tr`putih` : tr`hitam`}` : ''}`} onClick={(e) => { if (e.detail === 0) choose(sq) }} />
+            return <button key={sq} type="button" className={cls} aria-label={`${sq}${p ? `, ${NAMES[p.type]} ${p.color === 'w' ? tr`putih` : tr`hitam`}` : ''}${stars?.includes(sq) ? tr`, bintang` : ''}`} onClick={(e) => { if (e.detail === 0) choose(sq) }} />
           })}
         </div>
+        {stars?.map((sq) => <b key={sq} className="bintang" style={place(sq)} aria-hidden><Icon n="star" /></b>)}
         <div ref={under} className="fx under" aria-hidden />
         {units.map((u) => (
           <img key={u.id} data-sq={u.sq} className={`piece ${u.sq === sel ? 'up' : ''} ${mate && u.sq === checked ? 'mated' : ''}`} alt="" draggable={false} src={pieceUri(u.type, u.color, pieces)} style={place(u.sq)} />

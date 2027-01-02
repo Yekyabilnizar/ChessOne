@@ -5,6 +5,7 @@ import {
 } from '../shared/economy'
 import { gradeOf, taken } from '../shared/collection'
 import { prizeOf } from '../shared/musim'
+import { chapterDone, CHAPTERS } from '../shared/lessons'
 import type { Profile } from '../shared/progress'
 import type { Db, Query } from './db'
 import type { PayStatus } from './midtrans'
@@ -146,6 +147,18 @@ export function createBank(db: Db, opts: BankOptions = {}) {
       const out: Profile = { ...p, musim: p.musim!.map((x) => (x === s ? { ...x, taken: true } : x)) }, prize = prizeOf(s)
       await q('update users set profile = $2 where id = $1', [id, JSON.stringify(out)])
       if (prize) await pay(q, id, { token: prize.token }, 'musim', String(no))
+      return deal(q, out)
+    }),
+
+    /** Hadiah Token One satu bab kelas catur, sekali untuk tiap akun. */
+    chapter: (id: string, chapter: string): Promise<Deal> => db.tx(async (q) => {
+      const p = (await lock(q, id)).get(id)!, c = CHAPTERS.find((x) => x.id === chapter)
+      if (!c) throw new BankError('Bab ini tidak ada')
+      if (p.kelas?.gifts.includes(c.id)) return deal(q, p)
+      if (!chapterDone(p, c)) throw new BankError('Selesaikan semua pelajaran di bab ini dulu')
+      const out: Profile = { ...p, kelas: { done: p.kelas!.done, gifts: [...p.kelas!.gifts, c.id] } }
+      await q('update users set profile = $2 where id = $1', [id, JSON.stringify(out)])
+      await pay(q, id, { token: c.token }, 'kelas', c.id)
       return deal(q, out)
     }),
 
