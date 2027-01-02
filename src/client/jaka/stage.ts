@@ -25,21 +25,27 @@ let who: Mascot = 'jaka'
 const cast = new Map<Mascot, Promise<Model>>()
 async function bring(): Promise<void> {
   const want = who
-  if (!cast.has(want)) cast.set(want, loadModel(want).catch((e) => { cast.delete(want); throw e }))
+  if (!cast.has(want)) cast.set(want, loadModel(want, phone && !posing).catch((e) => { cast.delete(want); throw e }))
   const m = await cast.get(want)!
   if (want !== who) return bring()
   if (m === model) return
   if (model) scene.remove(model.root)
   model = m; scene.add(m.root); m.suit(suit, motif); if (level > 0) m.light()
+  stale = true
   for (const v of views) dirty.add(v.canvas)
   measure()
 }
 export async function choose(next: Mascot) { if (next === who) return; who = next; if (ready) { await ready; await bring() } }
 
+/** HP dan tablet: model, rambut, dan bayangannya lebih ringan sejak gambar pertama, tanpa menunggu pengukuran. */
+const phone = matchMedia('(hover: none) and (pointer: coarse)').matches
+let posing = false
+
 async function build(full = false) {
+  posing = full
   gl = new THREE.WebGLRenderer({ antialias: true, alpha: true, powerPreference: 'low-power' })
   gl.autoClear = true; gl.toneMapping = THREE.NeutralToneMapping; gl.toneMappingExposure = 1.06
-  gl.shadowMap.enabled = true; gl.shadowMap.type = THREE.PCFShadowMap
+  gl.shadowMap.enabled = true; gl.shadowMap.type = THREE.PCFShadowMap; gl.shadowMap.autoUpdate = false
   scene = new THREE.Scene(); camera = new THREE.PerspectiveCamera(16, 1, .5, 12)
   const pm = new THREE.PMREMGenerator(gl)
   scene.environment = pm.fromScene(new RoomEnvironment(), .04).texture; scene.environmentIntensity = .42; pm.dispose()
@@ -48,14 +54,16 @@ async function build(full = false) {
   rim = new THREE.DirectionalLight('#b9d2ff', 3.6); rim.position.set(1.7, 1.5, -1.5); rim.target.position.set(0, .6, 0)
   warm = new THREE.DirectionalLight('#ffd9a8', 2.2); warm.position.set(-1.8, 1, -1.2); warm.target.position.set(0, .6, 0)
   scene.add(key, key.target, rim, rim.target, warm, warm.target)
+  if (!full) level = Math.max(phone ? 2 : 0, recall())
+  if (level > 0) key.shadow.mapSize.set(1024, 1024)
   await bring()
   // Browser tanpa akselerasi grafis menggambar dengan prosesor: langsung pakai versi ringan tanpa menunggu pengukuran.
   const ctx = gl.getContext(), info = ctx.getExtension('WEBGL_debug_renderer_info')
-  if (!full && /swiftshader|llvmpipe|software|basic render/i.test(String(ctx.getParameter(info ? info.UNMASKED_RENDERER_WEBGL : ctx.RENDERER)))) { lighten(); level = 3 }
+  if (!full && /swiftshader|llvmpipe|software|basic render/i.test(String(ctx.getParameter(info ? info.UNMASKED_RENDERER_WEBGL : ctx.RENDERER)))) { if (!level) lighten(); level = LAST; soft = true }
 }
 
 /** Panggung baru dibuat saat pertama kali diperlukan. */
-const openArena = () => (making ??= buildArena(Math.min(8, gl.capabilities.getMaxAnisotropy())).then((a) => { arena = a; a.group.visible = false; scene.add(a.group); if (level > 0) a.plain(); return a }))
+const openArena = () => (making ??= buildArena(Math.min(phone ? 4 : 8, gl.capabilities.getMaxAnisotropy())).then((a) => { arena = a; a.group.visible = false; scene.add(a.group); if (level > 0) a.plain(); return a }))
 
 /** Cahaya studio untuk Jaka setengah badan, atau cahaya latar panggung. */
 let lit = ''
@@ -75,6 +83,9 @@ function relight(name: string) {
   }
 }
 
+/** Bayangan terakhir dibuat untuk tampilan jenis apa, sudah berapa gambar yang lalu, dan apakah harus dibuat ulang. */
+let shadowOf = '', shade = 0, stale = true
+
 function draw(v: View & { ctx: CanvasRenderingContext2D }) {
   const { canvas: c } = v, w = c.width, h = c.height, size = gl.getDrawingBufferSize(new THREE.Vector2())
   if (size.x < w || size.y < h) gl.setSize(Math.max(size.x, w), Math.max(size.y, h), false)
@@ -85,6 +96,7 @@ function draw(v: View & { ctx: CanvasRenderingContext2D }) {
   model.full(!!rig)
   if (arena) arena.group.visible = !!rig
   relight(rig ? rig.setup.scene : '')
+  const kind = rig ? 'panggung' : 'badan'
   if (rig) {
     rig.apply(camera, w / h); arena!.animate(performance.now() / 1000, camera, rig.target, rig.setup.heat)
     if (arena!.mirrored) arena!.reflect(gl, scene, camera, rig.target, w, h)
@@ -95,6 +107,9 @@ function draw(v: View & { ctx: CanvasRenderingContext2D }) {
     camera.position.set(.1, y + .05, f.h / 2 / Math.tan(THREE.MathUtils.degToRad(8)) + .06); camera.lookAt(0, y, .06)
   }
   camera.updateProjectionMatrix()
+  // Di panggung bayangan hanya bergeser pelan, jadi perangkat ringan menggambarnya selang-seling. Jaka kecil selalu dibuatkan sendiri:
+  // tiap tampilan punya posenya, dan bayangan dari pose lain menghitamkan matanya.
+  if (stale || shadowOf !== kind || ++shade >= (rig && level > 1 && level < LAST ? 2 : 1)) { gl.shadowMap.needsUpdate = true; shade = 0; stale = false; shadowOf = kind }
   const H = gl.getDrawingBufferSize(size).y
   gl.setViewport(0, 0, w, h); gl.setScissor(0, 0, w, h); gl.setScissorTest(true)
   gl.setClearColor(0, 0); gl.render(scene, camera)
@@ -103,35 +118,59 @@ function draw(v: View & { ctx: CanvasRenderingContext2D }) {
 }
 
 /**
- * Penyesuaian untuk perangkat lambat. Gambar tidak pernah lebih kasar dari layarnya; yang dikurangi berturut-turut:
- * 1 rambut dan bayangan lebih ringan, 2 ketajaman 2x menjadi 1,5x, 3 jumlah gambar per detik.
+ * Penyesuaian untuk perangkat lambat. Yang dikurangi berturut-turut: 1 rambut, bayangan, dan pantulan lantai,
+ * 2 sampai 4 ketajaman panggung, dan di tahap terakhir panggung digambar 30 kali per detik dengan jarak yang tetap. HP mulai dari tahap 2.
  */
+const LAST = 4, SHARP = [2, 2, 1.5, 1.25, 1], AREA = [2.6e6, 2.6e6, 1.3e6, 9e5, 6e5]
 const dirty = new Set<HTMLCanvasElement>()
 export const redraw = (c: HTMLCanvasElement) => { dirty.add(c) }
-let level = 0, hold = 0, drew = false, before = 0, since = 0, gaps: number[] = []
-const sharp = () => (level < 2 ? 2 : Math.max(1.5, Math.min(devicePixelRatio || 1, 2)))
+/** `soft`: browser tanpa akselerasi grafis, semuanya digambar prosesor. */
+let level = 0, soft = false, hold = 0, drew = false, drawn = 0, before = 0, since = 0, slow = 0, gaps: number[] = []
+
+/** Tahap yang cocok diingat seminggu di perangkat ini, supaya kunjungan berikutnya lancar sejak awal. */
+const KEY = 'chessone.grafis', WEEK = 7 * 864e5
+function recall() { try { const v = JSON.parse(localStorage.getItem(KEY) ?? 'null'); return v && Date.now() - v.at < WEEK ? Math.max(0, Math.min(LAST, Number(v.level) || 0)) : 0 } catch { return 0 } }
+function remember() { try { localStorage.setItem(KEY, JSON.stringify({ level, at: Date.now() })) } catch { /* penyimpanan diblokir */ } }
 
 /** Mulai mengukur dari awal. Dua detik pertama dilewati karena halaman masih dimuat dan pasti tersendat. */
-function measure(wait = 2000) { since = performance.now() + wait; gaps = [] }
+function measure(wait = 2000) { since = performance.now() + wait; gaps = []; slow = 0 }
 
 function lighten() {
   model.light(); arena?.plain()
-  key.shadow.mapSize.set(1024, 1024); key.shadow.map?.dispose(); key.shadow.map = null
+  key.shadow.mapSize.set(1024, 1024); key.shadow.map?.dispose(); key.shadow.map = null; stale = true
 }
 
 function pace(now: number) {
   const d = now - before; before = now
-  // Setelah tiap gambar, beri jeda selama waktu menggambarnya, supaya tombol dan papan tetap cepat ditekan.
-  if (level > 2 && drew) hold = now + Math.min(d, 800) * ([...views].some((v) => v.seen && v.rig) ? 1.2 : 3.5)
+  // Perangkat yang tetap kewalahan di tahap terakhir diberi jeda setelah tiap gambar, supaya tombol dan papan tetap cepat ditekan.
+  if (level === LAST && drew && (soft || d > 45)) hold = now + Math.min(d, 800) * ([...views].some((v) => v.seen && v.rig) ? 1.2 : 3.5)
+  if (drew) drawn = now
   drew = false
-  if (now < since || d > 4000 || level > 2) return
+  // Selama tidak ada yang digambar, kelancaran halaman tidak menunjukkan berat panggungnya.
+  if (now < since || d > 4000 || level === LAST || now - drawn > 100) return
   gaps.push(d)
-  if (gaps.length < 30 && (gaps.length < 6 || now - since < 3000)) return
-  const usual = gaps.sort((a, b) => a - b)[gaps.length >> 1]
-  // Di bawah sekitar 45 gambar per detik gerakan sudah terasa patah; tahap terakhir hanya untuk perangkat yang benar-benar berat.
-  if (usual < (level < 2 ? 22 : 38)) return measure(0)
-  level++; measure(500)
+  if (gaps.length < 45 && (gaps.length < 6 || gaps.reduce((a, b) => a + b) < 3000)) return
+  // Rata-rata, bukan nilai tengah: Jaka di samping papan hanya digambar pada sebagian layar, jadi nilai tengahnya selalu tampak lancar.
+  const kept = gaps.sort((a, b) => a - b).slice(0, Math.ceil(gaps.length * .95)), usual = kept.reduce((a, b) => a + b) / kept.length
+  gaps = []
+  // Di bawah sekitar 48 gambar per detik gerakan sudah terasa patah. Dua kali berturut-turut, supaya satu sendatan tidak dihitung.
+  if (usual < 21) { slow = 0; return }
+  if (++slow < 2) return
+  level++; measure(500); remember()
   if (level === 1) lighten()
+}
+
+/** Ketajaman satu tampilan. Layar penuh juga dibatasi jumlah titiknya; Jaka yang kecil tetap tajam karena bebannya bukan di titik. */
+const sharp = (v: View) => (v.rig ? Math.min(soft ? 1.5 : SHARP[level], Math.sqrt(AREA[soft ? 2 : level] / Math.max(1, v.canvas.clientWidth * v.canvas.clientHeight))) : level < LAST ? 2 : 1.5)
+/** Jarak antargambar (ms). Panggung penuh 60 kali per detik; Jaka di samping papan cukup 30 supaya papan tetap ringan. */
+const every = (v: View) => (v.rig ? (level < LAST ? 15 : 31) : level < LAST ? 31 : 47)
+
+/** Penyangga gambar mengikuti tampilan terbesar yang terpasang, supaya wajah kecil tidak menyalin gambar seukuran lobi. */
+function fit() {
+  let w = 0, h = 0
+  for (const { canvas: c } of views) { w = Math.max(w, c.width); h = Math.max(h, c.height) }
+  const size = gl.getDrawingBufferSize(new THREE.Vector2())
+  if (size.x !== w || size.y !== h) gl.setSize(w, h, false)
 }
 
 function loop(now: number) {
@@ -139,15 +178,21 @@ function loop(now: number) {
   if (document.hidden) return
   pace(now)
   if (now < hold || hushed(now)) return
-  for (const v of views) {
-    if (!v.seen) continue
-    // Hanya panggung penuh yang digambar 60 kali per detik; Jaka di samping papan cukup 30 supaya papan tetap ringan.
-    if (v.frozen && !dirty.has(v.canvas)) continue
-    if (now - v.last < (v.frame === 'panggung' ? 15 : 31)) continue
-    // Layar penuh dibatasi 2,6 juta titik supaya tetap lancar di monitor besar.
-    const area = v.canvas.clientWidth * v.canvas.clientHeight, dpr = Math.min(sharp(), Math.sqrt((level > 1 ? 1.3e6 : 2.6e6) / Math.max(1, area))), w = Math.round(v.canvas.clientWidth * dpr), h = Math.round(v.canvas.clientHeight * dpr)
+  const covered = !!document.querySelector('dialog[open]')
+  const due = [...views].filter((v) => {
+    if (!v.seen) return false
+    // Di HP panggung berhenti selama tertutup jendela yang hampir pekat.
+    if ((v.frozen || (phone && v.rig && covered)) && !dirty.has(v.canvas)) return false
+    return now - v.last >= every(v)
+  })
+  // Jaka kecil bergiliran, satu tiap layar, supaya bebannya rata.
+  const small = due.filter((v) => !v.rig).sort((a, b) => a.last - b.last)[0]
+  for (const v of due) {
+    if (!v.rig && v !== small) continue
+    const k = sharp(v), w = Math.round(v.canvas.clientWidth * k), h = Math.round(v.canvas.clientHeight * k)
     if (!w || !h) continue
     if (v.canvas.width !== w || v.canvas.height !== h) { v.canvas.width = w; v.canvas.height = h }
+    fit()
     const dt = v.frozen ? 9 : (now - v.last) / 1000
     dirty.delete(v.canvas); v.motion.step(v.frozen ? .1 : dt); v.rig?.step(dt); v.last = now
     draw(v); drew = true
@@ -159,10 +204,23 @@ let suit: string | null = null, motif: Motif | undefined
 /** Jas maskot; kosong berarti warna aslinya. */
 export function wear(id?: string | null) { suit = id && id !== 'hitam' ? suitColor(id) : null; motif = special('suit', id)?.motif; model?.suit(suit, motif) }
 
+/** Menyusun program kartu grafis di latar belakang selama gambar pengganti masih tampil, supaya gambar pertama tidak menahan halaman. */
+const primed = new Set<string>()
+async function prime(full: boolean) {
+  const name = `${who}${full}`
+  if (primed.has(name)) return
+  primed.add(name)
+  if (arena) arena.group.visible = full
+  await Promise.race([gl.compileAsync(full ? scene : model.root, camera, scene), new Promise((r) => setTimeout(r, 3000))])
+}
+
 /** Memasang satu tampilan. Mengembalikan fungsi untuk melepasnya. */
 export async function mount(view: View) {
   await (ready ??= build())
   if (view.rig) await (await openArena()).ready(view.rig.setup)
+  await prime(!!view.rig)
+  // Jaka setengah badan muncul di jendela pilihan main dan di pertandingan, jadi disiapkan sesudah lobi tenang.
+  if (view.rig) setTimeout(() => void prime(false), 2500)
   const v = { ...view, ctx: view.canvas.getContext('2d')!, seen: true, last: performance.now() }
   const io = new IntersectionObserver(([e]) => { v.seen = e.isIntersecting; v.last = performance.now() })
   io.observe(view.canvas); views.add(v); dirty.add(view.canvas); measure()

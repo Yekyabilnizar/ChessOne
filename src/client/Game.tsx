@@ -101,6 +101,11 @@ function Layout(p: LayoutProps) {
   const n = ply ?? p.moves.length
   const shown = useMemo(() => (ply === null ? { chess: p.chess, moves: p.moves } : replay(p.moves.slice(0, ply).map((m) => m.lan))), [ply, p.chess, p.moves])
   const go = (v: number) => setPly(v >= p.moves.length ? null : Math.max(0, v))
+  // Jam berdetak lima kali per detik. Papan dan daftar langkah menerima nilai yang tetap sama, jadi tidak ikut dihitung ulang.
+  const act = useRef(p.onMove); act.current = p.onMove
+  const onMove = useCallback((uci: string) => act.current(uci), [])
+  const fx = useMemo(() => ({ [p.top.color]: p.top.fx, [p.bottom.color]: p.bottom.fx }), [p.top.color, p.top.fx, p.bottom.fx])
+  const rows = useMemo(() => p.moves.map((m, i) => <li key={i}>{i % 2 === 0 && <i>{i / 2 + 1}</i>}<button type="button" aria-current={n === i + 1} onClick={() => go(i + 1)}>{m.san}</button></li>), [p.moves, n])
   const turn = p.over || p.bare ? null : p.chess.turn()
   // Jaka melirik petak langkah terakhir. Di layar lebar papan ada di kirinya, di HP ada di atasnya.
   const to = p.moves.at(-1)?.to, flip = p.bottom.color === 'b' ? -1 : 1
@@ -116,7 +121,7 @@ function Layout(p: LayoutProps) {
         <button type="button" className="round" aria-label={sound ? tr`Matikan suara` : tr`Nyalakan suara`} onClick={toggleSound}><Icon n={sound ? 'sound' : 'mute'} /></button>
       </header>
       <Side at="foe-seat" s={p.top} moves={p.moves} turn={turn === p.top.color} skin={p.pieces} />
-      <div className="table"><Board chess={shown.chess} moves={shown.moves} skin={p.skin} pieces={p.pieces} fx={{ [p.top.color]: p.top.fx, [p.bottom.color]: p.bottom.fx }} flip={p.bottom.color === 'b'} movable={ply === null ? p.movable : null} hint={ply === null ? p.hint : null} onMove={p.onMove} /></div>
+      <div className="table"><Board chess={shown.chess} moves={shown.moves} skin={p.skin} pieces={p.pieces} fx={fx} flip={p.bottom.color === 'b'} movable={ply === null ? p.movable : null} hint={ply === null ? p.hint : null} onMove={onMove} /></div>
       <Side at="my-seat" s={p.bottom} moves={p.moves} turn={turn === p.bottom.color} skin={p.pieces} />
       <div className="coach"><p aria-live="polite">{p.say}</p><Jaka mood={p.mood} say={p.say} quiet={!p.bare} look={look} /></div>
       <aside className="panel">
@@ -125,7 +130,7 @@ function Layout(p: LayoutProps) {
           <div className="sheet-head" aria-hidden><b /><span><i />{tr`Putih`}</span><span className="b"><i />{tr`Hitam`}</span></div>
           <ol ref={list}>
             {p.moves.length === 0 && <li className="none">{tr`Langkah akan tercatat di sini`}</li>}
-            {p.moves.map((m, i) => <li key={i}>{i % 2 === 0 && <i>{i / 2 + 1}</i>}<button type="button" aria-current={n === i + 1} onClick={() => go(i + 1)}>{m.san}</button></li>)}
+            {rows}
           </ol>
           <div className="nav"><button type="button" aria-label={tr`Langkah sebelumnya`} disabled={n === 0} onClick={() => go(n - 1)}><Icon n="left" /></button><button type="button" aria-label={tr`Langkah berikutnya`} disabled={ply === null} onClick={() => go(n + 1)}><Icon n="right" /></button></div>
         </div>}

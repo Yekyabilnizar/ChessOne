@@ -2,9 +2,10 @@
 import * as THREE from 'three'
 
 export interface HairData { count: number; steps: number; lo: number[]; size: number; center: number[]; /** Rambut panjang yang jatuh melewati kepala. */ long?: boolean }
-const COPIES = 6
 
-export function growHair(h: HairData, raw: Uint16Array, origin: THREE.Vector3) {
+export function growHair(h: HairData, raw: Uint16Array, origin: THREE.Vector3, lite = false) {
+  // Versi ringan: sepertiga jumlah helai, masing-masing lebih lebar.
+  const COPIES = lite ? 2 : 6, thick = lite ? 1.7 : 1
   let seed = 5
   const rnd = () => ((seed = (seed * 16807) % 2147483647) / 2147483647)
   const n = h.count * COPIES, S = h.steps, pos = new Float32Array(n * S * 6), nor = new Float32Array(n * S * 6), col = new Float32Array(n * S * 6), index = new Uint32Array(n * (S - 1) * 6)
@@ -19,7 +20,7 @@ export function growHair(h: HairData, raw: Uint16Array, origin: THREE.Vector3) {
       const line = lines[g], up = ups[g]
       off.set(rnd() - .5, rnd() - .5, rnd() - .5).addScaledVector(up, -off.dot(up)).multiplyScalar(.0085 * loose)
       tip.set(rnd() - .5, rnd() - .5, rnd() - .5).multiplyScalar(.0025)
-      const depth = rnd() ** 1.6, tone = .7 + rnd() * .6, tilt = (rnd() - .5) * .9, end = .7 + rnd() * .3, wide = (.00026 + rnd() * .0002) * (h.long ? 1.5 : 1)
+      const depth = rnd() ** 1.6, tone = .7 + rnd() * .6, tilt = (rnd() - .5) * .9, end = .7 + rnd() * .3, wide = (.00026 + rnd() * .0002) * (h.long ? 1.5 : 1) * thick
       for (let s = 0; s < S; s++) {
         const u = s / (S - 1), k = u * end * (S - 1), i = Math.min(S - 2, Math.floor(k))
         p.lerpVectors(line[i], line[i + 1], k - i); tan.subVectors(line[i + 1], line[i]).normalize()

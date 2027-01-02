@@ -140,7 +140,8 @@ function pin(origin: THREE.Vector3, at = [.079, .418, .128]) {
   return m
 }
 
-export async function loadModel(who: Mascot): Promise<Model> {
+/** `lite`: untuk HP. Jala tidak dihaluskan dan rambutnya lebih sedikit, jadi lebih cepat dimuat dan digambar. */
+export async function loadModel(who: Mascot, lite = false): Promise<Model> {
   const [bin, ...maps] = CAST[who], rara = who === 'rara'
   const [buf, skin, suit, suitMap, eyes, brows, lashes, teeth, shoes] = await Promise.all([bytes(bin), ...maps.map((u, i) => texture(u, i !== 2))]) as [ArrayBuffer, ...THREE.Texture[]]
   const len = new DataView(buf).getUint32(0, true), at = 4 + len
@@ -185,7 +186,7 @@ export async function loadModel(who: Mascot): Promise<Model> {
       return f
     })]
     let mesh = { index: Uint32Array.from(u16(p.index)), weld: Uint32Array.from(w16), uv: Float32Array.from(u16(p.uv), (x) => x / 65535), joints: u8(p.joints), weights: Float32Array.from(u8(p.weights), (x) => x / 255), fields }
-    if (p.name === 'skin' || p.name === 'suit') mesh = smooth(mesh)
+    if (!lite && (p.name === 'skin' || p.name === 'suit')) mesh = smooth(mesh)
     if (p.upper) upper = p.upper * mesh.index.length / p.index[1]
     const { index, weld } = mesh, spread = (f: { data: Float32Array }) => { const o = new Float32Array(weld.length * 3); weld.forEach((w, i) => { o[i * 3] = f.data[w * 3]; o[i * 3 + 1] = f.data[w * 3 + 1]; o[i * 3 + 2] = f.data[w * 3 + 2] }); return o }
     const pos = spread(mesh.fields[0]), g = new THREE.BufferGeometry(), nor = normals(pos, index, weld)
@@ -231,7 +232,7 @@ export async function loadModel(who: Mascot): Promise<Model> {
     m.castShadow = m.receiveShadow = p.name !== 'lashes' && p.name !== 'brows'
     root.add(m); meshes.push(m)
   }
-  const hair = growHair(head.hair, u16(head.hair.pos), rest.head.at)
+  const hair = growHair(head.hair, u16(head.hair.pos), rest.head.at, lite)
   bone.head.add(hair)
   root.updateMatrixWorld(true)
   bone.spine01.add(pin(rest.spine01.at, head.pin))
@@ -246,7 +247,7 @@ export async function loadModel(who: Mascot): Promise<Model> {
     who, fit: FIT[who],
     full: (on) => { part('suit').geometry.setDrawRange(0, on ? Infinity : upper); part('shoes').visible = on },
     suit: (color, kind) => { motif.value = kind ? { larik: 1, kawung: 2, parang: 3 }[kind] : 0; const c = new THREE.Color(color ?? '#000'); dye.value.set(c.r, c.g, c.b, color ? 1 : 0) },
-    light: () => { hair.geometry.setDrawRange(0, hair.geometry.index!.count / 2); hair.castShadow = false },
+    light: () => { if (!lite) hair.geometry.setDrawRange(0, hair.geometry.index!.count / 2); hair.castShadow = false },
     root, bone, rest, eyes: pivots,
     morph: (name, value) => { for (const m of meshes) { const i = m.morphTargetDictionary?.[name]; if (i !== undefined) m.morphTargetInfluences![i] = value } },
   }
