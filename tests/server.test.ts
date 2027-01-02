@@ -392,3 +392,14 @@ describe('Ludo dan Ular Tangga online', () => {
     back.ws.close()
   }, 30000)
 })
+
+it('lawan ikut melihat efek gerak yang dipakai', async () => {
+  const [ga, gb] = [await store.guest('Efek A'), await store.guest('Efek B')]
+  const a = new Player(ga.token), b = new Player(gb.token); await a.until('ready'); await b.until('ready')
+  // Dipasang setelah tersambung: kursi dibaca lagi saat pertandingan dimulai.
+  await store.edit(ga.profile.id, (p) => ({ ...p, items: { 'fx.naga': 1 }, fx: 'naga' }))
+  a.send({ t: 'room', minutes: 10 }); b.send({ t: 'join', code: (await a.until('room')).code })
+  const g = await b.game((x) => !x.over), [me, foe] = g.you === 'w' ? [g.white, g.black] : [g.black, g.white]
+  expect([foe.name, foe.fx, me.fx]).toEqual(['Efek A', 'naga', undefined])
+  a.send({ t: 'resign' }); await b.game((x) => !!x.over)
+})

@@ -1,11 +1,12 @@
 import { locale, tr } from './lang'
 import { useEffect, useRef, useState, type CSSProperties, type ReactNode } from 'react'
-import { collectible, EVENTS, NO_PITY, ODDS, SPIN_COST, SURE_EPIC, SURE_LEGEND, type ItemKey, type RouletteView, type SpinResult } from '../shared/economy'
+import { collectible, countOf, drawable, eventsNow, NO_PITY, ODDS, SPIN_COST, SURE_EPIC, SURE_LEGEND, type ItemKey, type RouletteView, type SpinResult } from '../shared/economy'
 import { RARITIES } from '../shared/progress'
 import { artUrl } from './art'
-import { GearArt, KINDS, Price, WearButton } from './Goods'
+import { GearArt, KINDS, Price, Showcase, WearButton } from './Goods'
 import { calm } from './Jaka'
 import { Offline } from './pages'
+import { emblem } from './pusaka'
 import { trade, useWallet } from './purse'
 import { play } from './sound'
 import { attempt } from './social'
@@ -43,15 +44,19 @@ function Wheel({ pool, angle, turning }: { pool: ItemKey[]; angle: number; turni
   )
 }
 
+/** Bundel yang terakhir dilihat, diingat selama aplikasi terbuka. */
+let chosen = eventsNow()[0]?.id ?? ''
+const legends = (pool: ItemKey[]) => pool.filter((k) => collectible(k)!.rare === 3)
+
 export function RoulettePage({ nav }: { nav: ReactNode }) {
-  const { net } = useStore(), w = useWallet()
-  const [view, setView] = useState<RouletteView | null>(null), [angle, setAngle] = useState(0), [turning, setTurning] = useState(false), [busy, setBusy] = useState(false)
-  const [won, setWon] = useState<ItemKey[] | null>(null), [odds, setOdds] = useState(false), [poor, setPoor] = useState(false)
+  const { net, profile } = useStore(), w = useWallet(), bundles = eventsNow()
+  const [id, setId] = useState(chosen), [views, setViews] = useState<Record<string, RouletteView>>({}), [seen, setSeen] = useState<ItemKey | null>(null), [angle, setAngle] = useState(0), [turning, setTurning] = useState(false), [busy, setBusy] = useState(false)
+  const [won, setWon] = useState<ItemKey[] | null>(null), [grand, setGrand] = useState<{ keys: ItemKey[]; full: boolean } | null>(null), [odds, setOdds] = useState(false), [poor, setPoor] = useState(false)
   const land = useRef<(() => void) | null>(null), timers = useRef<number[]>([])
-  const load = () => attempt(() => api<RouletteView>('GET', '/api/roulette')).then((v) => { if (v) setView(v) })
-  useEffect(() => { if (net === 'online') void load() }, [net])
+  const load = (b = id) => attempt(() => api<RouletteView>('GET', `/api/roulette?event=${b}`)).then((v) => { if (v?.event) setViews((all) => ({ ...all, [v.event!]: v })) })
+  useEffect(() => { chosen = id; if (net === 'online') void load() }, [net, id])
   useEffect(() => () => timers.current.forEach(clearTimeout), [])
-  const ev = EVENTS.find((e) => e.id === (view ? view.event : EVENTS.at(-1)!.id)), pity = view?.pity ?? NO_PITY, coin = w?.coin ?? 0
+  const ev = bundles.find((e) => e.id === id) ?? bundles[0], view = ev && views[ev.id], pity = view?.pity ?? NO_PITY, coin = w?.coin ?? 0
 
   const go = async (n: 1 | 10) => {
     if (busy || !ev) return
@@ -62,7 +67,10 @@ export function RoulettePage({ nav }: { nav: ReactNode }) {
     // Untuk sepuluh putaran, roda berhenti di barang yang paling langka.
     const best = [...d.won].sort((a, b) => collectible(b)!.rare - collectible(a)!.rare)[0], i = ev.pool.indexOf(best), slow = !calm()
     const to = angle + 360 * 7 + ((-i * STEP - angle) % 360 - 360) % 360 + (Math.random() - .5) * 18
-    const done = () => { timers.current.forEach(clearTimeout); timers.current = []; land.current = null; setTurning(false); setAngle(to); setBusy(false); setWon(d.won); play(collectible(best)!.rare >= 2 ? 'win' : 'promote'); void load() }
+    const done = () => { timers.current.forEach(clearTimeout); timers.current = []; land.current = null; setTurning(false); setAngle(to); setBusy(false); setWon(d.won)
+      const top = [...new Set(d.won.filter((k) => collectible(k)!.rare === 3))]
+      if (top.length) setGrand({ keys: top, full: legends(ev.pool).every((k) => countOf(d.profile, k) > 0) && top.some((k) => countOf(d.profile, k) === d.won.filter((x) => x === k).length) })
+      play(collectible(best)!.rare >= 2 ? 'win' : 'promote'); void load() }
     land.current = done
     if (!slow) return done()
     setTurning(true); setAngle(to)
@@ -70,15 +78,19 @@ export function RoulettePage({ nav }: { nav: ReactNode }) {
     for (let k = 0; k < 34; k++) timers.current.push(window.setTimeout(() => play('tap'), TURN_MS * (1 - (1 - k / 34) ** .36) * .97))
     timers.current.push(window.setTimeout(done, TURN_MS + 250))
   }
+  const pick = (b: string) => { if (busy || b === id) return; play('tap'); setId(b); setAngle(0) }
   return (
-    <section className="roulette" style={{ '--langit': `url("${artUrl('latar-gerhana')}")` } as CSSProperties}>
+    <section className="roulette" style={{ '--langit': `url("${artUrl(`bundel-${ev?.id ?? 'gerhana'}`)}")` } as CSSProperties}>
       {nav}
-      {net !== 'online' ? <Offline what="Magic Roulette" /> : !ev ? <p className="empty">{tr`Belum ada event. Tunggu event berikutnya.`}</p> : <div className="roulette-in">
+      {net !== 'online' ? <Offline what="Magic Roulette" /> : !ev ? <p className="empty">{tr`Belum ada event. Tunggu event berikutnya.`}</p> : <><div className="bundel" role="group" aria-label={tr`Pilih bundel`}>{bundles.map((b) => {
+        const l = legends(b.pool), n = profile ? l.filter((k) => countOf(profile, k) > 0).length : 0
+        return <button key={b.id} type="button" aria-pressed={b === ev} disabled={busy && b !== ev} onClick={(e) => { pick(b.id); e.currentTarget.scrollIntoView({ block: 'nearest', inline: 'center', behavior: calm() ? 'auto' : 'smooth' }) }}><img src={artUrl(`bundel-${b.id}`)} alt="" draggable={false} /><span><b>{b.name}</b><small>{n === l.length ? tr`Lengkap` : tr`${n} dari ${l.length} Legendaris`}</small></span></button>
+      })}</div><div className="roulette-in">
         <div className="roulette-stage" onClick={() => land.current?.()}><Wheel pool={ev.pool} angle={angle} turning={turning} /></div>
         <div className="roulette-side">
           <div className="roulette-title"><small>Magic Roulette</small><h1>{ev.name}</h1><p>{ev.blurb}</p>
             {ev.end && <p className="sampai">{tr`Sampai ${new Date(ev.end).toLocaleDateString(locale, { day: 'numeric', month: 'long' })}`}</p>}</div>
-          <ul className="utama">{ev.pool.filter((k) => collectible(k)!.rare === 3).map((k) => { const c = collectible(k)!; return <li key={k} className="r3"><span className={`art of-${c.slot}`}><GearArt slot={c.slot} id={c.id} /></span><b>{c.name}</b></li> })}</ul>
+          <ul className="utama">{legends(ev.pool).map((k) => { const c = collectible(k)!; return <li key={k} className="r3"><button type="button" onClick={() => setSeen(k)}><span className={`art of-${c.slot}`}><GearArt slot={c.slot} id={c.id} /></span><span><em>{KINDS[c.slot]}</em><b>{c.name}</b></span>{profile && countOf(profile, k) > 0 && <span className="flag"><Icon n="check" /><span className="sr">{tr`Sudah jadi milikmu`}</span></span>}</button></li> })}</ul>
           <div className="jamin">
             <div><span>{tr`Epik atau lebih`}</span><b>{tr`paling lambat ${SURE_EPIC - pity.epic} putaran lagi`}</b><Bar v={pity.epic / (SURE_EPIC - 1)} /></div>
             <div><span>{RARITIES[3]}</span><b>{tr`paling lambat ${SURE_LEGEND - pity.legend} putaran lagi`}</b><Bar v={pity.legend / (SURE_LEGEND - 1)} /></div>
@@ -89,16 +101,35 @@ export function RoulettePage({ nav }: { nav: ReactNode }) {
           </div>
           <button type="button" className="peluang" onClick={() => setOdds(true)}>{tr`Lihat peluang dan riwayat`}<Icon n="right" /></button>
         </div>
-      </div>}
+      </div></>}
 
-      {won && <Prize won={won} onClose={() => setWon(null)} onAgain={() => void go(won.length === 10 ? 10 : 1)} />}
+      {grand && <Reveal event={ev!.id} {...grand} onDone={() => setGrand(null)} />}
+      {won && !grand && <Prize won={won} onClose={() => setWon(null)} onAgain={() => void go(won.length === 10 ? 10 : 1)} />}
+      {seen && (() => { const c = collectible(seen)!; return <Modal title={tr`Legendaris bundel ini`} onClose={() => setSeen(null)} className="beli r3"><Showcase c={c} /><div className="beli-text"><em>{RARITIES[3]}, {KINDS[c.slot]}</em><b>{c.name}</b><p>{c.blurb}</p>{c.slot === 'fx' && <p className="fine">{tr`Lawan ikut melihatnya, dan skakmat ditutup dengan pertunjukan satu papan.`}</p>}</div><button type="button" className="btn plain wide" onClick={() => setSeen(null)}>{tr`Tutup`}</button></Modal> })()}
       {poor && <Modal title={tr`Coin One belum cukup`} onClose={() => setPoor(false)} className="small"><p>{tr`Magic Roulette hanya memakai Coin One, yang didapat dari top up di Shop.`}</p><a className="btn gold wide" href="#shop">{tr`Ke Shop`}</a></Modal>}
       {odds && ev && <Modal title={tr`Peluang`} onClose={() => setOdds(false)}>
-        {[3, 2, 1, 0].map((r) => { const list = ev.pool.filter((k) => collectible(k)!.rare === r); return <div key={r} className={`odds r${r}`}><header><b>{RARITIES[r]}</b><strong>{ODDS[r]}%</strong></header><ul>{list.map((k) => <li key={k}><span>{collectible(k)!.name}</span><em>{(ODDS[r] / list.length).toLocaleString(locale, { maximumFractionDigits: 2 })}%</em></li>)}</ul></div> })}
-        <p className="fine">{tr`Peluang ini berlaku untuk tiap putaran. Epik atau lebih dijamin paling lambat di putaran ke-${SURE_EPIC}, dan Legendaris di putaran ke-${SURE_LEGEND}, dihitung sejak terakhir kali kamu mendapatkannya. Item yang sama bisa muncul lagi dan boleh dijual di Market.`}</p>
+        {[3, 2, 1, 0].map((r) => { const list = ev.pool.filter((k) => collectible(k)!.rare === r), can = drawable(ev, r, (k) => !!profile && countOf(profile, k) > 0); return <div key={r} className={`odds r${r}`}><header><b>{RARITIES[r]}</b><strong>{ODDS[r]}%</strong></header><ul>{list.map((k) => <li key={k}><span>{collectible(k)!.name}</span><em>{(can.includes(k) ? ODDS[r] / can.length : 0).toLocaleString(locale, { maximumFractionDigits: 2 })}%</em></li>)}</ul></div> })}
+        <p className="fine">{tr`Peluang ini berlaku untuk tiap putaran. Epik atau lebih dijamin paling lambat di putaran ke-${SURE_EPIC}, dan Legendaris di putaran ke-${SURE_LEGEND}, dihitung sejak terakhir kali kamu mendapatkannya. Jaminan tiap bundel dihitung sendiri-sendiri. Legendaris yang belum kamu punya keluar lebih dulu, jadi tiga Legendaris pertama dari satu bundel selalu berbeda. Item lain bisa muncul lagi dan boleh dijual di Market.`}</p>
         {view && view.history.length > 0 && <><h3>{tr`${Math.min(50, view.history.length)} hasil terakhirmu`}</h3><ul className="jejak">{view.history.map((h, i) => <li key={i} className={`r${collectible(h.item)?.rare ?? 0}`}>{collectible(h.item)?.name}</li>)}</ul></>}
       </Modal>}
     </section>
+  )
+}
+
+/** Adegan satu layar penuh untuk tiap Legendaris, sebelum daftar hasilnya. */
+function Reveal({ event, keys, full, onDone }: { event: string; keys: ItemKey[]; full: boolean; onDone: () => void }) {
+  const box = useRef<HTMLDialogElement>(null), [i, setI] = useState(0), c = collectible(keys[i])!, last = i === keys.length - 1
+  useEffect(() => { box.current?.showModal() }, [])
+  useEffect(() => { const t = setTimeout(() => play('win'), calm() ? 0 : 1100); return () => clearTimeout(t) }, [i])
+  return (
+    <dialog ref={box} className="agung" aria-label={c.name} style={{ '--langit': `url("${artUrl(`bundel-${event}`)}")` } as CSSProperties} onCancel={(e) => { e.preventDefault(); onDone() }}>
+      <div className="agung-in" key={i}>
+        <i className="agung-sinar" aria-hidden /><img className="agung-lambang" src={emblem(event)} alt="" />
+        <Showcase c={c} />
+        <div className="agung-text"><em>{RARITIES[3]}, {KINDS[c.slot]}</em><h2>{c.name}</h2><p>{c.blurb}</p>{full && last && <strong>{tr`Bundel lengkap. Ketiga Legendarisnya sudah milikmu.`}</strong>}</div>
+        <button type="button" className="btn gold" autoFocus onClick={() => (last ? onDone() : setI(i + 1))}>{tr`Lanjut`}</button>
+      </div>
+    </dialog>
   )
 }
 
@@ -106,7 +137,7 @@ function Prize({ won, onClose, onAgain }: { won: ItemKey[]; onClose: () => void;
   const one = won.length === 1, c = collectible(won[0])!, top = Math.max(...won.map((k) => collectible(k)!.rare))
   return (
     <Modal title={one ? tr`Kamu mendapat` : tr`Sepuluh hasilmu`} onClose={onClose} className={`beli done r${top} ${one ? '' : 'ten'}`}>
-      {one ? <><div className={`pajang of-${c.slot}`}><i className="rays" aria-hidden /><GearArt slot={c.slot} id={c.id} /></div><div className="beli-text"><em>{RARITIES[c.rare]}, {KINDS[c.slot]}</em><b>{c.name}</b><p>{c.blurb}</p></div></>
+      {one ? <><Showcase c={c} /><div className="beli-text"><em>{RARITIES[c.rare]}, {KINDS[c.slot]}</em><b>{c.name}</b><p>{c.blurb}</p></div></>
         : <ul className="sepuluh">{won.map((k, i) => { const g = collectible(k)!; return <li key={i} className={`r${g.rare}`} style={{ '--i': i } as CSSProperties}><span className={`art of-${g.slot}`}><GearArt slot={g.slot} id={g.id} /></span><small>{g.name}</small></li> })}</ul>}
       <p className="fine">{tr`Sudah masuk ke Lemari.`}</p>
       <div className="row"><button type="button" className="btn plain" onClick={onAgain}>{tr`Putar lagi`}<Price kind="koin" n={SPIN_COST[one ? 1 : 10]} /></button>{one ? <WearButton c={c} onDone={onClose} /> : <a className="btn gold" href="#lemari">{tr`Buka Lemari`}</a>}</div>

@@ -2,7 +2,7 @@ import type { Kind, Match } from './selingan'
 import type { CupRules, CupState, Standing } from './tourney'
 import type { Card, Color, EndReason, Gain, HistoryEntry, Mode, Profile } from './progress'
 
-export interface Seat { name: string; level: number; cp: number; bot: boolean; frame?: string; title?: string; /** Keistimewaan koleksi, 0 sampai 8. */ honor?: number }
+export interface Seat { name: string; level: number; cp: number; bot: boolean; frame?: string; title?: string; /** Keistimewaan koleksi, 0 sampai 8. */ honor?: number; /** Efek gerak yang dipakai; lawan ikut melihatnya. */ fx?: string }
 export interface GameView {
   id: string
   mode: Mode

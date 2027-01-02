@@ -45,7 +45,7 @@ export function useMoveSound(moves: Move[]) {
   }, [moves])
 }
 
-interface SideInfo { /** Bidak besar di layar pembuka. */ big?: string; /** Tingkat, bila pembukanya memakai lambang. */ rank?: number; color: Color; name: string; /** Gelar dan keistimewaan koleksi, terlihat oleh kedua pemain. */ title?: string; honor?: number; sub: string; avatar: ReactNode; clock?: number; busy?: boolean }
+interface SideInfo { /** Bidak besar di layar pembuka. */ big?: string; /** Tingkat, bila pembukanya memakai lambang. */ rank?: number; color: Color; name: string; /** Gelar dan keistimewaan koleksi, terlihat oleh kedua pemain. */ title?: string; honor?: number; sub: string; avatar: ReactNode; clock?: number; busy?: boolean; /** Efek gerak. */ fx?: string }
 function Side({ s, moves, turn, skin, at }: { at: 'foe-seat' | 'my-seat'; s: SideInfo; moves: Move[]; turn: boolean; skin: string }) {
   const taken = moves.filter((m) => m.color === s.color && m.captured).map((m) => m.captured!).sort((a, b) => WORTH[a] - WORTH[b])
   const total = (c: Color) => moves.reduce((n, m) => n + (m.color === c ? (m.captured ? WORTH[m.captured] : 0) + (m.promotion ? WORTH[m.promotion] - 1 : 0) : 0), 0)
@@ -64,7 +64,7 @@ function Side({ s, moves, turn, skin, at }: { at: 'foe-seat' | 'my-seat'; s: Sid
 const Entrance = ({ s }: { s: SideInfo }) => {
   const h = s.honor ?? 0
   return (
-    <div className={h >= 5 ? `sambut ${h >= 7 ? 'agung' : ''}` : ''}>
+    <div className={h >= 5 ? 'sambut' : ''}>
       {h >= 5 && <span className="cahaya"><i />{h >= 7 && Array.from({ length: 14 }, (_, i) => <em key={i} style={{ '--i': i, '--j': (i * 5) % 14 } as CSSProperties} />)}</span>}
       {s.rank === undefined ? <Big n={s.big!} /> : <Rank tier={s.rank} live />}
       <b><Nama h={h}>{s.name}</Nama></b>{h >= 5 && <span className="gelar"><Grade n={h} />{s.title ?? KEEPS[h - 1].name}</span>}<small>{s.sub}</small>
@@ -115,7 +115,7 @@ function Layout(p: LayoutProps) {
         <button type="button" className="round" aria-label={sound ? tr`Matikan suara` : tr`Nyalakan suara`} onClick={toggleSound}><Icon n={sound ? 'sound' : 'mute'} /></button>
       </header>
       <Side at="foe-seat" s={p.top} moves={p.moves} turn={turn === p.top.color} skin={p.pieces} />
-      <div className="table"><Board chess={shown.chess} moves={shown.moves} skin={p.skin} pieces={p.pieces} flip={p.bottom.color === 'b'} movable={ply === null ? p.movable : null} hint={ply === null ? p.hint : null} onMove={p.onMove} /></div>
+      <div className="table"><Board chess={shown.chess} moves={shown.moves} skin={p.skin} pieces={p.pieces} fx={{ [p.top.color]: p.top.fx, [p.bottom.color]: p.bottom.fx }} flip={p.bottom.color === 'b'} movable={ply === null ? p.movable : null} hint={ply === null ? p.hint : null} onMove={p.onMove} /></div>
       <Side at="my-seat" s={p.bottom} moves={p.moves} turn={turn === p.bottom.color} skin={p.pieces} />
       <div className="coach"><p aria-live="polite">{p.say}</p><Jaka mood={p.mood} say={p.say} quiet={!p.bare} look={look} /></div>
       <aside className="panel">
@@ -226,8 +226,8 @@ export function LocalGame({ setup, resume, onExit, onAgain }: { setup: LocalSetu
     if (m && live.current === at) { setHint(m); setSay(tr`Coba petak yang menyala.`) }
   }
   const strict = bot && setup.level === 5
-  const mine: SideInfo = { big: bot ? bigFor(me.cp, you) : 'jati-wn', color: you, name: bot ? me.name : you === 'w' ? tr`Putih` : tr`Hitam`, sub: bot ? tr`Level ${levelOf(me.xp)}` : tr`Pemain 1`, avatar: bot ? <Medal cp={me.cp} frame={me.frame} /> : <img src={pieceUri('k', you, setOf(me))} alt="" /> }
-  const foe: SideInfo = { big: bot ? (you === 'w' ? 'jati-bk' : 'majapahit-wk') : 'bima-bn', color: other(you), name: bot ? `${mascotOf(getState().profile).name} ${lvl.name}` : tr`Hitam`, sub: bot ? tr`Tingkat ${setup.level} dari 5` : tr`Pemain 2`, avatar: bot ? <Jaka frame="wajah" mood={mood} /> : <img src={pieceUri('k', other(you), setOf(me))} alt="" />, busy: thinking }
+  const mine: SideInfo = { big: bot ? bigFor(me.cp, you) : 'jati-wn', color: you, fx: me.fx, name: bot ? me.name : you === 'w' ? tr`Putih` : tr`Hitam`, sub: bot ? tr`Level ${levelOf(me.xp)}` : tr`Pemain 1`, avatar: bot ? <Medal cp={me.cp} frame={me.frame} /> : <img src={pieceUri('k', you, setOf(me))} alt="" /> }
+  const foe: SideInfo = { big: bot ? (you === 'w' ? 'jati-bk' : 'majapahit-wk') : 'bima-bn', color: other(you), fx: bot ? undefined : me.fx, name: bot ? `${mascotOf(getState().profile).name} ${lvl.name}` : tr`Hitam`, sub: bot ? tr`Tingkat ${setup.level} dari 5` : tr`Pemain 2`, avatar: bot ? <Jaka frame="wajah" mood={mood} /> : <img src={pieceUri('k', other(you), setOf(me))} alt="" />, busy: thinking }
   const myTurn = !over && (!bot || chess.turn() === you)
   return (
     <Layout look="classic" title={bot ? tr`Classic lawan komputer` : tr`Dua pemain`} chess={chess} moves={moves} skin={me.board} pieces={setOf(me)} bottom={mine} top={foe} movable={myTurn ? chess.turn() : null} hint={hint}
@@ -304,7 +304,7 @@ export function OnlineGame({ onExit, onRequeue }: { onExit: () => void; onRequeu
     : g.opponentAway ? tr`Lawanmu terputus. Tunggu sebentar, kamu menang bila dia tidak kembali.`
     : chess.inCheck() && turn === you ? tr`Rajamu diskak!` : turn === you ? tr`Giliranmu. Lihat dulu ancamannya.` : tr`Lawan sedang berpikir…`
   const mood: Mood = link !== 'on' ? 'kaget' : result ? (result === 'loss' ? 'sedih' : 'senang') : chess.inCheck() ? 'kaget' : turn === you ? 'santai' : 'pikir'
-  const seat = (s: typeof me, c: Color): SideInfo => ({ big: bigFor(s.cp, c), rank: g.mode === 'ranked' && !s.bot ? tierIndex(s.cp) : undefined, color: c, name: s.name, title: titleName(s.title) ?? undefined, honor: s.honor, sub: s.bot ? tr`Bot tingkat ${s.level}` : tr`Level ${s.level}${g.mode === 'ranked' ? `, ${s.cp} CP` : ''}`, avatar: s.bot ? <Jaka frame="wajah" mood={mood === 'sedih' ? 'senang' : 'santai'} /> : <Medal cp={s.cp} frame={s.frame} />, clock: clock(c) })
+  const seat = (s: typeof me, c: Color): SideInfo => ({ big: bigFor(s.cp, c), rank: g.mode === 'ranked' && !s.bot ? tierIndex(s.cp) : undefined, color: c, fx: s.fx, name: s.name, title: titleName(s.title) ?? undefined, honor: s.honor, sub: s.bot ? tr`Bot tingkat ${s.level}` : tr`Level ${s.level}${g.mode === 'ranked' ? `, ${s.cp} CP` : ''}`, avatar: s.bot ? <Jaka frame="wajah" mood={mood === 'sedih' ? 'senang' : 'santai'} /> : <Medal cp={s.cp} frame={s.frame} />, clock: clock(c) })
   const exit = () => (g.over ? (leaveGame(), onExit()) : setAsk(true))
   const rematchLabel = g.rematch.offeredBy === you ? tr`Menunggu lawan…` : g.rematch.offeredBy ? tr`Terima tanding ulang` : tr`Tanding ulang`
   return (

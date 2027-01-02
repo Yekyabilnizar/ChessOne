@@ -1,6 +1,6 @@
 import { randomInt, randomUUID } from 'node:crypto'
 import {
-  COIN_PACKS, collectible, countOf, EVENTS, eventNow, HALL_FROM, KEEPS, LISTING_LIMIT, MISSION_PLIES, missionDay, MISSIONS, moveItem, netOf, NO_PITY, PRICE_MAX, PRICE_MIN, spin, SPIN_COST, TOKEN_PACKS,
+  COIN_PACKS, collectible, countOf, eventsNow, HALL_FROM, KEEPS, LISTING_LIMIT, MISSION_PLIES, missionDay, MISSIONS, moveItem, netOf, NO_PITY, PRICE_MAX, PRICE_MIN, spin, SPIN_COST, TOKEN_PACKS,
   type Deal, type ItemKey, type LedgerKind, type LedgerRow, type Listing, type MarketView, type Pity, type RouletteView, type SpinResult, type Wallet,
 } from '../shared/economy'
 import { gradeOf, taken } from '../shared/collection'
@@ -173,22 +173,23 @@ export function createBank(db: Db, opts: BankOptions = {}) {
     }),
 
     /* ---------- Magic Roulette ---------- */
-    async roulette(id: string): Promise<RouletteView> {
-      const ev = eventNow()
+    /** Keadaan satu bundel; tanpa `event` yang masih berlaku, bundel pertama. */
+    async roulette(id: string, event?: string | null): Promise<RouletteView> {
+      const on = eventsNow(), ev = on.find((e) => e.id === event) ?? on[0]
       if (!ev) return { event: null, pity: NO_PITY, history: [] }
       const [pity] = await db.query('select epic, legend, total from pity where user_id = $1 and event = $2', [id, ev.id])
       const rows = await db.query('select item, created_at from spins where user_id = $1 and event = $2 order by id desc limit 50', [id, ev.id])
       return { event: ev.id, pity: (pity as Pity) ?? NO_PITY, history: rows.map((r) => ({ item: r.item, at: new Date(r.created_at).toISOString() })) }
     },
     spin: (id: string, event: string, n: 1 | 10, ref: string): Promise<SpinResult> => once(id, ref, async (q, p) => {
-      const ev = EVENTS.find((e) => e.id === event)
-      if (!ev || eventNow() !== ev) throw new BankError('Event ini sudah berakhir')
+      const ev = eventsNow().find((e) => e.id === event)
+      if (!ev) throw new BankError('Event ini sudah berakhir')
       await pay(q, id, { coin: -SPIN_COST[n] }, 'roulette', n === 1 ? '1' : '10')
       const [old] = await q('select epic, legend, total from pity where user_id = $1 and event = $2', [id, ev.id])
       let pity = (old as Pity) ?? NO_PITY, profile = p
       const won: ItemKey[] = []
       for (let i = 0; i < n; i++) {
-        const r = spin(ev, pity, (k) => randomInt(k))
+        const r = spin(ev, pity, (k) => randomInt(k), (k) => countOf(profile, k) > 0)
         pity = r.pity; won.push(r.key); profile = moveItem(profile, r.key, 1)
         await q('insert into spins (user_id, event, item) values ($1, $2, $3)', [id, ev.id, r.key])
       }

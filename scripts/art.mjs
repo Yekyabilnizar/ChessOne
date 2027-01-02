@@ -26,7 +26,7 @@ async function center(png) {
 
 const dir = process.argv[2]
 mkdirSync('public/art', { recursive: true })
-for (const f of readdirSync(dir).filter((f) => f.endsWith('.png') && f !== 'ikon.png')) {
+for (const f of readdirSync(dir).filter((f) => f.endsWith('.png') && f !== 'ikon.png' && !f.startsWith('bundel-'))) {
   const size = f.includes('board') ? 1280 : 256
   const piece = /-[wb][a-z]\.png$/.test(f)
   let img = sharp(piece ? await center(`${dir}/${f}`) : `${dir}/${f}`).resize(size)

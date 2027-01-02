@@ -8,7 +8,7 @@ import { gradeOf, honorOf } from '../shared/collection'
 import { CRESTS, type Club, type Clubs, type Friends, type PlayerView, type Relation } from '../shared/protocol'
 import { dailyPuzzle, puzzleSolved } from '../shared/puzzles'
 import { ACCESS, CUP_MINUTES, CUP_SIZES, CUP_WINDOWS, FORMATS, type Access, type CupRules, type Format } from '../shared/tourney'
-import { eventNow, type OrderView } from '../shared/economy'
+import { eventsNow, type OrderView } from '../shared/economy'
 import { BankError, type Order } from './bank'
 import { createBot } from './bot'
 import { createCups, CupError } from './cups'
@@ -270,7 +270,7 @@ export function createApp(o: AppOptions) {
   const { bank } = store
   routes['GET /api/wallet'] = async (req) => bank.wallet(await auth(req))
   routes['GET /api/ledger'] = async (req) => bank.ledger((await auth(req)).id)
-  routes['GET /api/roulette'] = async (req) => bank.roulette((await auth(req)).id)
+  routes['GET /api/roulette'] = async (req, q) => bank.roulette((await auth(req)).id, q.get('event'))
   routes['GET /api/market'] = async (req, q) => { const slot = q.get('slot') ?? ''; return bank.market((await auth(req)).id, /^[a-z]{0,10}$/.test(slot) ? slot : '') }
   const bankRoute = (path: string, run: (me: Profile, b: Record<string, unknown>, ref: () => string) => Promise<unknown>) => {
     routes[`POST /api/${path}`] = async (req) => {
@@ -319,7 +319,7 @@ export function createApp(o: AppOptions) {
   }
   bankRoute('shop/token', (me, b, ref) => bank.buyToken(me.id, String(b.pack), ref()))
   bankRoute('shop/item', (me, b, ref) => bank.buyItem(me.id, String(b.item), ref()))
-  bankRoute('roulette/spin', (me, b, ref) => bank.spin(me.id, String(b.event ?? eventNow()?.id), b.n === 10 ? 10 : 1, ref()))
+  bankRoute('roulette/spin', (me, b, ref) => bank.spin(me.id, String(b.event ?? eventsNow()[0]?.id), b.n === 10 ? 10 : 1, ref()))
   bankRoute('market/sell', (me, b, ref) => { saved(me); return bank.sell(me.id, String(b.item), Number(b.price), ref()) })
   bankRoute('market/cancel', (me, b) => bank.cancel(me.id, idOf(b.id)))
   bankRoute('market/buy', async (me, b, ref) => {

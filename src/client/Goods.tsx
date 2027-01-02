@@ -5,13 +5,15 @@ import { pointsOf } from '../shared/collection'
 import { ACHIEVEMENTS, RARITIES, suitColor, type Gear } from '../shared/progress'
 import { artUrl, hdPiece } from './art'
 import { MiniBoard } from './Board'
+import { FxDemo } from './FxDemo'
+import { emblem } from './pusaka'
 import { useWallet } from './purse'
 import { play } from './sound'
 import { update, useStore } from './store'
 import { Emblem, Icon, Medal, Modal } from './ui'
 
 export const num = (n: number) => n.toLocaleString(locale)
-export const KINDS: Record<ItemSlot, string> = { board: tr`Papan`, pieces: tr`Bidak`, suit: tr`Jas`, scene: tr`Latar`, frame: tr`Bingkai` }
+export const KINDS: Record<ItemSlot, string> = { board: tr`Papan`, pieces: tr`Bidak`, fx: tr`Efek`, suit: tr`Jas`, scene: tr`Latar`, frame: tr`Bingkai` }
 export const Money = ({ kind }: { kind: 'koin' | 'token' }) => <img className="keping" src={artUrl(`${kind}-kecil`)} alt={kind === 'koin' ? 'Coin One' : 'Token One'} draggable={false} />
 /** Harga atau jumlah dengan gambar kepingnya. */
 export const Price = ({ kind, n, was }: { kind: 'koin' | 'token'; n: number; was?: boolean }) => <span className={`harga ${was ? 'kurang' : ''}`}><Money kind={kind} /><b>{num(n)}</b></span>
@@ -40,6 +42,7 @@ export function GearArt({ slot, id }: { slot: Gear; id: string }) {
     slot === 'mascot' ? <img className="bust" alt="" src={artUrl(`${id}-santai`)} />
       : slot === 'board' ? <MiniBoard skin={id} />
         : slot === 'pieces' ? <span className="duo"><img alt="" loading="lazy" src={hdPiece('n', 'w', id)} /><img alt="" loading="lazy" src={hdPiece('k', 'b', id)} /></span>
+          : slot === 'fx' ? <img className="lambang-fx" alt="" src={emblem(id)} />
           : slot === 'suit' ? <Swatch color={suitColor(id)} motif={giftOf('suit', id)?.motif} />
             : slot === 'scene' ? <img className="view" alt="" loading="lazy" src={artUrl(`latar-${id}`)} />
               : slot === 'frame' ? <Medal cp={cp} frame={id} />
@@ -63,12 +66,15 @@ export function GoodCard({ c, onClick, note, children }: { c: Collectible; onCli
   )
 }
 
+/** Barang dalam ukuran besar; efek gerak diperagakan di papan. */
+export const Showcase = ({ c }: { c: Collectible }) => <div className={`pajang of-${c.slot}`}><i className="rays" aria-hidden />{c.slot === 'fx' ? <FxDemo id={c.id} /> : <GearArt slot={c.slot} id={c.id} />}</div>
+
 /** Jendela satu barang: gambar besar, keterangan, lalu tindakannya. Setelah berhasil, barangnya bisa langsung dipasang. */
 export function GoodModal({ item, title, onClose, children, act }: { item: string; title: string; onClose: () => void; children?: ReactNode; act: { label: ReactNode; run: () => Promise<unknown>; disabled?: boolean } }) {
   const c = collectible(item)!, [busy, setBusy] = useState(false), [done, setDone] = useState(false)
   return (
     <Modal title={done ? tr`Jadi milikmu` : title} onClose={onClose} className={`beli r${c.rare} ${done ? 'done' : ''}`}>
-      <div className={`pajang of-${c.slot}`}><i className="rays" aria-hidden /><GearArt slot={c.slot} id={c.id} /></div>
+      <Showcase c={c} />
       <div className="beli-text"><em>{RARITIES[c.rare]}, {KINDS[c.slot]}</em><b>{c.name}</b><p>{c.blurb}</p><small className="plus-poin">{tr`+${num(pointsOf(item))} poin koleksi`}</small></div>
       {done ? <div className="row"><button type="button" className="btn plain" onClick={onClose}>{tr`Tutup`}</button><WearButton c={c} onDone={onClose} /></div>
         : <>{children}<button type="button" className="btn gold wide" disabled={busy || act.disabled} onClick={() => { setBusy(true); void act.run().then((ok) => { setBusy(false); if (ok) { play('promote'); setDone(true) } }) }}>{act.label}</button></>}
