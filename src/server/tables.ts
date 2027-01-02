@@ -1,4 +1,4 @@
-/** Meja online Ludo dan Ular Tangga. Server yang mengocok dadu; semuanya di memori karena tidak memengaruhi XP atau CP. */
+/** Meja online Ludo dan Ular Tangga. Server yang mengocok dadu. Setiap perubahan disimpan lewat `keep`, jadi mejanya tetap ada setelah server dimulai ulang. */
 import { randomInt } from 'node:crypto'
 import type { ClientMsg, Seat, ServerMsg, TableView } from '../shared/protocol'
 import { begin, choose, forced, go, options, pause, roll, type Kind, type Match } from '../shared/selingan'
@@ -12,16 +12,20 @@ export interface TableOptions {
   pace?: number
   /** Berapa lama kursi ditahan untuk pemain yang terputus saat menunggu di meja pribadi. */
   holdMs?: number
+  /** Setelah server dimulai ulang, berapa lama menunggu pemain kembali sebelum komputer menjalankan bidaknya. */
+  graceMs?: number
   die?: () => number
 }
 
 interface Chair { /** null untuk komputer. */ id: string | null; seat: Seat; away: boolean; again: boolean; hold: NodeJS.Timeout | null; /** Giliran berturut-turut yang habis waktunya. */ missed: number }
-interface Table { code: string; kind: Kind; size: number; pawns: number; open: boolean; chairs: Chair[]; match: Match | null; round: number; timer: NodeJS.Timeout | null; until: number | null; empty: NodeJS.Timeout | null }
+interface Table { code: string; kind: Kind; size: number; pawns: number; open: boolean; chairs: Chair[]; match: Match | null; round: number; timer: NodeJS.Timeout | null; until: number | null; empty: NodeJS.Timeout | null; /** Sampai kapan pemain yang belum kembali ditunggu setelah server dimulai ulang. */ grace: number }
+type SavedChair = Omit<Chair, 'hold' | 'away'>
+export type SavedTable = Omit<Table, 'chairs' | 'timer' | 'until' | 'empty' | 'grace'> & { chairs: SavedChair[] }
 const LETTERS = 'ABCDEFGHJKMNPQRSTUVWXYZ23456789'
 const NAMES = ['Bot Kuda', 'Bot Gajah', 'Bot Benteng']
 
-export function createTables(send: (id: string, m: ServerMsg) => void, o: TableOptions = {}) {
-  const turnMs = o.turnMs ?? 20000, pace = o.pace ?? 1, holdMs = o.holdMs ?? 30 * 60000, die = o.die ?? (() => randomInt(1, 7))
+export function createTables(send: (id: string, m: ServerMsg) => void, o: TableOptions = {}, keep: (code: string, t: SavedTable | null) => void = () => {}) {
+  const turnMs = o.turnMs ?? 20000, pace = o.pace ?? 1, holdMs = o.holdMs ?? 30 * 60000, graceMs = o.graceMs ?? 20000, die = o.die ?? (() => randomInt(1, 7))
   const tables = new Map<string, Table>(), at = new Map<string, Table>()
 
   const view = (t: Table, id: string): TableView => ({
@@ -29,12 +33,14 @@ export function createTables(send: (id: string, m: ServerMsg) => void, o: TableO
     seats: t.chairs.map((c) => ({ ...c.seat, away: c.away, again: c.again, idle: !!c.id && c.missed >= 2 })), left: t.until && Math.max(0, t.until - Date.now()),
   })
   const tell = (id: string) => { const t = at.get(id); send(id, { t: 'table', table: t ? view(t, id) : null }) }
-  const push = (t: Table) => { for (const c of t.chairs) if (c.id && at.get(c.id) === t) tell(c.id) }
+  const save = ({ code, kind, size, pawns, open, match, round, chairs }: Table) => keep(code, { code, kind, size, pawns, open, match, round, chairs: chairs.map(({ id, seat, again, missed }) => ({ id, seat, again, missed })) })
+  const push = (t: Table) => { save(t); for (const c of t.chairs) if (c.id && at.get(c.id) === t) tell(c.id) }
   const people = (t: Table) => t.chairs.filter((c) => c.id)
   const running = (t: Table) => !!t.match && t.match.winner === null
 
+  const quiet = (t: Table) => { for (const x of [t.timer, t.empty, ...t.chairs.map((c) => c.hold)]) if (x) clearTimeout(x) }
   function close(t: Table) {
-    for (const x of [t.timer, t.empty, ...t.chairs.map((c) => c.hold)]) if (x) clearTimeout(x)
+    quiet(t); keep(t.code, null)
     for (const c of people(t)) if (at.get(c.id!) === t) at.delete(c.id!)
     tables.delete(t.code)
   }
@@ -66,7 +72,7 @@ export function createTables(send: (id: string, m: ServerMsg) => void, o: TableO
     t.timer = null; t.until = null
     const m = t.match!
     if (m.winner !== null) { push(t); return watch(t) }
-    const c = t.chairs[m.turn], auto = !c.id || c.away || c.missed >= 2, must = forced(m), wait = pause(m.last) * pace
+    const c = t.chairs[m.turn], auto = !c.id || c.away || c.missed >= 2, must = forced(m), wait = Math.max(pause(m.last) * pace, c.id && c.away ? t.grace - Date.now() : 0)
     const act = () => { t.match = m.dice === null ? roll(m, die()) : go(m, must ?? choose(m)); advance(t) }
     if (auto || must !== null) t.timer = setTimeout(act, wait + (auto ? 300 * pace : 0))
     else { t.until = Date.now() + wait + turnMs; t.timer = setTimeout(() => { c.missed++; act() }, wait + turnMs) }
@@ -112,7 +118,7 @@ export function createTables(send: (id: string, m: ServerMsg) => void, o: TableO
         if (found) return sit(found, id, seat)
         let code = ''
         do code = Array.from({ length: 5 }, () => LETTERS[randomInt(LETTERS.length)]).join(''); while (tables.has(code))
-        const fresh: Table = { code, kind: m.kind, size: m.size, pawns, open: m.open === true, chairs: [], match: null, round: 0, timer: null, until: null, empty: null }
+        const fresh: Table = { code, kind: m.kind, size: m.size, pawns, open: m.open === true, chairs: [], match: null, round: 0, timer: null, until: null, empty: null, grace: 0 }
         tables.set(code, fresh)
         return sit(fresh, id, seat)
       }
@@ -143,6 +149,21 @@ export function createTables(send: (id: string, m: ServerMsg) => void, o: TableO
 
   return {
     handle, stand, tell,
+    /** Membuka lagi meja dari server sebelumnya. Semua kursinya menunggu pemainnya kembali. */
+    restore(list: SavedTable[]) {
+      for (const s of list) {
+        const t: Table = { ...s, chairs: s.chairs.map((c) => ({ ...c, away: !!c.id, hold: null })), timer: null, until: null, empty: null, grace: Date.now() + graceMs }
+        tables.set(t.code, t)
+        for (const c of people(t)) {
+          at.set(c.id!, t)
+          if (!t.match) c.hold = setTimeout(() => stand(c.id!), t.open ? graceMs : holdMs)
+        }
+        watch(t)
+        if (running(t)) advance(t)
+      }
+    },
+    /** Melepas semua meja tanpa menutupnya: server lain yang melanjutkan. */
+    halt() { for (const t of tables.values()) quiet(t); tables.clear(); at.clear() },
     playing: (id: string) => { const t = at.get(id); return !!t && running(t) },
     seated: (id: string) => at.has(id),
     /** Sambungan pemain putus: kursinya ditahan, dan komputer menjalankan bidaknya sampai dia kembali. */

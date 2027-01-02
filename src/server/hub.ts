@@ -4,13 +4,14 @@ import { Chess } from 'chess.js'
 import type { WebSocket } from 'ws'
 import type { Bot } from './bot'
 import type { Store } from './db'
+import { createLead, soon, type Saved } from './lead'
 import type { Push } from './push'
 import { createTables, isTableMsg, type TableOptions } from './tables'
 import { CLASSIC_MINUTES, EMOTES, RANKED_MINUTES, type ClientMsg, type GameView, type Seat, type Seek, type ServerMsg, type Status } from '../shared/protocol'
-import { levelOf, mascotOf, naturalEnd, uciToMove, type Color, type EndReason, type Mode, type Profile } from '../shared/progress'
+import { levelOf, mascotOf, naturalEnd, uciToMove, type Color, type EndReason, type GameRecord, type Mode, type Profile } from '../shared/progress'
 
 interface Client { ws: WebSocket; id: string; seat: Seat; game: Game | null; queue: Mode | null; /** Waktu yang dicari; 0 berarti berapa pun. */ minutes: number; /** Berganti setiap kali pencarian dimulai atau dibatalkan. */ search: object | null; queuedAt: number; room: string | null; /** Pembuat room yang sedang ditunggu. */ wait: string | null; dare: { to: string; minutes: number } | null }
-interface Player { id: string | null; seat: Seat; away: NodeJS.Timeout | null; isAway: boolean }
+interface Player { id: string | null; seat: Seat; away: NodeJS.Timeout | null; isAway: boolean; /** Belum kembali sejak server dimulai ulang; jamnya tidak berjalan. */ held: boolean }
 interface Game {
   id: string; mode: Mode; minutes: number; chess: Chess; moves: string[]; fens: string[]
   players: Record<Color, Player>
@@ -18,7 +19,9 @@ interface Game {
   drawOffer: Color | null; over: GameView['over']; rematchBy: Color | null; botLevel: number
   cup: GameView['cup']
 }
-export interface HubOptions { botAfterMs?: number; awayMs?: number; botDelayMs?: number; beatMs?: number; table?: TableOptions; onCup?: (cup: string, game: string, winner: string | null) => Promise<void>; /** Notifikasi HP; true bila pemainnya punya perangkat yang menerima. */ call?: Pick<Push, 'challenge' | 'room'>; /** Dipanggil setelah hasil kedua pemain tersimpan. */ onPlayed?: (player: string) => void }
+/** Keadaan pertandingan di database. `since` null berarti jamnya sedang berhenti. */
+interface SavedGame { id: string; mode: Mode; minutes: number; moves: string[]; players: Record<Color, { id: string | null; seat: Seat }>; clocks: Record<Color, number>; since: number | null; drawOffer: Color | null; botLevel: number; cup: GameView['cup'] }
+export interface HubOptions { botAfterMs?: number; awayMs?: number; /** Waktu untuk kembali setelah server dimulai ulang. */ resumeMs?: number; leadMs?: number; botDelayMs?: number; beatMs?: number; table?: TableOptions; onCup?: (cup: string, game: string, winner: string | null) => Promise<void>; /** Notifikasi HP; true bila pemainnya punya perangkat yang menerima. */ call?: Pick<Push, 'challenge' | 'room'>; /** Dipanggil setelah hasil kedua pemain tersimpan. */ onPlayed?: (player: string) => void }
 
 const other = (c: Color): Color => (c === 'w' ? 'b' : 'w')
 const seatOf = (p: Profile): Seat => ({ name: p.name, level: levelOf(p.xp), cp: p.cp, bot: false, frame: p.frame || undefined, title: p.title || undefined, honor: honorOf(p), ...(p.fx && { fx: p.fx }) })
@@ -31,28 +34,32 @@ function canMate(chess: Chess, color: Color) {
 }
 
 export function createHub(store: Store, bot: Bot, opts: HubOptions = {}) {
-  const botAfterMs = opts.botAfterMs ?? 15000, awayMs = opts.awayMs ?? 45000, botDelayMs = opts.botDelayMs ?? 700, beatMs = opts.beatMs ?? 20000
+  const botAfterMs = opts.botAfterMs ?? 15000, awayMs = opts.awayMs ?? 45000, resumeMs = opts.resumeMs ?? 120000, botDelayMs = opts.botDelayMs ?? 700, beatMs = opts.beatMs ?? 20000
   const clients = new Map<string, Client>()
   const live = new Map<string, Game>()
+  /** Pertandingan yang sudah selesai dan hasilnya sedang dicatat. */
+  const closing = new Map<string, Promise<void>>()
+  let stopped = false
   const queues = new Map<Mode, Client[]>()
   /** Teman yang menunggu pembuat room tersambung lagi. */
   const waits = new Map<string, Client>()
 
   const send = (c: Client | undefined, m: ServerMsg) => { if (c && c.ws.readyState === 1) c.ws.send(JSON.stringify(m)) }
   const clientOf = (p: Player) => (p.id ? clients.get(p.id) : undefined)
-  const tables = createTables((id, m) => send(clients.get(id), m), opts.table)
+  const tables = createTables((id, m) => send(clients.get(id), m), opts.table, (code, t) => (t ? lead.save('meja', code, t) : lead.remove(code)))
+  const lead = createLead(store.matches, { restore, retire, busy: () => clients.size > 0 || live.size > 0, beatMs: opts.leadMs })
   /** Sedang di tengah pertandingan catur atau permainan selingan. */
   const engaged = (c: Client) => (!!c.game && !c.game.over) || tables.playing(c.id)
   const colorOf = (g: Game, id: string): Color => (g.players.w.id === id ? 'w' : 'b')
 
   const clocksNow = (g: Game) => {
     const c = { ...g.clocks }
-    if (!g.over) c[g.chess.turn()] = Math.max(0, c[g.chess.turn()] - (Date.now() - g.since))
+    if (!g.over && !g.players[g.chess.turn()].held) c[g.chess.turn()] = Math.max(0, c[g.chess.turn()] - (Date.now() - g.since))
     return c
   }
   const view = (g: Game, you: Color): GameView => ({
     id: g.id, mode: g.mode, minutes: g.minutes, you, white: g.players.w.seat, black: g.players.b.seat, moves: g.moves,
-    clocks: clocksNow(g), drawOffer: g.drawOffer, opponentAway: g.players[other(you)].isAway, over: g.over,
+    clocks: clocksNow(g), drawOffer: g.drawOffer, opponentAway: g.players[other(you)].isAway, over: g.over, ...(!g.over && g.players[g.chess.turn()].held && { paused: true }),
     rematch: { possible: !!g.over && !g.cup && g.mode === 'classic' && clientOf(g.players[other(you)])?.game === g, offeredBy: g.rematchBy }, cup: g.cup,
   })
   const push = (g: Game) => {
@@ -117,9 +124,11 @@ export function createHub(store: Store, bot: Bot, opts: HubOptions = {}) {
       return null
     }
     for (const c of [a, b]) if (c) { leaveLobby(c); tables.stand(c.id) }
+    // Server lain mengambil alih selagi profil dibaca; pemainnya sedang dipindahkan ke sana.
+    if (stopped || !lead.on()) return null
     const botLevel = b ? 0 : botLevelFor(a.seat.cp)
     const botSeat: Seat = { name: `Bot ${mascotOf(pa).name}`, level: botLevel, cp: a.seat.cp, bot: true }
-    const mk = (c: Client | null): Player => ({ id: c?.id ?? null, seat: c?.seat ?? botSeat, away: null, isAway: false })
+    const mk = (c: Client | null): Player => ({ id: c?.id ?? null, seat: c?.seat ?? botSeat, away: null, isAway: false, held: false })
     const ca: Color = colors?.a ?? (randomInt(2) ? 'w' : 'b')
     const ms = minutes * 60000
     const g: Game = {
@@ -136,27 +145,81 @@ export function createHub(store: Store, bot: Bot, opts: HubOptions = {}) {
       else markAway(g, c)
     }
     armFlag(g)
+    save(g)
+    await lead.settled(g.id)
+    if (live.get(g.id) !== g) return null
     push(g)
     botTurn(g)
     return g.id
   }
 
+  const save = (g: Game) => {
+    const { id, mode, minutes, moves, clocks, since, drawOffer, botLevel, cup, players: { w, b } } = g
+    lead.save('catur', id, { id, mode, minutes, moves, clocks, since: g.players[g.chess.turn()].held ? null : since, drawOffer, botLevel, cup, players: { w: { id: w.id, seat: w.seat }, b: { id: b.id, seat: b.seat } } } satisfies SavedGame)
+  }
+  const quiet = (g: Game) => { for (const t of [g.flag, g.players.w.away, g.players.b.away]) if (t) clearTimeout(t) }
+
+  /** Melanjutkan pertandingan dari server sebelumnya. Jam hanya dikurangi sampai server itu terakhir hidup, lalu berhenti sampai pemainnya kembali. */
+  function restore(rows: Saved[], beat: number) {
+    for (const { kind, state } of rows) {
+      if (kind !== 'catur') continue
+      const s = state as SavedGame, chess = new Chess(), fens: string[] = []
+      try { for (const uci of s.moves) { fens.push(chess.fen()); chess.move(uciToMove(uci)) } } catch (e) { console.error('Pertandingan tersimpan tidak terbaca:', e); lead.remove(s.id); continue }
+      const mk = (p: SavedGame['players']['w']): Player => ({ ...p, away: null, isAway: false, held: true })
+      const g: Game = { ...s, chess, fens, players: { w: mk(s.players.w), b: mk(s.players.b) }, since: Date.now(), flag: null, over: null, rematchBy: null }
+      const turn = chess.turn()
+      if (s.since !== null) g.clocks[turn] = Math.max(0, g.clocks[turn] - Math.max(0, beat - s.since))
+      live.set(g.id, g)
+      for (const c of ['w', 'b'] as const) if (g.players[c].id) markAway(g, c, resumeMs)
+      save(g)
+    }
+    tables.restore(rows.filter((r) => r.kind === 'meja').map((r) => r.state))
+  }
+  /** Pemain kembali ke papan; jam dan bot yang menunggunya jalan lagi. */
+  function returned(g: Game, c: Color) {
+    const p = g.players[c], foe = g.players[other(c)], turn = g.chess.turn(), waited = g.players[turn].held
+    if (p.away) clearTimeout(p.away)
+    p.away = null; p.isAway = false; p.held = false
+    if (!foe.id) foe.held = false
+    if (!waited || g.players[turn].held) return
+    g.since = Date.now()
+    armFlag(g); save(g); botTurn(g)
+  }
+  /** Server lain sudah memegang semua pertandingan: lepaskan semuanya dan minta pemain menyambung lagi. */
+  function retire() {
+    for (const g of live.values()) quiet(g)
+    live.clear(); tables.halt()
+    const all = [...clients.values()]
+    clients.clear()
+    for (const c of all) c.ws.close(1012, 'pindah')
+  }
+  /** Membatalkan pertandingan tanpa hasil. */
+  function drop(g: Game) {
+    quiet(g); live.delete(g.id); lead.remove(g.id)
+  }
+
   function armFlag(g: Game) {
     if (g.flag) clearTimeout(g.flag)
     const turn = g.chess.turn()
+    if (g.players[turn].held) return
     g.flag = setTimeout(() => {
       g.clocks[turn] = 0
       finish(g, canMate(g.chess, other(turn)) ? other(turn) : null, 'timeout')
     }, Math.max(0, g.clocks[turn]))
   }
 
-  function markAway(g: Game, c: Color) {
-    const p = g.players[c]
+  function markAway(g: Game, c: Color, ms = awayMs) {
+    const p = g.players[c], foe = g.players[other(c)]
     p.isAway = true
-    p.away = setTimeout(() => finish(g, other(c), 'abandon'), awayMs)
+    p.away = setTimeout(() => {
+      // Server dimulai ulang dan tidak ada yang melanjutkan: bukan salah salah satu pemain, jadi tidak ada yang kalah.
+      if ((p.held || foe.held) && (!foe.id || foe.isAway)) return drop(g)
+      void finish(g, other(c), 'abandon')
+    }, ms)
   }
 
   function play(g: Game, uci: string): boolean {
+    if (stopped || live.get(g.id) !== g) return false
     const turn = g.chess.turn(), fen = g.chess.fen()
     const left = g.clocks[turn] - (Date.now() - g.since)
     if (left <= 0) return false // Timer bendera akan menutup permainan ini.
@@ -168,48 +231,57 @@ export function createHub(store: Store, bot: Bot, opts: HubOptions = {}) {
     if (g.drawOffer === other(turn)) g.drawOffer = null
     const end = naturalEnd(g.chess)
     if (end) finish(g, end.winner, end.reason)
-    else { armFlag(g); push(g); botTurn(g) }
+    else {
+      armFlag(g); save(g); botTurn(g)
+      // Langkah baru dikonfirmasi setelah tersimpan. Bila server ini ternyata sudah digantikan, aplikasi mengirimnya lagi ke server baru.
+      void lead.settled(g.id).then(() => { if (live.get(g.id) === g) push(g) })
+    }
     return true
   }
 
   async function botTurn(g: Game) {
     const turn = g.chess.turn()
-    if (g.over || g.players[turn].id) return
+    if (g.over || g.players[turn].id || g.players[turn].held) return
     const ply = g.moves.length
     try {
       const [m] = await Promise.all([
         bot.think(g.chess.fen(), g.fens, g.botLevel),
         new Promise((r) => setTimeout(r, botDelayMs * (0.6 + Math.random()))),
       ])
-      if (g.over || g.moves.length !== ply || !m) return
+      if (g.over || live.get(g.id) !== g || g.moves.length !== ply || !m) return
       play(g, m.from + m.to + (m.promotion ?? ''))
     } catch (e) {
       console.error('Bot gagal berpikir:', e)
-      if (!g.over) finish(g, null, 'agreement')
+      if (!g.over) void finish(g, null, 'agreement')
     }
   }
 
   async function finish(g: Game, winner: Color | null, reason: EndReason) {
-    if (g.over) return
+    if (g.over || live.get(g.id) !== g) return
     g.clocks = clocksNow(g)
     g.over = { winner, reason }
-    if (g.flag) clearTimeout(g.flag)
+    quiet(g)
     live.delete(g.id)
-    for (const c of ['w', 'b'] as const) { const t = g.players[c].away; if (t) clearTimeout(t) }
-    push(g)
+    const done = settle(g, winner, reason).catch((e) => console.error('Gagal menyimpan hasil:', e)).finally(() => closing.delete(g.id))
+    closing.set(g.id, done)
+    await done
+  }
+  async function settle(g: Game, winner: Color | null, reason: EndReason) {
     const at = new Date().toISOString()
-    for (const c of ['w', 'b'] as const) {
+    const results = (['w', 'b'] as const).flatMap((c) => {
       const p = g.players[c], foe = g.players[other(c)]
-      if (!p.id) continue
-      try {
-        const { profile, gain } = await store.settle(p.id, {
-          id: g.id, mode: g.mode, versus: foe.id ? 'player' : 'bot', ...(foe.id ? {} : { botLevel: g.botLevel }), color: c,
-          result: winner === null ? 'draw' : winner === c ? 'win' : 'loss', reason,
-          opponent: { name: foe.seat.name, cp: foe.seat.cp }, moves: g.moves, at,
-        }, false)
-        if (gain) send(clients.get(p.id), { t: 'result', id: g.id, profile, gain })
-      } catch (e) { console.error('Gagal menyimpan hasil:', e) }
-    }
+      return p.id ? [{ user: p.id, record: {
+        id: g.id, mode: g.mode, versus: foe.id ? 'player' : 'bot', ...(foe.id ? {} : { botLevel: g.botLevel }), color: c,
+        result: winner === null ? 'draw' : winner === c ? 'win' : 'loss', reason,
+        opponent: { name: foe.seat.name, cp: foe.seat.cp }, moves: g.moves, at,
+      } satisfies GameRecord }] : []
+    })
+    const saving = lead.finish(g.id, results)
+    await soon(saving, 1500)
+    push(g)
+    const saved = await saving
+    if (!saved) return // Server lain melanjutkan pertandingan ini dan mencatat hasilnya sendiri.
+    for (const [id, { profile, gain }] of saved) if (gain) send(clients.get(id), { t: 'result', id: g.id, profile, gain })
     for (const c of ['w', 'b'] as const) if (g.players[c].id) opts.onPlayed?.(g.players[c].id!)
     if (g.cup) await opts.onCup?.(g.cup.id, g.id, winner && g.players[winner].id).catch((e) => console.error('Gagal mencatat hasil turnamen:', e))
   }
@@ -313,8 +385,9 @@ export function createHub(store: Store, bot: Bot, opts: HubOptions = {}) {
         if (!busy || !g.players[other(you)].id || g.moves.length < 2) return
         if (g.drawOffer === other(you)) return void finish(g, null, 'agreement')
         g.drawOffer = you
+        save(g)
         return push(g)
-      case 'nodraw': if (busy && g.drawOffer) { g.drawOffer = null; push(g) } return
+      case 'nodraw': if (busy && g.drawOffer) { g.drawOffer = null; push(g); save(g) } return
       case 'rematch': {
         if (!g?.over || g.cup || g.mode !== 'classic') return
         const foe = clientOf(g.players[other(you)])
@@ -350,18 +423,18 @@ export function createHub(store: Store, bot: Bot, opts: HubOptions = {}) {
         authing = true
         const p = await store.byToken(String(m.token)).catch(() => null)
         if (!p) return ws.close(4001, 'auth')
+        // Sambungan baru menandakan server inilah yang sekarang menerima pemain.
+        try { await lead.take() } catch (e) { console.error('Belum bisa melanjutkan pertandingan:', e); return ws.close(1013) }
         if (ws.readyState !== 1) return
         const old = clients.get(p.id)
         c = { ws, id: p.id, seat: seatOf(p), game: null, queue: null, minutes: 0, search: null, queuedAt: 0, room: null, wait: null, dare: null }
         if (old) { leaveLobby(old, true); old.ws.close(4000, 'replaced') }
         clients.set(p.id, c)
-        send(c, { t: 'ready', online: clients.size }); tellSeeks()
         const g = [...live.values()].find((x) => x.players.w.id === p.id || x.players.b.id === p.id)
+        send(c, { t: 'ready', online: clients.size, game: g?.id ?? null }); tellSeeks()
         if (g) {
-          const pl = g.players[colorOf(g, p.id)]
-          if (pl.away) clearTimeout(pl.away)
-          pl.away = null; pl.isAway = false
           c.game = g
+          returned(g, colorOf(g, p.id))
           push(g)
           return
         }
@@ -376,14 +449,14 @@ export function createHub(store: Store, bot: Bot, opts: HubOptions = {}) {
         if (guest) return void join(guest, room.code).catch((e) => console.error('Gagal memulai room:', e))
         return send(me, { t: 'room', code: room.code, minutes: room.minutes })
       }
-      if (c) handle(c, m)
+      if (c && !stopped && clients.get(c.id) === c) handle(c, m)
     })
     let heard = true
     ws.on('pong', () => { heard = true })
     const beat = setInterval(() => { if (!heard) return ws.terminate(); heard = false; ws.ping() }, beatMs)
     ws.on('close', () => {
       clearInterval(refill); clearInterval(beat); clearTimeout(authTimer)
-      if (!c) return
+      if (!c || stopped) return
       leaveLobby(c, true)
       if (clients.get(c.id) !== c) return
       clients.delete(c.id); tellSeeks(); tables.gone(c.id)
@@ -405,7 +478,19 @@ export function createHub(store: Store, bot: Bot, opts: HubOptions = {}) {
       const id = free(a) && free(b) ? await begin('classic', minutes, a, b, { a: 'w' }, cup) : null
       return id ? { id } : { off: [white, black].filter((x) => !free(clients.get(x))) }
     },
-    live: (game: string) => live.has(game),
+    live: (game: string) => live.has(game) || closing.has(game),
+    /** Server ini yang memegang pertandingan. */
+    leading: lead.on,
+    /** Permintaan pertama ke server baru: ambil alih dari server lama. */
+    wake: async () => { if (lead.fresh()) await lead.take().catch((e) => console.error('Belum bisa melanjutkan pertandingan:', e)) },
+    /** Menyimpan semuanya sebelum server berhenti. Sambungan baru diputus setelah ini, supaya pemain kembali ke keadaan terbaru. */
+    async stop() {
+      stopped = true
+      for (const g of live.values()) quiet(g)
+      tables.halt()
+      await Promise.all(closing.values())
+      await lead.stop()
+    },
     tell: (id: string, m: ServerMsg) => send(clients.get(id), m),
     nudge: (id: string, text?: string) => send(clients.get(id), { t: 'social', ...(text && { text }) }),
   }
