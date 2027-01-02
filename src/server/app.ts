@@ -389,7 +389,7 @@ export function createApp(o: AppOptions) {
     return { ok: true }
   }
   bankRoute('shop/token', (me, b, ref) => bank.buyToken(me.id, String(b.pack), ref()))
-  bankRoute('shop/item', (me, b, ref) => bank.buyItem(me.id, String(b.item), ref()))
+  bankRoute('shop/item', (me, b, ref) => bank.buyItem(me.id, String(b.item), b.by === 'token' ? 'token' : 'coin', ref()))
   bankRoute('roulette/spin', (me, b, ref) => bank.spin(me.id, String(b.event ?? eventsNow()[0]?.id), b.n === 10 ? 10 : 1, ref()))
   bankRoute('market/sell', (me, b, ref) => { saved(me); return bank.sell(me.id, String(b.item), Number(b.price), ref()) })
   bankRoute('market/cancel', (me, b) => bank.cancel(me.id, idOf(b.id)))

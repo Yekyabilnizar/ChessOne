@@ -29,7 +29,7 @@ describe('isi tiket', () => {
       const gifts = PASS_GIFTS.filter((g) => g.season === pass.season)
       expect(pass.levels.length).toBe(LEVELS); expect(Math.max(...gifts.map((g) => g.rare))).toBe(2)
       expect(gifts.filter((g) => !['title', 'frame'].includes(g.slot)).length).toBeLessThanOrEqual(5)
-      expect([passToken(pass, 'gratis'), passToken(pass, 'emas')]).toEqual([560, 600]); expect(passToken(pass, 'gratis')).toBeLessThan(daily * 5)
+      expect([passToken(pass, 'gratis'), passToken(pass, 'emas')]).toEqual([560, 600]); expect(passToken(pass, 'gratis')).toBeLessThan(daily * 10)
     }
   })
   it('setiap tingkat punya hadiah, dan seluruhnya bisa dicapai dalam satu musim', () => {

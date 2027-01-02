@@ -1,7 +1,7 @@
 import { CHAPTERS } from '../shared/lessons'
 import { locale, tr } from './lang'
 import { useEffect, useState } from 'react'
-import { COIN_PACKS, COLLECTION, collectible, keyOf, MISSIONS, TOKEN_PACKS, type CoinPack, type LedgerRow, type TokenPack } from '../shared/economy'
+import { COIN_PACKS, COLLECTION, collectible, keyOf, MISSIONS, shopToken, TOKEN_PACKS, type CoinPack, type LedgerRow, type TokenPack } from '../shared/economy'
 import { artUrl } from './art'
 import { After, GoodCard, GoodModal, num, Price, Purse } from './Goods'
 import { MarketPage } from './Market'
@@ -40,8 +40,9 @@ const HistoryGlyph = () => <svg className="icon" viewBox="0 0 24 24" aria-hidden
 const rupiah = (n: number) => `Rp${n.toLocaleString('id-ID')}`
 function ShopPage() {
   const w = useWallet(), { profile } = useStore()
-  const [busy, setBusy] = useState(''), [swap, setSwap] = useState<TokenPack | null>(null), [item, setItem] = useState<string | null>(null)
-  const coin = w?.coin ?? 0, goods = COLLECTION.filter((c) => c.coin), cur = item ? collectible(item)! : null
+  const [busy, setBusy] = useState(''), [swap, setSwap] = useState<TokenPack | null>(null), [item, setItem] = useState<string | null>(null), [by, setBy] = useState<'coin' | 'token'>('coin')
+  const coin = w?.coin ?? 0, token = w?.token ?? 0, goods = COLLECTION.filter((c) => c.coin), cur = item ? collectible(item)! : null
+  const kind = by === 'coin' ? 'koin' : 'token', have = by === 'coin' ? coin : token, cost = cur ? (by === 'coin' ? cur.coin! : shopToken(cur)) : 0
   const { order, forget } = useOrder(), [pack, setPack] = useState<CoinPack | null>(null)
   // Kembali dari halaman bayar dengan tombol kembali memulihkan halaman apa adanya, jadi tombolnya dibuka lagi.
   useEffect(() => { const back = () => setBusy(''); addEventListener('pageshow', back); return () => removeEventListener('pageshow', back) }, [])
@@ -61,7 +62,7 @@ function ShopPage() {
       ))}</ul>
     </section>
     <section>
-      <header className="bar-head"><h2>{tr`Tukar ke Token One`}</h2><p>{tr`Untuk jual beli di Market. Token One tidak bisa ditukar kembali ke Coin One.`}</p></header>
+      <header className="bar-head"><h2>{tr`Tukar ke Token One`}</h2><p>{tr`Untuk Market dan item di Shop. Token One tidak bisa ditukar kembali ke Coin One.`}</p></header>
       <ul className="packs of-token">{TOKEN_PACKS.map((p, i) => (
         <li key={p.id}><button type="button" className="pack" onClick={() => setSwap(p)}>
           <img src={artUrl(`token-${i + 1}`)} alt="" loading="lazy" draggable={false} />
@@ -70,13 +71,14 @@ function ShopPage() {
       ))}</ul>
     </section>
     <section>
-      <header className="bar-head"><h2>{tr`Item`}</h2><p>{tr`Langsung masuk ke Lemari, dan boleh kamu jual lagi di Market.`}</p></header>
-      <div className="goods">{goods.map((c) => <GoodCard key={keyOf(c)} c={c} onClick={() => setItem(keyOf(c))}><Price kind="koin" n={c.coin!} was={coin < c.coin!} /></GoodCard>)}</div>
+      <header className="bar-head"><h2>{tr`Item`}</h2><p>{tr`Bayar dengan Coin One atau Token One. Langsung masuk ke Lemari, dan boleh kamu jual lagi di Market.`}</p></header>
+      <div className="goods">{goods.map((c) => <GoodCard key={keyOf(c)} c={c} onClick={() => { setItem(keyOf(c)); setBy(coin < c.coin! && token >= shopToken(c) ? 'token' : 'coin') }}><span className="dua-harga"><Price kind="koin" n={c.coin!} was={coin < c.coin!} /><Price kind="token" n={shopToken(c)} was={token < shopToken(c)} /></span></GoodCard>)}</div>
     </section>
     <p className="fine">{tr`Coin One dan Token One hanya berlaku di ChessOne dan tidak bisa diuangkan.`}</p>
 
-    {cur && <GoodModal key={item} item={item!} title={tr`Beli item`} onClose={() => setItem(null)} act={{ label: coin < cur.coin! ? tr`Coin One belum cukup` : <>{tr`Beli`}<Price kind="koin" n={cur.coin!} /></>, disabled: coin < cur.coin!, run: () => trade('shop/item', { item }) }}>
-      <After kind="koin" have={coin} cost={cur.coin!} />
+    {cur && <GoodModal key={item} item={item!} title={tr`Beli item`} onClose={() => setItem(null)} act={{ label: have < cost ? (by === 'coin' ? tr`Coin One belum cukup` : tr`Token One belum cukup`) : <>{tr`Beli`}<Price kind={kind} n={cost} /></>, disabled: have < cost, run: () => trade('shop/item', { item, by }) }}>
+      <Segments label={tr`Bayar dengan`} value={by} options={[['coin', 'Coin One'], ['token', 'Token One']]} onChange={setBy} />
+      <After kind={kind} have={have} cost={cost} />
     </GoodModal>}
     {pack && <Modal title={tr`Top up Coin One`} onClose={() => setPack(null)} className="small tukar">
       <div className="tukar-row"><Price kind="koin" n={pack.coin + pack.bonus} /></div>

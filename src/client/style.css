@@ -521,6 +521,7 @@ body::before { background: radial-gradient(80% 55% at 50% -6%, rgb(226 180 95 / 
 .owned { position: absolute; z-index: 1; top: 10px; right: 10px; padding: 2px 8px; font-size: 13px; font-weight: 600; line-height: 1.4; background: rgb(9 10 11 / .84); color: var(--soft); border-radius: 3px; }
 .art { display: grid; place-items: center; } .art > * { width: 100%; }
 :is(.art, .pajang).of-frame .medal { width: 72%; } :is(.art, .pajang).of-pieces .duo img { width: 54%; margin: 0 -5%; } .art.of-suit svg { width: 78%; align-self: end; } .art :is(.mini, .view) { border-radius: 0; }
+.dua-harga { display: flex; flex-wrap: wrap; gap: 4px 14px; }
 .goods { display: grid; gap: 12px; grid-template-columns: repeat(2, minmax(0, 1fr)); } @media (min-width: 620px) { .goods { grid-template-columns: repeat(auto-fill, minmax(210px, 1fr)); gap: 16px; } }
 .good { position: relative; display: grid; grid-template-rows: auto 1fr auto; text-align: left; overflow: hidden; background: radial-gradient(90% 56% at 50% 34%, color-mix(in srgb, var(--rare) 30%, var(--raise)), var(--panel) 80%); box-shadow: var(--card); border-radius: 3px; transition: filter .2s, translate .25s cubic-bezier(.2, .8, .2, 1); } .good:hover { filter: brightness(1.12); translate: 0 -3px; }
 .good::after { content: ''; position: absolute; inset: 0; border: 0 solid; border-image: var(--garis) 40 / 18px; pointer-events: none; }

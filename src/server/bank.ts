@@ -1,6 +1,6 @@
 import { randomInt, randomUUID } from 'node:crypto'
 import {
-  COIN_PACKS, collectible, countOf, eventsNow, HALL_FROM, INVITE, KEEPS, LISTING_LIMIT, MISSION_PLIES, missionDay, MISSIONS, moveItem, netOf, NO_PITY, PRICE_MAX, PRICE_MIN, spin, SPIN_COST, TOKEN_PACKS,
+  COIN_PACKS, collectible, countOf, eventsNow, HALL_FROM, INVITE, KEEPS, LISTING_LIMIT, MISSION_PLIES, missionDay, MISSIONS, moveItem, netOf, NO_PITY, PRICE_MAX, PRICE_MIN, spin, SPIN_COST, shopToken, TOKEN_PACKS,
   type Deal, type InviteRow, type InviteView, type ItemKey, type LedgerKind, type LedgerRow, type Listing, type MarketView, type Pity, type RouletteView, type SpinResult, type Wallet,
 } from '../shared/economy'
 import { gradeOf, taken } from '../shared/collection'
@@ -291,10 +291,10 @@ export function createBank(db: Db, opts: BankOptions = {}) {
       await pay(q, id, { coin: -t.coin, token: t.token }, 'tukar', t.id)
       return { profile, out: {} }
     }),
-    buyItem: (id: string, key: string, ref: string) => once(id, ref, async (q, p) => {
+    buyItem: (id: string, key: string, by: 'coin' | 'token', ref: string) => once(id, ref, async (q, p) => {
       const c = collectible(key)
       if (!c?.coin) throw new BankError('Item ini tidak dijual di Shop')
-      await pay(q, id, { coin: -c.coin }, 'shop', key)
+      await pay(q, id, by === 'token' ? { token: -shopToken(c) } : { coin: -c.coin }, 'shop', key)
       return { profile: await give(q, p, key, 1), out: {} }
     }),
 

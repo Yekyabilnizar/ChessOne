@@ -1,6 +1,7 @@
 /**
  * Aturan ekonomi: dua mata uang, koleksi barang, Shop, Magic Roulette, Market, dan misi harian.
- * Coin One hanya dari top up, untuk membeli barang dan memutar Magic Roulette. Token One dari misi, kelas catur, atau ditukar dari Coin One, untuk jual beli antarpemain.
+ * Coin One hanya dari top up, untuk membeli barang dan memutar Magic Roulette. Token One dari bermain atau ditukar dari Coin One, untuk jual beli antarpemain dan membeli barang Shop.
+ * Setelah mengubah hadiah atau harga, jalankan `npm run ekonomi` untuk melihat akibatnya dalam setahun.
  * Coin bisa menjadi token, tidak pernah sebaliknya, dan keduanya tidak bisa diuangkan. Semua perubahan saldo terjadi di server.
  */
 import type { PassView } from './pass'
@@ -111,6 +112,12 @@ export const COIN_PACKS: CoinPack[] = [
 ]
 export interface TokenPack { id: string; coin: number; token: number }
 export const TOKEN_PACKS: TokenPack[] = [{ id: 't10', coin: 10, token: 100 }, { id: 't50', coin: 50, token: 520 }, { id: 't100', coin: 100, token: 1080 }, { id: 't300', coin: 300, token: 3400 }]
+/**
+ * Harga barang Shop dalam Token One untuk tiap Coin One. Token yang dibayar di sini keluar dari peredaran, dan harganya menjadi batas atas barang yang sama di Market.
+ * Harus di atas isi paket token yang paling murah (3.400 / 300), supaya menukar coin lebih dulu tidak pernah lebih hemat daripada membeli langsung.
+ */
+export const SHOP_TOKEN_RATE = 12
+export const shopToken = (c: Pick<Collectible, 'coin'>) => (c.coin ?? 0) * SHOP_TOKEN_RATE
 
 /* ---------- Magic Roulette ---------- */
 export interface RouletteEvent {
@@ -169,14 +176,14 @@ export const netOf = (price: number) => price - Math.ceil(price * MARKET_FEE)
 
 /* ---------- Misi harian ---------- */
 export interface Mission { id: string; name: string; icon: string; need: number; token: number; /** Halaman tempat misi ini dikerjakan. */ go: string }
-/** Hanya dihitung dari hal yang dicatat server: teka-teki harian dan pertandingan online, termasuk ranked lawan bot. */
+/** Totalnya 75 sehari; ini sumber Token One terbesar. Hanya dihitung dari hal yang dicatat server: teka-teki harian dan pertandingan online, termasuk ranked lawan bot. */
 export const MISSIONS: Mission[] = [
   { id: 'hadir', name: 'Buka ChessOne hari ini', icon: 'crown', need: 1, token: 5, go: '' },
   { id: 'teka', name: 'Jawab teka-teki harian', icon: 'puzzle', need: 1, token: 10, go: 'tekateki' },
-  { id: 'main', name: 'Selesaikan 5 pertandingan online', icon: 'board', need: 5, token: 40, go: 'main' },
-  { id: 'ranked', name: 'Selesaikan 3 pertandingan ranked', icon: 'bolt', need: 3, token: 30, go: 'main' },
-  { id: 'menang', name: 'Menangkan 3 pertandingan online', icon: 'cup', need: 3, token: 40, go: 'main' },
-  { id: 'lengkap', name: 'Selesaikan semua misi', icon: 'star', need: 5, token: 25, go: '' },
+  { id: 'main', name: 'Selesaikan 5 pertandingan online', icon: 'board', need: 5, token: 20, go: 'main' },
+  { id: 'ranked', name: 'Selesaikan 3 pertandingan ranked', icon: 'bolt', need: 3, token: 15, go: 'main' },
+  { id: 'menang', name: 'Menangkan 3 pertandingan online', icon: 'cup', need: 3, token: 15, go: 'main' },
+  { id: 'lengkap', name: 'Selesaikan semua misi', icon: 'star', need: 5, token: 10, go: '' },
 ]
 /** Pertandingan yang terlalu singkat tidak dihitung, kecuali berakhir skakmat. */
 export const MISSION_PLIES = 10
