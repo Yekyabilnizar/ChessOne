@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { advance, begin, findMatch, record, roundsOf, sides, standings, type CupState, type Format } from '../src/shared/tourney'
+import { advance, begin, findMatch, pathOf, record, rivalIn, roundsOf, sides, standings, tree, type CupState, type Format } from '../src/shared/tourney'
 
 const T0 = Date.parse('2026-12-24T00:00:00Z')
 const make = (n: number, format: Format, rounds = 4): CupState => {
@@ -60,5 +60,26 @@ describe('turnamen', () => {
     s.gone.push('p4'); advance(s, T0)
     expect(m.win).toBe('p1')
     for (const f of ['liga', 'swiss', 'gugur'] as const) { const x = make(5, f); x.gone = [...x.players]; advance(x, T0); expect(x.status).toBe('selesai') }
+  })
+  for (const n of [3, 5, 8, 13]) it(`peta gugur dengan ${n} pemain cocok dengan undian di setiap ronde`, () => {
+    const s = make(n, 'gugur'), check = () => {
+      const t = tree(s)
+      expect(t.map((r) => r.length)).toEqual(Array.from({ length: roundsOf(s) }, (_, k) => 2 ** (roundsOf(s) - k - 1)))
+      s.rounds.forEach((r, k) => r.matches.forEach((m, j) => expect(t[k][j].slots.map((x) => x.id).filter(Boolean).sort()).toEqual(sides(m).sort())))
+      for (const id of s.players) pathOf(s, id).forEach((j, k) => { if (s.rounds[k]) expect(sides(s.rounds[k].matches[j])).toContain(id) })
+    }
+    check()
+    for (let i = 0; s.status === 'jalan'; i++) { const m = s.rounds.at(-1)!.matches.find((m) => !m.win)!; record(s, m, `g${i}`, seed(m.w) < seed(m.b!) ? m.w : m.b, T0); check() }
+    expect(pathOf(s, 'p1')).toHaveLength(roundsOf(s)); expect(pathOf(s, 'p2')).toHaveLength(roundsOf(s))
+  })
+  it('menunjukkan calon lawan sebelum ronde berikutnya diundi', () => {
+    const s = make(4, 'gugur'), [a, b] = s.rounds[0].matches
+    expect(tree(s)[1][0].slots).toEqual([{ id: null, from: [a.w, a.b] }, { id: null, from: [b.w, b.b] }])
+    record(s, a, 'g', 'p1', T0)
+    expect(tree(s)[1][0].slots[0].id).toBe('p1')
+    expect(pathOf(s, 'p4')).toEqual([0]); expect(pathOf(s, 'p1')).toEqual([0, 0])
+  })
+  it('jadwal liga yang ditampilkan sama dengan undiannya', () => {
+    for (const n of [4, 5]) { const s = finish(make(n, 'liga')); s.rounds.forEach((r, k) => r.matches.forEach((m) => { expect(rivalIn(s, m.w, k)).toBe(m.b); if (m.b) expect(rivalIn(s, m.b, k)).toBe(m.w) })) }
   })
 })
