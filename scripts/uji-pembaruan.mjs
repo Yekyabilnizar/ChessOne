@@ -73,15 +73,15 @@ try {
   await press('Perbarui')
   // Sakelarnya dinyalakan lewat perintah, karena halaman pengaturan Android tidak bisa dibaca uiautomator.
   await sleep(1500); adb('shell', 'appops', 'set', app, 'REQUEST_INSTALL_PACKAGES', 'allow'); adb('shell', 'input', 'keyevent', 'KEYCODE_BACK')
-  await tap('Update di jendela Android', /text="(Update|Install)"/i, 90)
-  await until('versi 102 terpasang', () => version() === 102)
+  await until('versi 102 terpasang tanpa pertanyaan Android', () => version() === 102, 90)
   await sleep(1500); shot('terpasang')
 
   publish(103)
   open(); await kept()
   await says('Versi baru sudah ada'); await press('Perbarui')
-  // Dari versi yang dipasang ChessOne sendiri, Android 12 ke atas tidak bertanya lagi.
-  await until('versi 103 terpasang tanpa pertanyaan Android', () => version() === 103, 90)
+  // Pembaruan kedua dalam 30 detik tidak boleh diam-diam, jadi Android bertanya dulu, sama seperti di Android 11 ke bawah.
+  await tap('Update di jendela Android', /text="(Update|Install)"/i)
+  await until('versi 103 terpasang', () => version() === 103, 90)
 
   publish(104)
   open(); await kept()
