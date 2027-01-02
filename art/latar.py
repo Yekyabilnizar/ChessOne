@@ -12,6 +12,7 @@ LOOKS = {
     'fajar': dict(sun=9.0, az=-20, sky=.085, fog=(.42, .50, .58), glow=(.98, .84, .66), light=(1, .86, .66), power=3.6),
     'malam': dict(sun=None, az=22, sky=.05, fog=(.060, .098, .175), glow=(.24, .36, .54), light=(.55, .72, 1), power=2.2),
     'gerhana': dict(sun=None, el=10, az=17, sky=.05, fog=(.085, .062, .045), glow=(.95, .62, .26), light=(1, .74, .42), power=2.0),
+    'kencana': dict(sun=None, el=7.6, az=8, sky=.05, fog=(.25, .135, .062), glow=(1.0, .62, .22), light=(1, .66, .30), power=4.2),
     'lentera': dict(sun=None, el=5, az=6, sky=.05, fog=(.046, .043, .052), glow=(.62, .36, .15), light=(1, .72, .44), power=1.3),
 }
 
@@ -76,7 +77,7 @@ def scene(name, models, out, w, h, samples):
         sky.sky_type = next(t for t in ('MULTIPLE_SCATTERING', 'NISHITA') if t in {i.identifier for i in sky.bl_rna.properties['sky_type'].enum_items})
         sky.sun_elevation, sky.sun_rotation, sky.sun_disc = math.radians(L['sun']), math.radians(L['az']), False
         wd.links.new(sky.outputs[0], bg.inputs[0]); bg.inputs[1].default_value = L['sky']
-    elif name in ('gerhana', 'lentera'): world((.16, .11, .08), .35)
+    elif name in ('gerhana', 'lentera', 'kencana'): world((.16, .11, .08), .35)
     else: world((.05, .10, .24), .35)
     sun = bpy.data.lights.new('m', 'SUN'); sun.energy, sun.color, sun.angle = L['power'], L['light'], .02
     o = bpy.data.objects.new('m', sun); el, az = math.radians(max(L['sun'] or 16, 7)), math.radians(L['az'])
@@ -171,6 +172,18 @@ def finish(name, out):
         star = np.zeros((h, w), np.float32); n = 1700 * w * h // (2560 * 1280)
         for x, y, m in zip(rng.integers(2, w - 2, n), rng.integers(2, h // 2, n), rng.pareto(2.2, n)): cv2.circle(star, (int(x), int(y)), 1 if m > 2.5 else 0, float(min(1, .12 + m * .16)), -1, cv2.LINE_AA)
         skyc = np.array([.016, .017, .026]) + np.array([.26, .135, .055]) * np.exp(-np.maximum(up, 0) / .07)[..., None] * (.45 + .55 * np.exp(-((right - sx) / .35) ** 2))[..., None] + star[..., None] * np.array([1, .94, .84])
+        img = np.where(sky[..., None], skyc, c)
+    if name == 'kencana':
+        # Matahari raksasa di belakang gapura; pita awannya melengkung seperti bilah parang.
+        disc = np.hypot(right - sx, up - sy); R = .085
+        base = np.array([.045, .022, .014]) + np.array([.62, .27, .075]) * np.exp(-np.maximum(up, 0) / .10)[..., None]
+        ang = np.arctan2(up - sy, right - sx); ray = .5 + .5 * np.sin(ang * 28 + .8 * np.sin(ang * 5))
+        base = base + np.array([.75, .40, .12]) * (np.exp(-np.maximum(disc - R, 0) / .11) * (.62 + .17 * ray))[..., None]
+        face = np.clip((R - disc) / .0016, 0, 1); shade = .80 + .20 * np.clip((up - sy) / R * .5 + .5, 0, 1)
+        skyc = base * (1 - face[..., None]) + np.array([1.0, .80, .42]) * (shade * face)[..., None]
+        warp = (up + .020 * np.sin(right * 21) + .010 * cloud(4, 6, 12) * .5) / .034
+        band = np.clip(1 - np.abs(warp % 1 - .5) / .19, 0, 1) ** .7 * np.clip(.5 + .8 * cloud(3, 9, 31), 0, 1) * np.exp(-((up - .10) / .085) ** 2)
+        skyc = skyc * (1 - .62 * band[..., None]) + np.array([.34, .13, .045]) * .62 * band[..., None]
         img = np.where(sky[..., None], skyc, c)
     wisps = np.clip(cloud(3, 14, 9) * .5 - .15, 0, 1) * np.exp(-((up - .13) / .09) ** 2) * sky
     img = img * (1 - .55 * wisps[..., None]) + (tint * 1.1) * .55 * wisps[..., None]

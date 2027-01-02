@@ -5,7 +5,7 @@ import binUrl from './bidak.bin?url'
 import { bytes } from './model'
 
 type Kind = 'wood' | 'plain' | 'marble' | 'metal'
-interface Look { /** `ring`: cincin emas di kaki bidak. */ kind: Kind; a: string; b?: string; rough?: number; coat?: number; /** Sepuhan di cincin, kerah, dan puncak, serta motif di badan. */ ring?: boolean; trim?: string; motif?: 1 | 2 | 3 | 4; line?: string }
+interface Look { /** `ring`: cincin emas di kaki bidak. */ kind: Kind; a: string; b?: string; rough?: number; coat?: number; /** Sepuhan di cincin, kerah, dan puncak, serta motif di badan. */ ring?: boolean; trim?: string; motif?: 1 | 2 | 3 | 4 | 5; line?: string }
 const GOLD = '#f0bd5c'
 /** Tinggi kerah dan puncak yang disepuh pada tiap bentuk, sama dengan art/pusaka.py. */
 const BANDS: Record<string, [number, number, number]> = { p: [1.43, 1.66, 9], n: [.68, .8, 9], b: [1.81, 2.06, 3.11], r: [1.77, 1.93, 2.5], q: [2.12, 2.38, 3.02], k: [2.32, 2.58, 3.31] }
@@ -24,6 +24,8 @@ const LOOKS: Record<string, Record<Color, Look>> = {
   garuda: { w: { kind: 'marble', a: '#f3e9dc', b: '#dcc7ac', rough: .14, coat: 1, trim: GOLD, motif: 2, line: '#c8923a' }, b: { kind: 'plain', a: '#330a0d', rough: .12, coat: 1, trim: GOLD, motif: 2, line: GOLD } },
   naga: { w: { kind: 'marble', a: '#e6ece0', b: '#c3d1bd', rough: .12, coat: 1, trim: GOLD, motif: 3, line: '#c8923a' }, b: { kind: 'plain', a: '#04231d', rough: .1, coat: 1, trim: GOLD, motif: 3, line: GOLD } },
   pamor: { w: { kind: 'metal', a: '#e4e7ea', rough: .2, trim: GOLD, motif: 4, line: '#8b939c' }, b: { kind: 'metal', a: '#23262b', rough: .3, trim: GOLD, motif: 4, line: '#b9c2cb' } },
+  kencana: { w: { kind: 'marble', a: '#f6ead2', b: '#e3cda3', rough: .14, coat: 1, trim: GOLD, motif: 5, line: '#c8923a' }, b: { kind: 'plain', a: '#1f0f07', rough: .1, coat: 1, trim: GOLD, motif: 5, line: GOLD } },
+  sogan: { w: { kind: 'marble', a: '#f3e6ca', b: '#d9c193', rough: .18 }, b: { kind: 'wood', a: '#4b2a18', b: '#1f0e07' } },
   merapi: { w: { kind: 'marble', a: '#e6dccb', b: '#a89682', rough: .2 }, b: { kind: 'marble', a: '#1c1615', b: '#c4532a', rough: .16 } },
   mutiara: { w: { kind: 'plain', a: '#f5efe8', rough: .1, coat: 1 }, b: { kind: 'metal', a: '#8a6a6c', rough: .22 } },
   mataram: { w: { kind: 'marble', a: '#f8f4ec', b: '#d9ae5c', rough: .12, coat: 1, ring: true }, b: { kind: 'marble', a: '#141518', b: '#8a6a35', rough: .1, coat: 1, ring: true } },
@@ -41,7 +43,7 @@ const PATTERN: Partial<Record<Kind, string>> = {
 }
 /** Ketinggiannya sama dengan CINCIN di art/skins.py. */
 const RING = ' float ring = max( step( .27, vHere.y ) * step( vHere.y, .53 ), step( .605, vHere.y ) * step( vHere.y, .72 ) ); diffuseColor.rgb = mix( diffuseColor.rgb, vec3( .77, .42, .09 ), ring );'
-/** Motif badan: 1 kawung, 2 bulu, 3 sisik, 4 pamor. `p` berulang tiap satu satuan; hasilnya 1 di garis emas. */
+/** Motif badan: 1 kawung, 2 bulu, 3 sisik, 4 pamor, 5 parang. `p` berulang tiap satu satuan; hasilnya 1 di garis emas. */
 const MOTIF = `
 uniform vec3 trim; uniform vec3 line; uniform float motif; uniform float dark; varying vec3 vBand;
 float inked( float d, float w ) { float a = fwidth( d ); return 1. - smoothstep( w - a, w + a, abs( d ) ); }
@@ -52,6 +54,11 @@ float motifAt( vec2 p ) {
     float tall = motif < 2.5 ? 1.9 : 1.; vec2 q = vec2( p.x * 2., p.y * 2. / tall ); float best = 0.;
     for ( int i = 1; i >= -1; i -- ) { float row = floor( q.y ) + float( i ); vec2 c = vec2( fract( q.x + .5 * mod( row, 2. ) ) - .5, q.y - row ); float d = length( vec2( c.x, c.y * .62 ) ) - .56; if ( c.y > 0. && d < 0. || i == -1 ) { best = inked( d + .03, .035 ); if ( motif < 2.5 ) best = max( best, inked( c.x, .03 ) ); break; } }
     return best;
+  }
+  if ( motif > 4.5 ) {
+    float x = fract( p.x + p.y ), y = ( p.x - p.y ) * 2., k = clamp( x / .74, 0., 1. ), f = abs( fract( y + .62 * k + .2 * sin( 6.2832 * k ) ) - .5 );
+    float blade = max( 1. - smoothstep( .05, .1, abs( f - .3 ) ), 1. - smoothstep( .03, .08, f - .11 * sin( 3.1416 * k ) ) ) * step( .04, x ) * step( x, .7 );
+    return max( blade, max( inked( min( min( x, 1. - x ), abs( x - .74 ) ), .018 ), 1. - smoothstep( .1, .13, abs( x - .87 ) * 1.5 + abs( fract( y ) - .5 ) * .5 ) ) );
   }
   float f = fbm( vec3( p * 1.3, 3. ) ) * 9.; return smoothstep( .3, .2, abs( fract( f ) - .5 ) );
 }

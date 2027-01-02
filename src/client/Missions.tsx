@@ -3,6 +3,7 @@ import { useEffect, useState } from 'react'
 import { MISSIONS, nextMissions } from '../shared/economy'
 import { num, Price } from './Goods'
 import { Offline } from './pages'
+import { PassBand } from './Pass'
 import { loadWallet, ripe, trade, useWallet } from './purse'
 import { play } from './sound'
 import { toast, useStore } from './store'
@@ -21,6 +22,7 @@ export function Missions({ onClose }: { onClose: () => void }) {
     <Modal title={tr`Misi harian`} onClose={onClose} className="misi">
       {net !== 'online' ? <Offline what={tr`Misi harian`} /> : !w ? <p className="empty">{tr`Memuat misi…`}</p> : <>
         <div className="misi-top"><Price kind="token" n={w.token} /><p>{tr`Berganti dalam ${Math.floor(left / 3600e3)} jam ${Math.floor(left / 60e3) % 60} menit.`}</p></div>
+        <PassBand onClick={onClose} />
         <ul className="misi-list">{MISSIONS.map((m) => {
           const at = w.missions.find((x) => x.id === m.id), n = at?.n ?? 0, full = n >= m.need
           return (

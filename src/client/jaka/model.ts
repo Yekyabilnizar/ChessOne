@@ -97,13 +97,19 @@ function flesh(m: THREE.MeshPhysicalMaterial) {
 }
 
 /** Mewarnai kain jas saja; kerah satin, dasi, dan kemeja tetap. */
-/** Benang emas pada kain jas, memakai posisi kain sebelum bergerak supaya motifnya tidak meluncur. 1: larik, 2: kawung. */
+/** Benang emas pada kain jas, memakai posisi kain sebelum bergerak supaya motifnya tidak meluncur. 1: larik, 2: kawung, 3: parang. */
 const THREAD = `
 uniform float motif; varying vec3 vCloth, vClothN;
 float thread() {
   if ( motif < .5 ) return 0.;
   vec2 p = abs( vClothN.x ) > .72 ? vCloth.zy : vCloth.xy;
   if ( motif < 1.5 ) { float d = abs( fract( p.x / .021 ) - .5 ) * .021; return ( 1. - smoothstep( .0006, .0013, d ) ) * .9; }
+  if ( motif > 2.5 ) {
+    vec2 r = vec2( p.x + p.y, p.y - p.x ) * .7071 / .034; float x = fract( r.x ), k = clamp( x / .74, 0., 1. ), f = abs( fract( r.y * 1.9 + .62 * k + .2 * sin( 6.2832 * k ) ) - .5 );
+    float blade = ( 1. - smoothstep( .05, .1, abs( f - .3 ) ) ) + ( 1. - smoothstep( .03, .08, f - .11 * sin( 3.1416 * k ) ) );
+    float edge = min( min( x, 1. - x ), abs( x - .74 ) ), gem = abs( x - .87 ) * 1.5 + abs( fract( r.y * 1.9 ) - .5 ) * .5;
+    return max( clamp( blade, 0., 1. ) * smoothstep( .03, .06, x ) * ( 1. - smoothstep( .68, .71, x ) ), max( 1. - smoothstep( .012, .03, edge ), 1. - smoothstep( .1, .13, gem ) ) ) * .92;
+  }
   vec2 q = abs( fract( p / .046 ) - .5 ) * .046; q = vec2( q.x + q.y, q.x - q.y ) * .7071;
   float t = q.x / .0325, w = .0094 * pow( max( sin( 3.1416 * clamp( t, 0., 1. ) ), 0. ), .75 ), d = abs( q.y ) - w;
   float leaf = ( 1. - smoothstep( .0, .0009, abs( d ) - .0007 ) ) * step( t, 1. ), vein = ( 1. - smoothstep( .0004, .0011, abs( q.y ) ) ) * step( .28, t ) * step( t, .72 );
@@ -239,7 +245,7 @@ export async function loadModel(who: Mascot): Promise<Model> {
   return {
     who, fit: FIT[who],
     full: (on) => { part('suit').geometry.setDrawRange(0, on ? Infinity : upper); part('shoes').visible = on },
-    suit: (color, kind) => { motif.value = kind ? { larik: 1, kawung: 2 }[kind] : 0; const c = new THREE.Color(color ?? '#000'); dye.value.set(c.r, c.g, c.b, color ? 1 : 0) },
+    suit: (color, kind) => { motif.value = kind ? { larik: 1, kawung: 2, parang: 3 }[kind] : 0; const c = new THREE.Color(color ?? '#000'); dye.value.set(c.r, c.g, c.b, color ? 1 : 0) },
     light: () => { hair.geometry.setDrawRange(0, hair.geometry.index!.count / 2); hair.castShadow = false },
     root, bone, rest, eyes: pivots,
     morph: (name, value) => { for (const m of meshes) { const i = m.morphTargetDictionary?.[name]; if (i !== undefined) m.morphTargetInfluences![i] = value } },

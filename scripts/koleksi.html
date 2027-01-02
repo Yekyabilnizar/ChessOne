@@ -84,6 +84,16 @@ window.ring = (name, S) => {
     add(new THREE.TorusGeometry(.93, .045, 20, 180), M.emas); add(new THREE.TorusGeometry(1.1, .03, 20, 180), M.emas); add(new THREE.RingGeometry(.93, 1.1, 180), hitam, 0, 0, -.02)
     round(24, 1.015, (x, y, a, k) => k % 6 ? add(petal(.13, .035, .04), M.pucat, x - Math.cos(a + Math.PI / 2) * .065, y - Math.sin(a + Math.PI / 2) * .065, 0, a + Math.PI / 2) : add(gem(.07), berlian, x, y, .05))
   }
+  if (name === 'kencana') {
+    // Bilah parang berbaris miring di antara dua cincin, dengan empat batu delima.
+    add(new THREE.TorusGeometry(.9, .034, 20, 180), M.emas); add(new THREE.TorusGeometry(1.14, .034, 20, 180), M.emas); add(new THREE.RingGeometry(.9, 1.14, 180), new THREE.MeshPhysicalMaterial({ color: '#1f0f07', roughness: .3, clearcoat: 1, envMap: room, envMapIntensity: .8 }), 0, 0, -.03)
+    const delima = new THREE.MeshPhysicalMaterial({ color: '#c2151b', metalness: .6, roughness: .05, envMap: sparkle, envMapIntensity: 1.1, flatShading: true, emissive: '#5a0508', emissiveIntensity: .5 })
+    round(32, 1.02, (x, y, a, k) => {
+      if (k % 8 === 0) { add(new THREE.TorusGeometry(.085, .02, 12, 40), M.pucat, x, y, .06); add(gem(.08), delima, x, y, .06); return }
+      const P = Array.from({ length: 15 }, (_, i) => { const t = i / 14 * 2 - 1, r = 1.02 + t * .1, b = a + t * .085 + .035 * Math.sin(t * Math.PI); return new THREE.Vector3(Math.cos(b) * r, Math.sin(b) * r, .01) })
+      add(new THREE.TubeGeometry(new THREE.CatmullRomCurve3(P), 40, k % 2 ? .024 : .032, 10), k % 2 ? M.pucat : M.emas)
+    })
+  }
   if (name === 'mahkota') {
     add(new THREE.TorusGeometry(1, .075, 24, 180), M.emas); add(new THREE.TorusGeometry(.9, .022, 14, 160), M.pucat, 0, 0, .03)
     const open = (a) => Math.sin(a) < .86

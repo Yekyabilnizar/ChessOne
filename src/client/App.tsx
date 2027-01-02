@@ -27,6 +27,7 @@ import { finishGoogle, getState, loginGoogle, loginGuest, toast, useStore } from
 import { Big, GoogleG, Icon, Medal, Modal, Rank, Segments } from './ui'
 import { Wardrobe } from './Wardrobe'
 import { CollectionPage } from './Collection'
+import { PassPage } from './Pass'
 import { gradeOf } from '../shared/collection'
 import { KEEPS } from '../shared/economy'
 import { useWalletSync } from './purse'
@@ -34,11 +35,11 @@ import { ShopTab, STALLS, type Stall } from './Shop'
 
 const TABS = [['main', tr`Lobi`, 'crown'], ['tekateki', tr`Teka-teki`, 'puzzle'], ['komunitas', tr`Komunitas`, 'users'], ['shop', 'Shop', 'shop'], ['lemari', tr`Lemari`, 'hanger'], ['profil', tr`Profil`, 'user']] as const
 type Tab = (typeof TABS)[number][0]
-interface Route { tab: Tab; /** Halaman Koleksi, bagian dari Lemari. */ album: boolean; part: Part; stall: Stall; open: string | null; replay: string | null }
+interface Route { tab: Tab; /** Halaman Koleksi, bagian dari Lemari. */ album: boolean; /** Halaman Tiket Musim, dibuka dari lobi dan Shop. */ pass: boolean; part: Part; stall: Stall; open: string | null; replay: string | null }
 /** Alamat seperti #lemari, #teman, #turnamen=KODE, dan #putar=ID.PEMAIN. */
 const routeNow = (): Route => {
   const [key, value] = location.hash.slice(1).split('='), part = PARTS.find((p) => p === key), stall = STALLS.find((s) => s === key)
-  return { album: key === 'koleksi', tab: part ? 'komunitas' : stall ? 'shop' : key === 'koleksi' ? 'lemari' : TABS.find((t) => t[0] === key)?.[0] ?? 'main', part: part ?? 'turnamen', stall: stall ?? 'shop', open: part === 'turnamen' && value ? value : null, replay: key === 'putar' && value ? value : null }
+  return { album: key === 'koleksi', pass: key === 'tiket', tab: part ? 'komunitas' : stall ? 'shop' : key === 'koleksi' ? 'lemari' : TABS.find((t) => t[0] === key)?.[0] ?? 'main', part: part ?? 'turnamen', stall: stall ?? 'shop', open: part === 'turnamen' && value ? value : null, replay: key === 'putar' && value ? value : null }
 }
 const SEEK_MINUTES: [number, string][] = [[0, tr`Bebas`], ...CLASSIC_MINUTES.map((m): [number, string] => [m, tr`${m} menit`])]
 const MINUTES: [number, string][] = CLASSIC_MINUTES.map((m) => [m, tr`${m} menit`])
@@ -190,7 +191,7 @@ export function App() {
         if (code) { void import('@capacitor/browser').then(({ Browser }) => Browser.close()).catch(() => {}); void finishGoogle(code) }
       })
     })
-    const tap = (e: MouseEvent) => { if ((e.target as Element).closest?.('.btn, nav a, a.tile, .segments button, .seg, .menu-lobi button, .ways button, .levels button, .slot, .item, .good, .pack, .tingkat, .kartu, .sl-doors button, .gerai a')) play('tap') }
+    const tap = (e: MouseEvent) => { if ((e.target as Element).closest?.('.btn, nav a, a.tile, .segments button, .seg, .menu-lobi button, .ways button, .levels button, .slot, .item, .good, .pack, .tingkat, .kartu, .petak, .tiket-pita, .sl-doors button, .gerai a')) play('tap') }
     addEventListener('click', tap)
     const quiet = initMusic()
     return () => { quiet(); removeEventListener('hashchange', on); removeEventListener('click', tap) }
@@ -248,7 +249,8 @@ export function App() {
         </Fragment>)}
       </nav>
       <main>
-        {tab === 'main' && <Lobby onSelingan={setFun} room={lobby.room?.code} onRoom={() => setLeft(null)} onPlay={setSheet} onResume={() => { const g = savedGame(); if (g) startLocal(g.setup, g) }} />}
+        {route.pass && <PassPage />}
+        {tab === 'main' && !route.pass && <Lobby onSelingan={setFun} room={lobby.room?.code} onRoom={() => setLeft(null)} onPlay={setSheet} onResume={() => { const g = savedGame(); if (g) startLocal(g.setup, g) }} />}
         {tab === 'tekateki' && <PuzzlePage />}
         {tab === 'komunitas' && <Community part={route.part} open={route.open} onRanked={() => setSheet('ranked')} />}
         {tab === 'shop' && <ShopTab stall={route.stall} />}
@@ -258,7 +260,7 @@ export function App() {
     </>
   )
   // Panggung tetap terpasang di antara lobi, garasi, dan profil; halaman lain dan pertandingan tidak memakainya.
-  const staged = !(route.replay && !lobby.game) && !(profile && (fighting || inRoom)) && (!profile || tab === 'main' || (tab === 'lemari' && !route.album) || tab === 'profil')
+  const staged = !(route.replay && !lobby.game) && !(profile && (fighting || inRoom)) && (!profile || (tab === 'main' && !route.pass) || (tab === 'lemari' && !route.album) || tab === 'profil')
   return (
     <>
       {staged && <Arena />}

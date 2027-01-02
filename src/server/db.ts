@@ -152,6 +152,8 @@ export async function openStore(url: string | undefined, dir: string, bank: Bank
       }
     },
     bank: createBank(db, bank),
+    /** Perintah langsung ke database; hanya dipakai pengujian. */
+    sql: db.query,
     logout: (token: string) => db.query('delete from sessions where token_hash = $1', [hash(token)]),
     edit,
     get: async (id: string): Promise<Profile | null> => (await db.query('select profile from users where id = $1', [id]))[0]?.profile ?? null,
