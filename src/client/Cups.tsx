@@ -1,5 +1,6 @@
 import { tr } from './lang'
 import { useEffect, useState } from 'react'
+import { linkTo } from '../shared/tautan'
 import type { CupView } from '../shared/protocol'
 import { ACCESS, CUP_MIN, CUP_MINUTES, CUP_SIZES, CUP_WINDOWS, findMatch, FORMATS, roundsOf, sides, type Access, type CupMatch, type CupState, type Format } from '../shared/tourney'
 import { artUrl } from './art'
@@ -82,7 +83,7 @@ function CupPage({ id }: { id: string }) {
   const name = (x: string) => v.cards[x]?.name ?? tr`Pemain`
   const mine = v.status === 'jalan' && !out ? findMatch(v, me.id) : null, foe = mine && (mine.w === me.id ? mine.b : mine.w), ready = !!mine?.ready.includes(me.id)
   const share = () => {
-    const url = `${serverUrl}/#turnamen=${v.code ?? v.id}`, text = tr`Ikut ${v.rules.name} di ChessOne${v.code ? tr`, kode ${v.code}` : ''}`
+    const url = linkTo(serverUrl, 'turnamen', v.code ?? v.id), text = tr`Ikut ${v.rules.name} di ChessOne${v.code ? tr`, kode ${v.code}` : ''}`
     if (navigator.share && (native || matchMedia('(pointer: coarse)').matches)) navigator.share({ title: v.rules.name, text, url }).catch(() => {})
     else navigator.clipboard.writeText(`${text}: ${url}`).then(() => toast(tr`Undangan disalin`), () => toast(tr`Tidak bisa menyalin di perangkat ini.`))
   }
@@ -98,7 +99,7 @@ function CupPage({ id }: { id: string }) {
   return (
     <section className="stack-lg cup">
       <header className="tile cup-head"><Big n="majapahit-wk" />
-        <a className="back" href="#turnamen"><Icon n="left" />{tr`Semua turnamen`}</a>
+        <a className="back" href="#turnamen" aria-label={tr`Semua turnamen`} title={tr`Semua turnamen`}><Icon n="left" /></a>
         <div><span className={`state ${v.status}`}>{STATE[v.status]}</span><h2>{v.rules.name}</h2>{v.rules.blurb && <p>{v.rules.blurb}</p>}</div>
         <dl className="cup-facts">{facts.map(([k, t]) => <div key={k}><dt>{k}</dt><dd>{t}</dd></div>)}</dl>
         {v.status === 'buka' && acts}

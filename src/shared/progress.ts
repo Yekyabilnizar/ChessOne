@@ -68,6 +68,8 @@ export interface Profile {
   createdAt: string
   history: HistoryEntry[]
 }
+/** Pengganti nama pemain yang sudah menghapus akunnya, di riwayat lawannya. */
+export const GONE = 'Pemain terhapus'
 /** Bagian profil yang boleh dilihat pemain lain. */
 export interface Card { id: string; name: string; xp: number; cp: number; frame?: string | null; title?: string | null; /** Tingkat koleksi, 0 sampai 8. */ grade?: number; /** Tingkat tertinggi yang hadiahnya sudah diambil. */ honor?: number }
 /** Bagian profil yang menentukan barang apa saja yang dimiliki. */

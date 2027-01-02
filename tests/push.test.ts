@@ -109,3 +109,9 @@ it('kunci pengirim tetap sama setelah server dimulai ulang, dan akun layanan Fir
   const raw = JSON.stringify({ project_id: 'p', client_email: 'a@b', private_key: generateKeyPairSync('rsa', { modulusLength: 2048 }).privateKey.export({ type: 'pkcs8', format: 'pem' }) })
   expect(readFcm(raw)?.project_id).toBe('p'); expect(readFcm(Buffer.from(raw).toString('base64'))?.project_id).toBe('p'); expect(readFcm('')).toBeNull()
 })
+it('kabar error hanya sampai ke perangkat admin', async () => {
+  const boss = await store.guest('Bos'), other = await store.guest('Lain')
+  await api('/api/push', boss.token, browser([])); await api('/api/push', other.token, browser())
+  await push.alert([boss.profile.id], 2)
+  expect(sent.map((s) => [s.d.user, s.m.title, s.m.url])).toEqual([[boss.profile.id, '2 error baru di ChessOne', '/#admin=error']])
+})

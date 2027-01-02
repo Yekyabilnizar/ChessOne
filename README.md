@@ -20,6 +20,7 @@ Main di https://chessone.getcomput.com
 - **Belajar catur**: 23 pelajaran interaktif bersama Jaka atau Rara, dari cara jalan bidak sampai taktik dasar, di halaman Teka-teki. Tiap pelajaran memberi 20 XP, tiap bab memberi Token One, dan semuanya selesai membuka gelar Lulusan Kelas Catur. Bisa dikerjakan offline; server memeriksa jawabannya sebelum memberi hadiah.
 - **Ludo dan Ular Tangga**: permainan selingan di papan dan dengan bidak catur, untuk 2 sampai 4 pemain: lawan komputer, satu perangkat, cari lawan online, atau lewat kode. Tidak menambah XP dan tidak mengubah CP.
 - **Putar ulang**: setiap pertandingan bisa diputar ulang, dianalisis, dibagikan lewat tautan, dan disalin sebagai PGN.
+- **Pratinjau tautan**: tautan ajakan, room, turnamen, meja, dan putar ulang yang dibagikan di WhatsApp atau media sosial menampilkan gambar, judul, dan deskripsi. Teksnya disusun server di `pratinjau.ts`; gambarnya ada di `public/bagikan` dan dibuat ulang dengan `node scripts/bagikan.mjs`.
 - **Lobi 3D**: Jaka berdiri di papan raksasa dengan bidak dan latar yang sedang dipakai; geser untuk memutarnya.
 - **Maskot pilihan**: Jaka atau Rara, dipilih di Lemari, menemani di lobi, papan, dan teka-teki.
 - **Lemari**: maskot, jas, papan, set bidak, efek gerak, latar lobi, bingkai profil, dan gelar, dengan empat tingkat kelangkaan. Semuanya langsung dicoba di panggung 3D.
@@ -32,6 +33,9 @@ Main di https://chessone.getcomput.com
 - **Misi harian**: enam misi yang dihitung server, berganti pukul 00.00 UTC (07.00 WIB), bersama teka-teki harian.
 - **Profil**: statistik, grafik CP, 21 pencapaian, dan riwayat pertandingan.
 - **Notifikasi**: kabar ke HP atau komputer saat teman menantang, saat giliran turnamen tiba, dan saat misi harian berganti. Tiap jenis dinyalakan dan dimatikan sendiri di Pengaturan, per perangkat. Teman yang menyalakannya bisa ditantang walau sedang tidak online.
+- **Lapor pemain**: lawan bisa dilaporkan dari hasil pertandingan, putar ulang, atau profilnya. Pertandingan online yang sudah selesai juga diperiksa Stockfish di server, dan akun yang polanya mirip mesin ditandai untuk ditinjau di halaman admin. Tidak ada hukuman otomatis.
+- **Halaman admin**: pengelola melihat pemain, top up, dan saldo, mengoreksi saldo beserta alasannya, dan memeriksa pesanan ke Midtrans. Lihat bagian Memasang di internet.
+- **Kebijakan dan hapus akun**: Kebijakan Privasi (`/privasi`), Syarat Layanan (`/syarat`), dan hapus akun (`/hapus-akun`) dalam bahasa Indonesia dan Inggris, bisa dibuka tanpa masuk. Alamat `/hapus-akun` dan `/privasi` bisa langsung diisikan di Google Play Console. Pemain menghapus akunnya sendiri lewat Pengaturan.
 - **Offline**: hasil main offline disimpan di perangkat dan dikirim saat tersambung lagi.
 
 ## Level, Chess Point, dan papan
@@ -82,13 +86,35 @@ Untuk mengembangkan, jalankan `npm run dev`. Pengujian: `npm test`.
    - **Percobaan:** di dashboard Midtrans pilih Sandbox, salin Server Key dari Settings, Access Keys, lalu isi `MIDTRANS_SERVER_KEY` di Render. Isi juga `TOPUP_UJI` dengan email akun penguji (dipisah koma), atau `semua` di server uji coba. Hanya penguji yang bisa top up, karena kartu contoh sandbox bisa dipakai siapa pun.
    - **Uang asli:** setelah akun disetujui, ganti dengan Server Key Production dan isi `MIDTRANS_LIVE` dengan `1`. Top up langsung terbuka untuk semua pemain yang akunnya tersimpan.
    - **Notifikasi:** isi Payment Notification URL di dashboard, Sandbox dan Production, dengan `https://chessone.getcomput.com/api/midtrans`. Status pembayaran selalu ditanyakan langsung ke Midtrans, jadi notifikasi palsu tidak memberi coin.
-   - Pengembalian dana dari dashboard Midtrans tidak menarik Coin One kembali.
+   - Pengembalian dana dari dashboard Midtrans tidak menarik Coin One kembali. Kurangi lewat halaman admin.
    - Jangan pernah menyimpan Server Key di repository.
 7. **Notifikasi.** Di browser langsung jalan: kuncinya dibuat server sekali dan disimpan di database. Workflow "Bangunkan server" mengunjungi server tiap jam supaya kabar harian dan jadwal turnamen tetap jalan di paket gratis; GitHub mematikannya bila repository tidak berubah selama 60 hari, dan bisa dinyalakan lagi di tab Actions. Di aplikasi Android, pengingat misi harian juga langsung jalan, sedangkan tantangan dan turnamen butuh Firebase (gratis):
    - Di [Firebase Console](https://console.firebase.google.com), buat project, tambahkan aplikasi Android dengan nama paket `id.chessone.app`, lalu unduh `google-services.json`.
    - Di GitHub, buka Settings, Secrets and variables, Actions, lalu buat secret `GOOGLE_SERVICES_JSON` berisi seluruh isi berkas itu.
    - Di Firebase, buka Project settings, Service accounts, Generate new private key. Isi `FCM_SERVICE_ACCOUNT` di Render dengan seluruh isi berkasnya. Jangan pernah menyimpannya di repository.
    - Jalankan ulang workflow "Aplikasi Android", lalu pasang APK yang baru.
+8. **Halaman admin.** Isi `ADMIN_EMAIL` di Render dengan email akun ChessOne milikmu (dipisah koma bila lebih dari satu), lalu masuk ke game dengan email itu. Tautannya muncul di Profil, atau buka `https://chessone.getcomput.com/#admin`. Akun yang masuk lewat Google belum punya email, jadi simpan dulu ke email di Profil. Siapa pun yang bisa membuka kotak email itu bisa menjadi admin, jadi amankan dengan verifikasi dua langkah.
+8. **Cadangan database.** Paket gratis Neon hanya bisa mundur 6 jam, jadi server membuat cadangan harian sendiri ke penyimpanan privat di project Neon lain. Kalau project database terhapus, cadangannya tetap ada.
+   - Di [Neon Console](https://console.neon.tech), buat project baru khusus cadangan di region yang sama, lalu buat bucket `cadangan` dengan akses private.
+   - Di project itu, buat credential dengan izin `storage:read` dan `storage:write`. Isi `BACKUP_ENDPOINT` (alamat S3 branch-nya), `BACKUP_KEY_ID`, dan `BACKUP_SECRET` di Render. Jangan pernah menyimpannya di repository.
+   - Cadangan disimpan 30 hari. Workflow "Periksa cadangan" berjalan tiap hari; bila cadangan berhenti, GitHub mengirim email. Cadangannya sendiri tidak pernah melewati GitHub, karena repository ini publik.
+   - Supaya tidak menghabiskan jatah data keluar Neon (5 GB sebulan), jaraknya melebar sampai paling lama 7 hari bila datanya sudah besar. Saat itu, pertimbangkan paket berbayar.
+
+### Memulihkan data
+
+- **Salah ubah kurang dari 6 jam lalu:** di Neon Console, buka project `chessone`, lalu Backup & Restore, dan pilih jam sebelum kejadian. Ini yang paling lengkap.
+- **Lebih lama, atau database hilang:** buat database Postgres baru yang kosong. Di Render, isi `DATABASE_URL` dengan alamatnya dan `RESTORE_FROM` dengan `terbaru` atau tanggal seperti `2027-01-31`, lalu rilis ulang. Server mengisi database itu sebelum menerima pemain. Setelah selesai, hapus `RESTORE_FROM`.
+- `RESTORE_FROM` tidak pernah menimpa database yang sudah berisi pemain. Cadangan yang rusak atau tidak lengkap ditolak seluruhnya.
+- Ikut dipulihkan: akun, sesi masuk, saldo, pesanan, riwayat, teman, klub, dan turnamen. Tidak ikut: pertandingan yang sedang berjalan dan catatan error. Login email memakai Neon Auth; bila project-nya baru, nyalakan lagi dan ganti `EMAIL_AUTH_URL`.
+- Akun yang dihapus setelah tanggal cadangan akan muncul lagi, jadi hapus ulang.
+
+## Pemantauan error
+
+Error di browser, aplikasi Android, dan server tercatat di database dan tampil di halaman admin, bagian Error. Masalah yang sama digabung, dihapus setelah 30 hari, dan error baru dikabarkan ke perangkat admin yang menyalakan notifikasi, paling sering sekali sejam.
+
+- Yang dicatat hanya pesan error, lokasi di kode, versi game, dan jenis sistem serta browser. Tidak ada nama, email, id akun, atau alamat IP; pesannya dibersihkan lagi oleh `clean()` di `src/server/errors.ts`.
+- Lokasinya menunjuk ke baris di `src`. Di aplikasi Android, lokasinya bisa tetap dalam bentuk padat karena peta kodenya tidak ikut ke APK.
+- Error saat offline disimpan di perangkat, lalu dikirim setelah tersambung.
 
 APK ditandatangani dengan satu kunci tetap dan nomor versinya naik tiap kali dibangun, jadi versi baru bisa langsung dipasang di atas yang lama. Kuncinya dibuat sekali:
 
@@ -111,13 +137,20 @@ Antrean pencarian lawan tetap di memori, dan hanya satu server yang memegang per
 - `src/shared/tourney.ts`: aturan turnamen. `src/shared/puzzles.json`: bank teka-teki, dibuat dan dibuktikan oleh `scripts/puzzles.ts`.
 - `src/shared/lessons.ts`: pelajaran kelas catur dan pemeriksaannya; `tests/kelas.test.ts` mencocokkan jawabannya dengan mesin catur. Terjemahannya di `src/client/en-kelas.ts`.
 - `src/shared/economy.ts`: item, harga, peluang, dan misi. `src/server/bank.ts`: semua perubahan saldo, tercatat di tabel `ledger`. `src/server/midtrans.ts`: pembayaran top up.
+- `src/server/admin.ts`: data halaman admin dan tabel `admin_log`, yang mencatat setiap koreksi saldo dengan alasannya. Alamat baru dipasang lewat `adminRoute` di `app.ts`, dan bagian halaman baru lewat `SECTIONS` di `src/client/Admin.tsx`. Halaman ini hanya berbahasa Indonesia.
 - `scripts/ekonomi.ts`: simulasi Token One selama setahun, dijalankan dengan `npm run ekonomi` setiap kali hadiah atau harga diubah. Kebiasaan pemainnya masih perkiraan.
 - `src/shared/collection.ts`: poin dan album koleksi, dihitung dari `COLLECTION` sehingga item baru ikut terhitung. Tingkat, syarat poin, dan hadiahnya ada di `KEEPS` (`economy.ts`).
 - `src/shared/pass.ts`: isi, harga, dan poin Tiket Musim. Tiap musim perlu satu tiket baru di `PASSES`; tanpa itu halamannya menampilkan keterangan sedang disiapkan. Jadwal musim ada di `src/shared/season.ts`.
 - `src/shared/season.ts`: jadwal dan tema musim. `src/shared/musim.ts`: pengaturan ulang CP dan hadiah musim. Server mengganti musim lewat `turn()` di `src/server/db.ts`, termasuk bila sedang tidur saat musimnya berganti.
 - `src/shared/selingan.ts`: aturan Ludo dan Ular Tangga. `src/server/tables.ts`: meja onlinenya; dadu dikocok server.
+- `src/server/errors.ts`: catatan error, `src/client/Lapor.tsx` dan `public/jaga.js`: pengirimnya. `src/server/backup.ts`: isi, jadwal, dan pemulihan cadangan.
 - `src/server/lead.ts`: penyimpanan pertandingan yang berjalan dan serah terima dari server lama ke server baru saat rilis.
 - `src/server/push.ts`: isi dan pengiriman notifikasi. `src/client/kabar.ts`: izin dan pendaftaran perangkat. `public/notif.js`: bagian service worker yang menampilkannya.
+- `src/shared/fair.ts`: cara menilai bantuan mesin dan ambangnya. `src/server/fair.ts`: laporan, hasil pemeriksaan, dan keputusan admin; laporan dan hasil pemeriksaan dihapus setelah 180 hari. `src/server/inspector.ts`: antrean pemeriksaan, yang beristirahat di antara posisi dan hampir berhenti selama ada pertandingan.
+  - Ambangnya dicoba pada 100 pertandingan manusia dari Lichess (rating sekitar 900 sampai 2000) dan 16 pertandingan Stockfish. Dalam simulasi 20 pertandingan per akun, 0,1% pemain manusia ikut tertandai, sekitar 1% untuk yang ratingnya 1800 ke atas, dan hampir semua yang selalu menyalin Stockfish. Yang hanya sesekali menyalin bisa lolos.
+  - Stockfish dipakai lewat paket `stockfish.js` (GPL-3.0) di proses terpisah di server, dan tidak ikut di aplikasi pemain.
+- `src/server/erase.ts`: hapus akun. Tabel baru yang menunjuk ke `users` harus memakai `on delete cascade` atau `set null`; yang tetap disimpan hanya catatan pembayaran lunas tanpa pemilik dan tanda hadiah ajakan selama 12 bulan.
+- `src/server/legal.ts`: isi halaman kebijakan. Setiap ada data baru yang disimpan atau layanan baru yang dipakai, ubah kedua bahasanya dan tanggalnya. Teksnya belum diperiksa ahli hukum.
 - `src/client`: tampilan (React). Gaya bidak bisa dipilih: 3D atau 2D.
 - `src/client/pusaka.ts`: gambar dan gerakan lima efek gerak Legendaris; efek bawaan ada di `fx.ts`.
 - `src/server`: akun, pertandingan online (WebSocket), dan database.
@@ -134,7 +167,6 @@ pip install bpy numpy scikit-image pillow opencv-python-headless
 mkdir render
 python -c "import sys; sys.path.insert(0, 'art'); import pieces; pieces.save_models('render/model.blend')"
 python art/skins.py render/model.blend render
-python art/icon.py render/model.blend render
 python art/pusaka.py render/model.blend render   # bidak, papan, dan gambar pameran lima bundel Legendaris
 npm run art render
 npm run art:latar render   # gambar pameran bundel
@@ -143,6 +175,7 @@ python art/latar.py render/model.blend render-latar
 npm run art:latar render-latar
 python art/koin.py render/model.blend render-koin
 python art/selingan.py huruf.ttf render-selingan   # papan Ludo, papan Ular Tangga, dan baki dadu; huruf.ttf = Plus Jakarta Sans tebal
+node scripts/logo.mjs               # ikon aplikasi, Android, dan notifikasi dari src/shared/logo.ts
 node scripts/koin.mjs render-koin   # Coin One dan Token One
 node scripts/selingan.mjs render-selingan
 node scripts/koleksi.mjs            # lambang tingkat koleksi dan bingkai hadiahnya

@@ -1,8 +1,8 @@
 import { tr } from './lang'
-import { Fragment, useEffect, useRef, useState, type CSSProperties } from 'react'
+import { Fragment, lazy, Suspense, useEffect, useRef, useState, type CSSProperties } from 'react'
 import { BOT_LEVELS } from '../shared/engine'
 import { CHAPTERS, chapterDone } from '../shared/lessons'
-import { cleanName, CP_RULES, games, levelOf, mascotOf, TIERS, tierIndex, type Color, type Mode } from '../shared/progress'
+import { cleanName, CP_RULES, dayNumber, games, levelOf, mascotOf, TIERS, tierIndex, type Color, type Mode } from '../shared/progress'
 import { CLASSIC_MINUTES, RANKED_MINUTES } from '../shared/protocol'
 import { artUrl } from './art'
 import { native, serverUrl } from './env'
@@ -12,6 +12,7 @@ import { Arena, useStage, useWide } from './Arena'
 import { Jaka } from './Jaka'
 import { answer, cancelLobby, connect, disconnect, search, send, useLobby } from './net'
 import { EmailLogin } from './Email'
+import { Erased, eraseMarked, ErasePage, LegalLink, markErase } from './Erase'
 import { holdInvite, InviteNote, useInviteLink } from './Ajak'
 import { Community, PARTS, PlayerLayer, type Part } from './Community'
 import { Lobby } from './Lobby'
@@ -21,35 +22,38 @@ import { Offline, ProfilePage } from './pages'
 import { PuzzlePage } from './Puzzle'
 import { LearnPage } from './Learn'
 import { Replay } from './Replay'
-import { useFriendSync, useFriends } from './social'
+import { useCups, useFriendSync, useFriends } from './social'
 import { initMusic, playScene, syncMusic } from './music'
 import { play } from './sound'
 import { LangPicker } from './Settings'
 import { listenNotif, refreshNotif } from './kabar'
 import { hush } from './voice'
 import { finishGoogle, getState, loginGoogle, loginGuest, toast, useStore } from './store'
-import { Big, GoogleG, Icon, Medal, Modal, Rank, Segments } from './ui'
+import { Big, GoogleG, Icon, LogoMark, Modal, Rank, Segments } from './ui'
 import { Wardrobe } from './Wardrobe'
 import { CollectionPage } from './Collection'
 import { PassPage } from './Pass'
 import { SeasonChip, SeasonEnd, SeasonPage, useSeasonSync } from './Season'
-import { gradeOf } from '../shared/collection'
+import { gradeOf, ripeGrades } from '../shared/collection'
 import { KEEPS } from '../shared/economy'
 import { useWalletSync } from './purse'
 import { ShopTab, STALLS, type Stall } from './Shop'
 
+/** Dimuat terpisah, karena hanya dibuka pengelola. */
+const AdminPage = lazy(() => import('./Admin').then((m) => ({ default: m.AdminPage })))
+
 const TABS = [['main', tr`Lobi`, 'crown'], ['tekateki', tr`Teka-teki`, 'puzzle'], ['komunitas', tr`Komunitas`, 'users'], ['shop', 'Shop', 'shop'], ['lemari', tr`Lemari`, 'hanger'], ['profil', tr`Profil`, 'user']] as const
 type Tab = (typeof TABS)[number][0]
-interface Route { tab: Tab; /** Halaman Koleksi, bagian dari Lemari. */ album: boolean; /** Kelas catur, bagian dari Teka-teki: kosong untuk daftarnya, atau id satu pelajaran. */ learn: string | null; /** Halaman musim Ranked, bagian dari Lobi. */ season: boolean; /** Halaman Tiket Musim, dibuka dari Misi harian, Shop, dan halaman musim. */ pass: boolean; part: Part; stall: Stall; open: string | null; replay: string | null }
+interface Route { tab: Tab; /** Halaman hapus akun, di luar semua tab. */ erase: boolean; /** Halaman Koleksi, bagian dari Lemari. */ album: boolean; /** Kelas catur, bagian dari Teka-teki: kosong untuk daftarnya, atau id satu pelajaran. */ learn: string | null; /** Halaman musim Ranked, bagian dari Lobi. */ season: boolean; /** Halaman Tiket Musim, dibuka dari Misi harian, Shop, dan halaman musim. */ pass: boolean; part: Part; stall: Stall; open: string | null; replay: string | null; /** Halaman admin: bagian yang dibuka, misalnya `pemain.ID`. */ admin: string | null }
 /** Alamat seperti #lemari, #teman, #turnamen=KODE, #belajar=garpu, dan #putar=ID.PEMAIN. */
 const routeNow = (): Route => {
   const [key, value] = location.hash.slice(1).split('='), part = PARTS.find((p) => p === key), stall = STALLS.find((s) => s === key)
-  return { album: key === 'koleksi', season: key === 'musim', pass: key === 'tiket', learn: key === 'belajar' ? value ?? '' : null, tab: key === 'belajar' ? 'tekateki' : part ? 'komunitas' : stall ? 'shop' : key === 'koleksi' ? 'lemari' : TABS.find((t) => t[0] === key)?.[0] ?? 'main', part: part ?? 'turnamen', stall: stall ?? 'shop', open: part === 'turnamen' && value ? value : null, replay: key === 'putar' && value ? value : null }
+  return { erase: key === 'hapus-akun', admin: key === 'admin' ? value ?? '' : null, album: key === 'koleksi', season: key === 'musim', pass: key === 'tiket', learn: key === 'belajar' ? value ?? '' : null, tab: key === 'belajar' ? 'tekateki' : part ? 'komunitas' : stall ? 'shop' : key === 'koleksi' ? 'lemari' : key === 'admin' ? 'profil' : TABS.find((t) => t[0] === key)?.[0] ?? 'main', part: part ?? 'turnamen', stall: stall ?? 'shop', open: part === 'turnamen' && value ? value : null, replay: key === 'putar' && value ? value : null }
 }
 const SEEK_MINUTES: [number, string][] = [[0, tr`Bebas`], ...CLASSIC_MINUTES.map((m): [number, string] => [m, tr`${m} menit`])]
 const MINUTES: [number, string][] = CLASSIC_MINUTES.map((m) => [m, tr`${m} menit`])
 
-function Login() {
+function Login({ erase }: { /** Datang untuk menghapus akun, jadi harus masuk ke akun itu dulu. */ erase: boolean }) {
   const { google, email, net } = useStore()
   const [name, setName] = useState(''), [busy, setBusy] = useState(false), [step, setStep] = useState('email')
   const ok = cleanName(name), wide = useWide()
@@ -57,16 +61,17 @@ function Login() {
   return (
     <main className="login">
       <div className="login-box">
-        <h1 className="logo">{tr`ChessOne`}</h1>
+        <h1 className="logo"><LogoMark /><span>{tr`ChessOne`}</span></h1>
         <p>{tr`Catur klasik dan ranked, online maupun offline.`}</p>
-        <InviteNote />
+        {erase ? <p className="note">{tr`Masuk dulu ke akun yang mau kamu hapus.`}</p> : <InviteNote />}
         {email && <EmailLogin onStep={setStep} />}
-        {step === 'email' && google && <button type="button" className="btn white wide" onClick={() => void loginGoogle()}><GoogleG />{tr`Masuk dengan Google`}</button>}
+        {step === 'email' && google && <button type="button" className="btn white wide" onClick={() => { markErase(erase); void loginGoogle() }}><GoogleG />{tr`Masuk dengan Google`}</button>}
         {!google && !email && <p className="fine">{!serverUrl ? tr`Versi ini berjalan offline. Masuk sebagai tamu untuk mulai main.` : net === 'connecting' ? tr`Menghubungi server untuk login email…` : net === 'offline' ? tr`Kamu sedang offline. Login email tersedia saat tersambung.` : tr`Login email belum dinyalakan di server ini.`}</p>}
-        {step === 'email' && <form className="asguest" onSubmit={(e) => { e.preventDefault(); if (ok) { setBusy(true); void loginGuest(ok) } }}>
+        {step === 'email' && !erase && <form className="asguest" onSubmit={(e) => { e.preventDefault(); if (ok) { setBusy(true); void loginGuest(ok) } }}>
           <label htmlFor="guest">{tr`Atau main sebagai tamu`}</label>
           <div className="join"><input id="guest" placeholder={tr`Nama panggilanmu`} value={name} maxLength={16} autoComplete="nickname" onChange={(e) => setName(e.target.value)} /><button type="submit" className={`btn ${email ? 'plain' : 'gold'}`} disabled={!ok || busy}>{tr`Mulai`}</button></div>
         </form>}
+        {serverUrl && <p className="fine legal-note">{tr`Dengan masuk atau bermain, kamu menyetujui`} <LegalLink to="syarat" /> {tr`dan`} <LegalLink to="privasi" />{tr`. Pemain di bawah 18 tahun perlu izin orang tua.`}</p>}
         <LangPicker />
       </div>
     </main>
@@ -74,7 +79,7 @@ function Login() {
 }
 
 /** Menerima kode yang ditempel dengan spasi, atau seluruh tautan undangan. */
-const tidy = (v: string) => (/gabung=(\w{5})/i.exec(v)?.[1] ?? v.replace(/[^a-z0-9]/gi, '').slice(0, 5)).toUpperCase()
+const tidy = (v: string) => (/gabung[=/](\w{5})/i.exec(v)?.[1] ?? v.replace(/[^a-z0-9]/gi, '').slice(0, 5)).toUpperCase()
 const INVITED = 'chessone.undangan', SEATED = 'chessone.meja'
 /** Kekuatan lawan digambarkan dengan bidak, dari pion sampai raja. */
 const STRENGTH = ['jati-wp', 'jati-wn', 'parang-wb', 'bromo-wq', 'majapahit-wk']
@@ -83,11 +88,11 @@ function ClassicSheet({ onClose, onLocal }: { onClose: () => void; onLocal: (s: 
   const [way, setWay] = useState<'bot' | 'duo' | 'online' | 'friend'>(net === 'online' ? 'online' : 'bot')
   const [level, setLevel] = useState(2), [color, setColor] = useState<Color | 'acak'>('acak'), [minutes, setMinutes] = useState<number>(10), [seek, setSeek] = useState<number>(0), [code, setCode] = useState('')
   const lvl = BOT_LEVELS[level - 1]
-  const ways = [['online', 'majapahit-wn', tr`Cari lawan`, 'Online'], ['friend', 'candi-wr', tr`Undang teman`, tr`Pakai kode`], ['bot', 'jati-bk', tr`Lawan komputer`, 'Offline'], ['duo', 'pandan-wp', tr`Dua pemain`, tr`Satu perangkat`]] as const
+  const ways = [['online', 'majapahit-wn', tr`Cari lawan`], ['friend', 'candi-wr', tr`Undang teman`], ['bot', 'jati-bk', tr`Lawan komputer`], ['duo', 'pandan-wp', tr`Dua pemain`]] as const
   return (
     <Modal title="Classic" onClose={onClose}>
       {games(profile!) < 3 && !chapterDone(profile!, CHAPTERS[0]) && <a className="ke-kelas" href="#belajar" onClick={onClose}><Icon n="bulb" />{tr`Belum bisa catur? Belajar dulu, gratis.`}<Icon n="right" /></a>}
-      <div className="ways">{ways.map(([id, piece, name, sub]) => <button key={id} type="button" aria-pressed={way === id} onClick={() => setWay(id)}><Big n={piece} /><b>{name}</b><small>{sub}</small></button>)}</div>
+      <div className="ways">{ways.map(([id, piece, name]) => <button key={id} type="button" aria-pressed={way === id} onClick={() => setWay(id)}><Big n={piece} /><b>{name}</b></button>)}</div>
       {way === 'bot' && <>
         <div className="foe"><Jaka mood={level > 3 ? 'pikir' : 'santai'} /><div><b>{lvl.name}</b><p>{lvl.blurb}</p><small>{tr`Tingkat ${level} dari 5. Menang memberi ${20 + 15 * level} XP.`}</small></div></div>
         <div className="levels" role="group" aria-label={tr`Kekuatan lawan`}>{BOT_LEVELS.map((l, i) => <button key={l.name} type="button" aria-pressed={level === i + 1} onClick={() => setLevel(i + 1)}><Big n={STRENGTH[i]} />{l.name}</button>)}</div>
@@ -98,7 +103,6 @@ function ClassicSheet({ onClose, onLocal }: { onClose: () => void; onLocal: (s: 
       {(way === 'online' || way === 'friend') && (net !== 'online' ? <Offline what={tr`Main online`} /> : <>
         {way === 'online' ? <>
           <Segments label={tr`Waktu tiap pemain`} value={seek} options={SEEK_MINUTES} onChange={setSeek} />
-          <p>{seek ? tr`Kamu dipasangkan dengan pemain yang juga mau main ${seek} menit.` : tr`Kamu dipasangkan dengan siapa pun yang sedang mencari. Paling cepat dapat lawan.`}</p>
           <button type="button" className="btn gold wide" onClick={() => { search('classic', seek); onClose() }}>{tr`Cari lawan`}</button>
         </> : <>
           <Segments label={tr`Waktu tiap pemain`} value={minutes} options={MINUTES} onChange={setMinutes} />
@@ -170,7 +174,14 @@ export function App() {
   const { profile, token, net, music, sound, voice, toast: note } = useStore()
   const lobby = useLobby()
   const [route, setRoute] = useState(routeNow), { tab } = route
-  const incoming = useFriends()?.incoming.length ?? 0
+  const friends = useFriends(), cups = useCups(), incoming = friends?.incoming.length ?? 0
+  // Kabar di menu utama: permintaan teman dan turnamen terbuka, teka-teki hari ini, dan hadiah koleksi.
+  const openCups = cups?.filter((c) => c.status !== 'selesai').length ?? 0, online = friends?.friends.filter((f) => f.status !== 'offline').length ?? 0
+  const pings: Record<string, [number, string]> = {
+    komunitas: incoming + openCups ? [incoming + openCups, [incoming && tr`${incoming} permintaan teman`, openCups && tr`${openCups} turnamen terbuka`].filter(Boolean).join(', ')] : [0, ''],
+    tekateki: [profile && (profile.puzzle?.last ?? 0) < dayNumber() ? 1 : 0, tr`Teka-teki harian`],
+    lemari: [profile && net === 'online' ? ripeGrades(profile).length : 0, tr`Hadiah koleksi siap diambil`],
+  }
   useFriendSync(); useWalletSync(); useSeasonSync(); useInviteLink()
   const [sheet, setSheet] = useState<Mode | null>(null)
   const [invited, setInvited] = useState(() => sessionStorage.getItem(INVITED))
@@ -181,7 +192,7 @@ export function App() {
   useEffect(() => {
     const on = () => {
       const m = /^#login=([\w-]+)$/.exec(location.hash)
-      if (m) { history.replaceState(null, '', '#main'); void finishGoogle(m[1]) }
+      if (m) { history.replaceState(null, '', eraseMarked() ? '#hapus-akun' : '#main'); markErase(false); void finishGoogle(m[1]) }
       // Tautan undangan: kodenya disimpan dulu, karena pemain baru harus masuk sebelum bisa bergabung.
       const j = /^#gabung=(\w{5})$/.exec(location.hash)
       if (j) { history.replaceState(null, '', '#main'); sessionStorage.setItem(INVITED, j[1].toUpperCase()); setInvited(j[1].toUpperCase()) }
@@ -202,7 +213,7 @@ export function App() {
         if (code) { void import('@capacitor/browser').then(({ Browser }) => Browser.close()).catch(() => {}); void finishGoogle(code) }
       })
     })
-    const tap = (e: MouseEvent) => { if ((e.target as Element).closest?.('.btn, nav a, a.tile, .segments button, .seg, .menu-lobi button, .ways button, .levels button, .slot, .item, .good, .pack, .tingkat, .kartu, .petak, .tiket-pita, .sl-doors button, .gerai a, .pelajaran a')) play('tap') }
+    const tap = (e: MouseEvent) => { if ((e.target as Element).closest?.('.btn, nav a, a.tile, .segments button, .seg, .tools .round, .ways button, .levels button, .slot, .item, .good, .pack, .tingkat, .kartu, .petak, .tiket-pita, .sl-doors button, .gerai a, .pelajaran a')) play('tap') }
     addEventListener('click', tap)
     const quiet = initMusic()
     return () => { quiet(); removeEventListener('hashchange', on); removeEventListener('click', tap) }
@@ -239,24 +250,27 @@ export function App() {
   }, [profile?.id, grade])
 
   const startLocal = (setup: LocalSetup, resume: ReturnType<typeof savedGame> = null) => { setSheet(null); scrollTo(0, 0); setLocal({ setup, resume, key: Date.now() }) }
+  const [erased, setErased] = useState(false)
   let view
   if (route.replay && !lobby.game) view = <Replay id={route.replay} onExit={() => { location.hash = 'main' }} />
-  else if (!profile) view = <Login />
+  else if (erased) view = <Erased onClose={() => { setErased(false); location.hash = 'main' }} />
+  else if (!profile) view = <Login erase={route.erase} />
   else if (lobby.game) view = <OnlineGame key={lobby.game.id} onExit={() => scrollTo(0, 0)} onRequeue={() => setSheet(lobby.game!.mode)} />
   else if (table) view = <OnlineSelingan />
   else if (side) view = <LocalSelingan setup={side.setup} resume={side.resume} onExit={() => { setSide(null); scrollTo(0, 0) }} />
   else if (local) view = <LocalGame key={local.key} setup={local.setup} resume={local.resume} onExit={() => { setLocal(null); scrollTo(0, 0) }} onAgain={() => startLocal({ ...local.setup, color: local.setup.color === 'w' && local.setup.kind === 'bot' ? 'b' : 'w' })} />
+  else if (route.admin !== null) view = <Suspense fallback={null}><AdminPage at={route.admin} /></Suspense>
+  else if (route.erase) view = <ErasePage onDone={() => { setErased(true); scrollTo(0, 0) }} />
   else if (inRoom) view = <RoomPage onLeave={() => { if (lobby.room) { setLeft(lobby.room.code); toast(tr`Room tetap terbuka. Kodenya masih berlaku.`) } else cancelLobby() }} />
   else view = (
     <>
       <nav className="tabs">
         {[TABS.slice(0, 3), TABS.slice(3)].map((half, side) => <Fragment key={side}>
-          {side === 1 && <a href="#main" className="logo"><svg className="crown" viewBox="0 0 30 18" aria-hidden><path d="m3 15-2-11 7 5 7-9 7 9 7-5-2 11ZM3 16h24v2H3Z" /></svg><span>{tr`ChessOne`}</span></a>}
+          {side === 1 && <a href="#main" className="logo"><LogoMark /><span>{tr`ChessOne`}</span></a>}
           <div className="tabs-half">
-        {half.map(([id, name, icon]) => <a key={id} href={`#${id}`} aria-current={tab === id ? 'page' : undefined}><Icon n={icon} /><span>{name}</span>{id === 'komunitas' && incoming > 0 && <i className="ping" aria-label={tr`${incoming} permintaan teman`}>{incoming}</i>}</a>)}
+        {half.map(([id, name, icon]) => <a key={id} href={`#${id}`} aria-current={tab === id ? 'page' : undefined}><Icon n={icon} /><span>{name}</span>{pings[id]?.[0] > 0 ? <i className="ping" aria-label={pings[id][1]}>{pings[id][0]}</i> : id === 'komunitas' && online > 0 && <i className="ping on" aria-label={tr`${online} online`}>{online}</i>}</a>)}
             {side === 1 && <>
-        <a href="#profil" className="me-chip"><Medal cp={profile.cp} frame={profile.frame} /><span><b>{profile.name}</b><small>{tr`${profile.cp} CP`}</small></span></a>
-        <span className={`net ${net}`}>{net === 'online' ? 'Online' : net === 'connecting' ? tr`Menyambung…` : 'Offline'}</span></>}
+        <span className={`net ${net}`} title={net === 'online' ? 'Online' : undefined}>{net === 'online' ? <span className="sr">Online</span> : net === 'connecting' ? tr`Menyambung…` : 'Offline'}</span></>}
           </div>
         </Fragment>)}
       </nav>
@@ -273,7 +287,7 @@ export function App() {
     </>
   )
   // Panggung tetap terpasang di antara lobi, garasi, dan profil; halaman lain dan pertandingan tidak memakainya.
-  const staged = !(route.replay && !lobby.game) && !(profile && (fighting || inRoom)) && (!profile || (tab === 'main' && !route.season && !route.pass) || (tab === 'lemari' && !route.album) || tab === 'profil')
+  const staged = !erased && !((route.erase || route.admin !== null) && profile) && !(route.replay && !lobby.game) && !(profile && (fighting || inRoom)) && (!profile || (tab === 'main' && !route.season && !route.pass) || (tab === 'lemari' && !route.album) || tab === 'profil')
   return (
     <>
       {staged && <Arena />}
@@ -281,7 +295,7 @@ export function App() {
       {profile && !lobby.game && !local && sheet === 'classic' && <ClassicSheet onClose={() => setSheet(null)} onLocal={(s) => startLocal(s)} />}
       {profile && !lobby.game && !local && sheet === 'ranked' && <RankedSheet onClose={() => setSheet(null)} />}
       {profile && !fighting && fun && <SelinganSheet kind={fun} onClose={() => setFun(null)} onLocal={(setup, resume) => { setFun(null); scrollTo(0, 0); setSide({ setup, resume }) }} />}
-      {profile && tab === 'main' && !fighting && !inRoom && !route.replay && !sheet && !fun && !lobby.queue && !lobby.invite && !lobby.dare && <SeasonEnd />}
+      {profile && tab === 'main' && !route.erase && !fighting && !inRoom && !route.replay && !sheet && !fun && !lobby.queue && !lobby.invite && !lobby.dare && <SeasonEnd />}
       {getState().token && !lobby.game && !table && <><Waiting /><TableWait /><Invite /></>}
       {profile && !lobby.game && !table && <PlayerLayer />}
       {note && <div className="toast" role="status" popover="manual" ref={(e) => { if (e && !e.matches(':popover-open')) e.showPopover() }}>{note}</div>}
