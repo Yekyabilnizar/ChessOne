@@ -3,7 +3,7 @@ import { existsSync } from 'node:fs'
 import { openStore, type Store } from '../src/server/db'
 import { album, collectPoints } from '../src/shared/collection'
 import { collectible, GIFTS, MISSIONS, missionDay } from '../src/shared/economy'
-import { GAME_POINTS, giftKey, LEVEL_POINTS, MISSION_POINTS, PASS_GIFTS, PASSES, passLevel, passOf, ripeSlips } from '../src/shared/pass'
+import { GAME_POINTS, giftKey, LEVEL_POINTS, LEVELS, MISSION_POINTS, PASS_GIFTS, PASSES, passLevel, passOf, passToken, ripeSlips } from '../src/shared/pass'
 import { newProfile, owns, rarity, titleName, type GameRecord } from '../src/shared/progress'
 import { seasonOf } from '../src/shared/season'
 
@@ -21,6 +21,15 @@ describe('isi tiket', () => {
       if (g.slot === 'title') expect(titleName(g.id)).toBe(g.name)
       const files = { board: [`${g.id}-board`], pieces: [...'wb'].flatMap((c) => [...'pnbrqk'].map((k) => `${g.id}-${c}${k}`)), scene: [`latar-${g.id}`, `lobi-${g.id}`, `lobi-rara-${g.id}`] }[g.slot as string] ?? []
       expect(files.filter((f) => !existsSync(`public/art/${f}.webp`))).toEqual([])
+    }
+  })
+  it('sedikit barang besar, paling tinggi Epik, dan Token One-nya jauh di bawah misi harian', () => {
+    const daily = MISSIONS.reduce((n, m) => n + m.token, 0)
+    for (const pass of PASSES) {
+      const gifts = PASS_GIFTS.filter((g) => g.season === pass.season)
+      expect(pass.levels.length).toBe(LEVELS); expect(Math.max(...gifts.map((g) => g.rare))).toBe(2)
+      expect(gifts.filter((g) => !['title', 'frame'].includes(g.slot)).length).toBeLessThanOrEqual(5)
+      expect([passToken(pass, 'gratis'), passToken(pass, 'emas')]).toEqual([560, 600]); expect(passToken(pass, 'gratis')).toBeLessThan(daily * 5)
     }
   })
   it('setiap tingkat punya hadiah, dan seluruhnya bisa dicapai dalam satu musim', () => {
@@ -66,12 +75,12 @@ describe('jalannya tiket', () => {
     await expect(store.bank.claimPass(id, 1, null, ref())).rejects.toThrow('belum terbuka')
     await earn(id, 3 * LEVEL_POINTS)
     await expect(store.bank.claimPass(id, 1, { track: 'emas', level: 1 }, ref())).rejects.toThrow('belum terbuka')
-    await expect(store.bank.claimPass(id, 1, { track: 'gratis', level: 5 }, ref())).rejects.toThrow('belum terbuka')
+    await expect(store.bank.claimPass(id, 1, { track: 'gratis', level: 4 }, ref())).rejects.toThrow('belum terbuka')
     const one = await store.bank.claimPass(id, 1, { track: 'gratis', level: 1 }, ref())
     expect(one.profile.tiket).toEqual(['title.penyambut'])
     const r = ref(), all = await store.bank.claimPass(id, 1, null, r), again = await store.bank.claimPass(id, 1, null, r)
     expect(all.wallet).toMatchObject({ coin: 0, token: 30 }); expect(again.wallet.token).toBe(30); expect(again.got).toEqual(all.got)
-    expect(owns(all.profile, 'suit', 'sogan')).toBe(true); expect(owns(all.profile, 'suit', 'kencana')).toBe(false)
+    expect(owns(all.profile, 'suit', 'kencana')).toBe(false)
     await expect(store.bank.claimPass(id, 1, null, ref())).rejects.toThrow('sudah diambil')
 
     await expect(store.bank.buyPass(id, 1, ref())).rejects.toThrow('Coin One kamu belum cukup')
@@ -81,7 +90,7 @@ describe('jalannya tiket', () => {
     expect([a.wallet.coin, b.wallet.coin]).toEqual([pass.price, pass.price])
     await expect(store.bank.buyPass(id, 1, ref())).rejects.toThrow('sudah terbuka')
     expect((await store.bank.wallet(all.profile)).coin).toBe(pass.price)
-    expect(ripeSlips(a.wallet.pass).map((x) => x.track + x.level)).toEqual(['emas1'])
+    expect(ripeSlips(a.wallet.pass).map((x) => x.track + x.level)).toEqual(['emas1', 'emas3'])
     expect(owns((await store.bank.claimPass(id, 1, null, ref())).profile, 'suit', 'kencana')).toBe(true)
   })
   it('hadiah yang terlewat masih bisa diambil semusim kemudian, tetapi jalur emasnya tidak bisa dibeli lagi', async () => {
@@ -89,7 +98,7 @@ describe('jalannya tiket', () => {
     await earn(id, LEVEL_POINTS); await coins(id, 900)
     at(end + 1000)
     const p = (await store.get(id))!, w = await store.bank.wallet(p)
-    expect(w.pass).toMatchObject({ season: 2, points: 0, late: { season: 1, points: LEVEL_POINTS, gold: false } })
+    expect(w.pass).toMatchObject({ season: 2, points: 0, late: { season: 1, points: 100, gold: false } })
     await expect(store.bank.buyPass(id, 1, ref())).rejects.toThrow('tidak tersedia'); await expect(store.bank.buyPass(id, 2, ref())).rejects.toThrow('tidak tersedia')
     const d = await store.bank.claimPass(id, 1, null, ref()); expect(d.profile.tiket).toEqual(['title.penyambut']); expect(d.wallet.pass.late).toBeNull()
     at(seasonOf(2).end + 1000)
