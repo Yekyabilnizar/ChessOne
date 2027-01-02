@@ -22,7 +22,7 @@ const SECTIONS: { id: string; name: string; view: (key: string) => ReactNode }[]
   { id: 'ringkasan', name: 'Ringkasan', view: () => <Summary /> },
   { id: 'pemain', name: 'Pemain', view: (id) => (id ? <Player key={id} id={id} /> : <Players />) },
   { id: 'topup', name: 'Top up', view: () => <Orders /> },
-  { id: 'error', name: 'Error dan cadangan', view: () => <Health /> },
+  { id: 'error', name: 'Error', view: () => <Health /> },
   { id: 'catatan', name: 'Catatan', view: () => <Log /> },
 ]
 

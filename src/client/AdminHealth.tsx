@@ -1,4 +1,4 @@
-/** Bagian "Error dan cadangan" di halaman admin. */
+/** Bagian "Error", yang juga menampilkan cadangan, di halaman admin. */
 import { useEffect, useState } from 'react'
 import type { AdminError, AdminHealth } from '../shared/admin'
 import { attempt } from './social'

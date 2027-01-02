@@ -107,7 +107,7 @@ Untuk mengembangkan, jalankan `npm run dev`. Pengujian: `npm test`.
 
 ## Pemantauan error
 
-Error di browser, aplikasi Android, dan server tercatat di database dan tampil di halaman admin, bagian Error dan cadangan. Masalah yang sama digabung, dihapus setelah 30 hari, dan error baru dikabarkan ke perangkat admin yang menyalakan notifikasi, paling sering sekali sejam.
+Error di browser, aplikasi Android, dan server tercatat di database dan tampil di halaman admin, bagian Error. Masalah yang sama digabung, dihapus setelah 30 hari, dan error baru dikabarkan ke perangkat admin yang menyalakan notifikasi, paling sering sekali sejam.
 
 - Yang dicatat hanya pesan error, lokasi di kode, versi game, dan jenis sistem serta browser. Tidak ada nama, email, id akun, atau alamat IP; pesannya dibersihkan lagi oleh `clean()` di `src/server/errors.ts`.
 - Lokasinya menunjuk ke baris di `src`. Di aplikasi Android, lokasinya bisa tetap dalam bentuk padat karena peta kodenya tidak ikut ke APK.
