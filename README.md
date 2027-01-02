@@ -137,6 +137,8 @@ node scripts/bidak-poster.mjs             # bidak besar untuk judul halaman dan 
 
 Lagunya digubah khusus untuk ChessOne lewat `scripts/musik.py`, lalu dirender dengan bunyi alat musik FluidR3 GM karya Frank Wen (lisensi MIT). Lagu pertandingan adalah iringan yang lebih sepi dari lagu yang sama.
 
+Transisi naik tingkat ada di `src/client/naik.ts` (gambar) dan `RISE` di `src/client/sound.ts` (bunyi). Keduanya memakai ketukan yang sama dari `SHOWS`, jadi ubah waktunya cukup di sana.
+
 Ucapan Jaka dan Rara dibuat lewat `scripts/suara.py` dengan Kokoro (lisensi Apache 2.0). Kalimatnya ada di `src/client/lines.ts`.
 
 ## Bahasa

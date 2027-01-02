@@ -4,6 +4,7 @@ import { ACHIEVEMENTS, levelProgress, TIERS, type EndReason } from '../shared/pr
 import { MiniBoard } from './Board'
 import type { Over } from './Game'
 import { Jaka } from './Jaka'
+import { RankUp } from './RankUp'
 import { update, useStore } from './store'
 import { Bar, Emblem, Icon, Modal, Rank } from './ui'
 
@@ -12,7 +13,16 @@ export const REASONS: Record<EndReason, string> = {
   agreement: tr`sepakat seri`, repetition: tr`posisi berulang tiga kali`, fifty: tr`aturan 50 langkah`, material: tr`bidak tidak cukup untuk skakmat`,
 }
 
-export function ResultCard({ over, onClose, onHome, again }: { over: Over; onClose: () => void; onHome: () => void; again: { label: string; run: () => void; disabled?: boolean } }) {
+type Props = { over: Over; onClose: () => void; onHome: () => void; again: { label: string; run: () => void; disabled?: boolean } }
+/** Pertandingan yang transisi naik tingkatnya sudah ditonton, supaya membuka hasil lagi tidak mengulangnya. */
+const seen = new Set<string>()
+/** Hasil pertandingan. Bila naik tingkat, pergantian lambangnya tampil lebih dulu. */
+export function ResultCard(props: Props) {
+  const { gain, replay } = props.over, [, done] = useState(0), id = replay ?? ''
+  if (gain && !gain.void && gain.tierAfter > gain.tierBefore && !seen.has(id)) return <RankUp from={gain.tierBefore} to={gain.tierAfter} onDone={() => { seen.add(id); done(1) }} />
+  return <Card {...props} />
+}
+function Card({ over, onClose, onHome, again }: Props) {
   const p = useStore().profile!
   const { gain, result } = over
   const after = levelProgress(p.xp), before = levelProgress(p.xp - (gain?.xp ?? 0))
