@@ -2,7 +2,7 @@ import { tr } from './lang'
 import { Fragment, lazy, Suspense, useEffect, useRef, useState, type CSSProperties } from 'react'
 import { BOT_LEVELS } from '../shared/engine'
 import { CHAPTERS, chapterDone } from '../shared/lessons'
-import { cleanName, CP_RULES, games, levelOf, mascotOf, TIERS, tierIndex, type Color, type Mode } from '../shared/progress'
+import { cleanName, CP_RULES, dayNumber, games, levelOf, mascotOf, TIERS, tierIndex, type Color, type Mode } from '../shared/progress'
 import { CLASSIC_MINUTES, RANKED_MINUTES } from '../shared/protocol'
 import { artUrl } from './art'
 import { native, serverUrl } from './env'
@@ -22,19 +22,19 @@ import { Offline, ProfilePage } from './pages'
 import { PuzzlePage } from './Puzzle'
 import { LearnPage } from './Learn'
 import { Replay } from './Replay'
-import { useFriendSync, useFriends } from './social'
+import { useCups, useFriendSync, useFriends } from './social'
 import { initMusic, playScene, syncMusic } from './music'
 import { play } from './sound'
 import { LangPicker } from './Settings'
 import { listenNotif, refreshNotif } from './kabar'
 import { hush } from './voice'
 import { finishGoogle, getState, loginGoogle, loginGuest, toast, useStore } from './store'
-import { Big, GoogleG, Icon, LogoMark, Medal, Modal, Rank, Segments } from './ui'
+import { Big, GoogleG, Icon, LogoMark, Modal, Rank, Segments } from './ui'
 import { Wardrobe } from './Wardrobe'
 import { CollectionPage } from './Collection'
 import { PassPage } from './Pass'
 import { SeasonChip, SeasonEnd, SeasonPage, useSeasonSync } from './Season'
-import { gradeOf } from '../shared/collection'
+import { gradeOf, ripeGrades } from '../shared/collection'
 import { KEEPS } from '../shared/economy'
 import { useWalletSync } from './purse'
 import { ShopTab, STALLS, type Stall } from './Shop'
@@ -88,11 +88,11 @@ function ClassicSheet({ onClose, onLocal }: { onClose: () => void; onLocal: (s: 
   const [way, setWay] = useState<'bot' | 'duo' | 'online' | 'friend'>(net === 'online' ? 'online' : 'bot')
   const [level, setLevel] = useState(2), [color, setColor] = useState<Color | 'acak'>('acak'), [minutes, setMinutes] = useState<number>(10), [seek, setSeek] = useState<number>(0), [code, setCode] = useState('')
   const lvl = BOT_LEVELS[level - 1]
-  const ways = [['online', 'majapahit-wn', tr`Cari lawan`, 'Online'], ['friend', 'candi-wr', tr`Undang teman`, tr`Pakai kode`], ['bot', 'jati-bk', tr`Lawan komputer`, 'Offline'], ['duo', 'pandan-wp', tr`Dua pemain`, tr`Satu perangkat`]] as const
+  const ways = [['online', 'majapahit-wn', tr`Cari lawan`], ['friend', 'candi-wr', tr`Undang teman`], ['bot', 'jati-bk', tr`Lawan komputer`], ['duo', 'pandan-wp', tr`Dua pemain`]] as const
   return (
     <Modal title="Classic" onClose={onClose}>
       {games(profile!) < 3 && !chapterDone(profile!, CHAPTERS[0]) && <a className="ke-kelas" href="#belajar" onClick={onClose}><Icon n="bulb" />{tr`Belum bisa catur? Belajar dulu, gratis.`}<Icon n="right" /></a>}
-      <div className="ways">{ways.map(([id, piece, name, sub]) => <button key={id} type="button" aria-pressed={way === id} onClick={() => setWay(id)}><Big n={piece} /><b>{name}</b><small>{sub}</small></button>)}</div>
+      <div className="ways">{ways.map(([id, piece, name]) => <button key={id} type="button" aria-pressed={way === id} onClick={() => setWay(id)}><Big n={piece} /><b>{name}</b></button>)}</div>
       {way === 'bot' && <>
         <div className="foe"><Jaka mood={level > 3 ? 'pikir' : 'santai'} /><div><b>{lvl.name}</b><p>{lvl.blurb}</p><small>{tr`Tingkat ${level} dari 5. Menang memberi ${20 + 15 * level} XP.`}</small></div></div>
         <div className="levels" role="group" aria-label={tr`Kekuatan lawan`}>{BOT_LEVELS.map((l, i) => <button key={l.name} type="button" aria-pressed={level === i + 1} onClick={() => setLevel(i + 1)}><Big n={STRENGTH[i]} />{l.name}</button>)}</div>
@@ -103,7 +103,6 @@ function ClassicSheet({ onClose, onLocal }: { onClose: () => void; onLocal: (s: 
       {(way === 'online' || way === 'friend') && (net !== 'online' ? <Offline what={tr`Main online`} /> : <>
         {way === 'online' ? <>
           <Segments label={tr`Waktu tiap pemain`} value={seek} options={SEEK_MINUTES} onChange={setSeek} />
-          <p>{seek ? tr`Kamu dipasangkan dengan pemain yang juga mau main ${seek} menit.` : tr`Kamu dipasangkan dengan siapa pun yang sedang mencari. Paling cepat dapat lawan.`}</p>
           <button type="button" className="btn gold wide" onClick={() => { search('classic', seek); onClose() }}>{tr`Cari lawan`}</button>
         </> : <>
           <Segments label={tr`Waktu tiap pemain`} value={minutes} options={MINUTES} onChange={setMinutes} />
@@ -175,7 +174,14 @@ export function App() {
   const { profile, token, net, music, sound, voice, toast: note } = useStore()
   const lobby = useLobby()
   const [route, setRoute] = useState(routeNow), { tab } = route
-  const incoming = useFriends()?.incoming.length ?? 0
+  const friends = useFriends(), cups = useCups(), incoming = friends?.incoming.length ?? 0
+  // Kabar di menu utama: permintaan teman dan turnamen terbuka, teka-teki hari ini, dan hadiah koleksi.
+  const openCups = cups?.filter((c) => c.status !== 'selesai').length ?? 0, online = friends?.friends.filter((f) => f.status !== 'offline').length ?? 0
+  const pings: Record<string, [number, string]> = {
+    komunitas: incoming + openCups ? [incoming + openCups, [incoming && tr`${incoming} permintaan teman`, openCups && tr`${openCups} turnamen terbuka`].filter(Boolean).join(', ')] : [0, ''],
+    tekateki: [profile && (profile.puzzle?.last ?? 0) < dayNumber() ? 1 : 0, tr`Teka-teki harian`],
+    lemari: [profile && net === 'online' ? ripeGrades(profile).length : 0, tr`Hadiah koleksi siap diambil`],
+  }
   useFriendSync(); useWalletSync(); useSeasonSync(); useInviteLink()
   const [sheet, setSheet] = useState<Mode | null>(null)
   const [invited, setInvited] = useState(() => sessionStorage.getItem(INVITED))
@@ -207,7 +213,7 @@ export function App() {
         if (code) { void import('@capacitor/browser').then(({ Browser }) => Browser.close()).catch(() => {}); void finishGoogle(code) }
       })
     })
-    const tap = (e: MouseEvent) => { if ((e.target as Element).closest?.('.btn, nav a, a.tile, .segments button, .seg, .menu-lobi button, .ways button, .levels button, .slot, .item, .good, .pack, .tingkat, .kartu, .petak, .tiket-pita, .sl-doors button, .gerai a, .pelajaran a')) play('tap') }
+    const tap = (e: MouseEvent) => { if ((e.target as Element).closest?.('.btn, nav a, a.tile, .segments button, .seg, .tools .round, .ways button, .levels button, .slot, .item, .good, .pack, .tingkat, .kartu, .petak, .tiket-pita, .sl-doors button, .gerai a, .pelajaran a')) play('tap') }
     addEventListener('click', tap)
     const quiet = initMusic()
     return () => { quiet(); removeEventListener('hashchange', on); removeEventListener('click', tap) }
@@ -262,10 +268,9 @@ export function App() {
         {[TABS.slice(0, 3), TABS.slice(3)].map((half, side) => <Fragment key={side}>
           {side === 1 && <a href="#main" className="logo"><LogoMark /><span>{tr`ChessOne`}</span></a>}
           <div className="tabs-half">
-        {half.map(([id, name, icon]) => <a key={id} href={`#${id}`} aria-current={tab === id ? 'page' : undefined}><Icon n={icon} /><span>{name}</span>{id === 'komunitas' && incoming > 0 && <i className="ping" aria-label={tr`${incoming} permintaan teman`}>{incoming}</i>}</a>)}
+        {half.map(([id, name, icon]) => <a key={id} href={`#${id}`} aria-current={tab === id ? 'page' : undefined}><Icon n={icon} /><span>{name}</span>{pings[id]?.[0] > 0 ? <i className="ping" aria-label={pings[id][1]}>{pings[id][0]}</i> : id === 'komunitas' && online > 0 && <i className="ping on" aria-label={tr`${online} online`}>{online}</i>}</a>)}
             {side === 1 && <>
-        <a href="#profil" className="me-chip"><Medal cp={profile.cp} frame={profile.frame} /><span><b>{profile.name}</b><small>{tr`${profile.cp} CP`}</small></span></a>
-        <span className={`net ${net}`}>{net === 'online' ? 'Online' : net === 'connecting' ? tr`Menyambung…` : 'Offline'}</span></>}
+        <span className={`net ${net}`} title={net === 'online' ? 'Online' : undefined}>{net === 'online' ? <span className="sr">Online</span> : net === 'connecting' ? tr`Menyambung…` : 'Offline'}</span></>}
           </div>
         </Fragment>)}
       </nav>

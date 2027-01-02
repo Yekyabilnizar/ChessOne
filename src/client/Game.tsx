@@ -145,7 +145,8 @@ function Layout(p: LayoutProps) {
     </main>
   )
 }
-export const Act = ({ icon, children, onClick, disabled }: { icon: string; children: ReactNode; onClick: () => void; disabled?: boolean }) => <button type="button" onClick={onClick} disabled={disabled}><Icon n={icon} /><span>{children}</span></button>
+/** Tombol aksi di bawah papan: ikon saja, namanya untuk pembaca layar. `n` angka kecil di samping ikon. */
+export const Act = ({ icon, label, n, onClick, disabled }: { icon: string; label: string; n?: number; onClick: () => void; disabled?: boolean }) => <button type="button" aria-label={label} title={label} onClick={onClick} disabled={disabled}><Icon n={icon} />{n !== undefined && <i>{n}</i>}</button>
 
 /* ---------- Main offline ---------- */
 export interface LocalSetup { kind: 'bot' | 'duo'; level: number; color: Color }
@@ -238,10 +239,10 @@ export function LocalGame({ setup, resume, onExit, onAgain }: { setup: LocalSetu
   return (
     <Layout look="classic" title={bot ? tr`Classic lawan komputer` : tr`Dua pemain`} chess={chess} moves={moves} skin={me.board} pieces={setOf(me)} bottom={mine} top={foe} movable={myTurn ? chess.turn() : null} hint={hint}
       onMove={push} mood={mood} say={say} over={!!over} onExit={onExit}
-      actions={over ? <Act icon="cup" onClick={() => setCard(true)}>{tr`Lihat hasil`}</Act> : <>
-        {!strict && <Act icon="undo" onClick={undo} disabled={!myTurn || ucis.length < (bot ? 2 : 1)}>{tr`Ulangi`}</Act>}
-        {bot && !strict && <Act icon="bulb" onClick={help} disabled={!myTurn || hints < 1}>{tr`Petunjuk ${hints}`}</Act>}
-        <Act icon="flag" onClick={() => setAsk(true)} disabled={ucis.length < 1}>{tr`Menyerah`}</Act>
+      actions={over ? <Act icon="cup" onClick={() => setCard(true)} label={tr`Lihat hasil`} /> : <>
+        {!strict && <Act icon="undo" onClick={undo} disabled={!myTurn || ucis.length < (bot ? 2 : 1)} label={tr`Ulangi`} />}
+        {bot && !strict && <Act icon="bulb" onClick={help} disabled={!myTurn || hints < 1} label={tr`Petunjuk ${hints}`} n={hints} />}
+        <Act icon="flag" onClick={() => setAsk(true)} disabled={ucis.length < 1} label={tr`Menyerah`} />
       </>}>
       {ask && <Confirm title={tr`Menyerah?`} text={bot ? tr`Pertandingan ini akan tercatat sebagai kekalahan.` : tr`${chess.turn() === 'w' ? tr`Putih` : tr`Hitam`} menyerah dan lawannya menang.`} yes={tr`Menyerah`} onNo={() => setAsk(false)} onYes={() => { setAsk(false); finish(bot ? other(you) : other(chess.turn()), 'resign', ucis) }} />}
       {over && card && <ResultCard over={over} onClose={() => setCard(false)} onHome={onExit} again={{ label: tr`Main lagi`, run: onAgain }} />}
@@ -266,7 +267,7 @@ export function RoomPage({ onLeave }: { onLeave: () => void }) {
       bottom={{ color: 'w', name: me.name, sub: tr`Level ${levelOf(me.xp)}`, avatar: <Medal cp={me.cp} frame={me.frame} />, clock: mins }}
       top={{ color: 'b', name: room ? tr`Menunggu teman` : wait!.name, sub: room ? tr`Kursi ini kosong` : tr`Sedang tidak online`, avatar: <Icon n="user" />, clock: mins }}
       below={room && <section className="invite"><h2>{tr`Undang temanmu`}</h2><output>{room.code}</output><button type="button" className="btn gold wide" onClick={share}><Icon n="share" />{tr`Bagikan undangan`}</button><p>{tr`Temanmu cukup membuka tautannya, atau memasukkan kode ini di Classic, Undang teman.`}</p></section>}
-      actions={<>{room && <Act icon="copy" onClick={() => void copy(room.code, tr`Kode disalin`)}>{tr`Salin kode`}</Act>}<Act icon="close" onClick={cancelLobby}>{room ? tr`Tutup room` : tr`Batalkan`}</Act></>} />
+      actions={<>{room && <Act icon="copy" onClick={() => void copy(room.code, tr`Kode disalin`)} label={tr`Salin kode`} />}<Act icon="close" onClick={cancelLobby} label={room ? tr`Tutup room` : tr`Batalkan`} /></>} />
   )
 }
 
@@ -321,10 +322,10 @@ export function OnlineGame({ onExit, onRequeue }: { onExit: () => void; onRequeu
         {g.drawOffer === other(you) && !g.over && <div className="offer"><span>{tr`${foe.name} menawarkan seri`}</span><button type="button" onClick={() => send({ t: 'draw' })}>{tr`Terima`}</button><button type="button" onClick={() => send({ t: 'nodraw' })}>{tr`Tolak`}</button></div>}
         {talk && <div className="talk">{EMOTES.map((e, i) => <button key={e} type="button" onClick={() => { send({ t: 'emote', n: i }); setTalk(false); toast(tr`Terkirim: ${tr(e)}`) }}>{tr(e)}</button>)}</div>}
       </>}
-      actions={g.over ? <Act icon="cup" onClick={() => setCard(true)}>{tr`Lihat hasil`}</Act> : <>
-        {!foe.bot && <Act icon="chat" onClick={() => setTalk(!talk)}>{tr`Sapa`}</Act>}
-        {!foe.bot && <Act icon="shake" onClick={() => send({ t: 'draw' })} disabled={g.drawOffer === you || g.moves.length < 2}>{g.drawOffer === you ? tr`Ditawarkan` : tr`Seri`}</Act>}
-        <Act icon="flag" onClick={() => setAsk(true)}>{tr`Menyerah`}</Act>
+      actions={g.over ? <Act icon="cup" onClick={() => setCard(true)} label={tr`Lihat hasil`} /> : <>
+        {!foe.bot && <Act icon="chat" onClick={() => setTalk(!talk)} label={tr`Sapa`} />}
+        {!foe.bot && <Act icon="shake" onClick={() => send({ t: 'draw' })} disabled={g.drawOffer === you || g.moves.length < 2} label={g.drawOffer === you ? tr`Ditawarkan` : tr`Seri`} />}
+        <Act icon="flag" onClick={() => setAsk(true)} label={tr`Menyerah`} />
       </>}>
       {ask && !g.over && <Confirm title={tr`Menyerah?`} text={g.mode === 'ranked' ? tr`Kamu akan kalah dan kehilangan Chess Point.` : tr`Pertandingan ini akan tercatat sebagai kekalahan.`} yes={tr`Menyerah`} onNo={() => setAsk(false)} onYes={() => { setAsk(false); send({ t: 'resign' }) }} />}
       {g.over && card && <ResultCard over={{ result, winner: g.over.winner, reason: g.over.reason, mode: g.mode, gain, replay: gain && !gain.void ? `${g.id}.${profile!.id}` : null }} onClose={() => setCard(false)} foe={foe.bot ? undefined : { game: g.id, name: foe.name }} onHome={() => { leaveGame(); onExit() }}

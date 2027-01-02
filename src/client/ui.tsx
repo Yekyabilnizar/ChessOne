@@ -1,5 +1,5 @@
 import { tr } from './lang'
-import { useEffect, useRef, type CSSProperties, type ReactNode } from 'react'
+import { useEffect, useRef, useState, type CSSProperties, type ReactNode } from 'react'
 import { KEEPS } from '../shared/economy'
 import { LOGO } from '../shared/logo'
 import { TIERS, tierIndex } from '../shared/progress'
@@ -26,6 +26,8 @@ const ICONS: Record<string, string> = {
   bulb: 'M12 2a7 7 0 0 1 4 12.7V17H8v-2.3A7 7 0 0 1 12 2ZM8.5 18.5h7V20l-1.5 2h-4l-1.5-2Z',
   flip: 'M8 3 3 8h3.5v9h3V8H13Zm8 18 5-5h-3.5V7h-3v9H11Z',
   shake: 'M2 7l5-2 5 2 5-2 5 2v9h-3l-5 4.5a1.5 1.5 0 0 1-2 0L5 16H2Zm7 3 3 2 3-1 3 3V8l-1.5-.6L12 9Z',
+  info: 'M12 2a10 10 0 1 0 0 20 10 10 0 0 0 0-20Zm0 2a8 8 0 1 1 0 16 8 8 0 0 1 0-16Zm-1.200 2.700h2.400v2.400h-2.400Zm0 4h2.400v6.600h-2.400Z',
+  tasks: 'm3 6 1.600-1.600L6.200 6l3-3 1.600 1.600-4.600 4.600Zm0 9 1.600-1.600L6.200 15l3-3 1.600 1.600-4.600 4.600ZM13 5h8v2.600h-8Zm0 9h8v2.600h-8Z',
   close: 'm6.5 4 5.5 5.5L17.5 4 20 6.5 14.5 12l5.5 5.5-2.5 2.5-5.5-5.5L6.5 20 4 17.5 9.5 12 4 6.5Z',
   edit: 'm15 3 6 6L9 21H3v-6Zm0 3.5L6 15.5V18h2.5l9-9Z',
   lock: 'M12 2a5 5 0 0 1 5 5v3h2v11H5V10h2V7a5 5 0 0 1 5-5Zm0 3a2 2 0 0 0-2 2v3h4V7a2 2 0 0 0-2-2Z',
@@ -87,9 +89,14 @@ export function Confirm({ title, text, yes, onYes, onNo }: { title: string; text
 /** Bidak 3D besar untuk judul dan kartu utama, misalnya `jati-wn`. */
 export const Big = ({ n }: { n: string }) => <img className="big" src={artUrl(`besar-${n}`)} alt="" draggable={false} />
 export const bigTier = (cp: number) => { const i = tierIndex(cp); return `${TIERS[i].skin.id}-w${MEDAL[i]}` }
+/** Penjelasan yang disimpan di balik ikon, muncul saat diketuk. */
+export function Info({ children }: { children: ReactNode }) {
+  const [open, setOpen] = useState(false)
+  return <><button type="button" className="info" aria-expanded={open} aria-label={tr`Penjelasan`} title={tr`Penjelasan`} onClick={() => setOpen(!open)}><Icon n="info" /></button>{open && <p className="info-isi">{children}</p>}</>
+}
 /** Judul halaman: bidang warna selebar layar dengan bidak besar yang keluar dari tepinya. */
 export const Hero = ({ title, text, look, piece, children }: { title: string; text: string; look: string; piece: string; children?: ReactNode }) => (
-  <header className={`hero of-${look}`}><div><h1>{title}</h1><p>{text}</p>{children}</div><Big n={piece} /></header>
+  <header className={`hero of-${look}`}><div><div className="judul"><h1>{title}</h1><Info>{text}</Info></div>{children}</div><Big n={piece} /></header>
 )
 
 const MEDAL = ['p', 'p', 'n', 'b', 'r', 'q', 'k', 'k']

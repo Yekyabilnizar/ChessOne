@@ -17,14 +17,6 @@ const STEP = 30, TURN_MS = 5600
 const at = (deg: number, r: number) => [Math.sin(deg * Math.PI / 180) * r, -Math.cos(deg * Math.PI / 180) * r].map((v) => v.toFixed(2)).join(' ')
 const wedge = (i: number) => `M0 0L${at(i * STEP - STEP / 2, 100)}A100 100 0 0 1 ${at(i * STEP + STEP / 2, 100)}Z`
 
-/** Roda kecil untuk pintu masuk di Lobi. */
-export const MiniWheel = () => (
-  <svg viewBox="-50 -50 100 100" aria-hidden><circle r="47" fill="#14120e" stroke="url(#mw)" strokeWidth="5" /><defs><linearGradient id="mw" x2="0" y2="1"><stop stopColor="#fdeabf" /><stop offset="1" stopColor="#a87223" /></linearGradient></defs>
-    {Array.from({ length: 12 }, (_, i) => <path key={i} d={`M0 0L${at(i * STEP - 15, 43)}A43 43 0 0 1 ${at(i * STEP + 15, 43)}Z`} fill={['#6b4d1c', '#1a1b1f', '#3c2c5c', '#1a1b1f'][i % 4]} stroke="#c99a4b" strokeWidth=".8" />)}
-    <circle r="13" fill="url(#mw)" stroke="#5d4217" /><path d="M0-36-6-50H6Z" fill="#fdeabf" stroke="#5d4217" />
-  </svg>
-)
-
 /** Roda dua belas barang. Hasilnya sudah ditentukan server; roda hanya berputar menuju barang itu. */
 function Wheel({ pool, angle, turning }: { pool: ItemKey[]; angle: number; turning: boolean }) {
   return (

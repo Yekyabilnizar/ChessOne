@@ -99,7 +99,7 @@ function CupPage({ id }: { id: string }) {
   return (
     <section className="stack-lg cup">
       <header className="tile cup-head"><Big n="majapahit-wk" />
-        <a className="back" href="#turnamen"><Icon n="left" />{tr`Semua turnamen`}</a>
+        <a className="back" href="#turnamen" aria-label={tr`Semua turnamen`} title={tr`Semua turnamen`}><Icon n="left" /></a>
         <div><span className={`state ${v.status}`}>{STATE[v.status]}</span><h2>{v.rules.name}</h2>{v.rules.blurb && <p>{v.rules.blurb}</p>}</div>
         <dl className="cup-facts">{facts.map(([k, t]) => <div key={k}><dt>{k}</dt><dd>{t}</dd></div>)}</dl>
         {v.status === 'buka' && acts}

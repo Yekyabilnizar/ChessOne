@@ -69,7 +69,7 @@ export const EN: Record<string, string> = {
   "{0} menyelesaikan syarat ajakanmu. {1} Token One masuk ke saldomu.": "{0} completed your invite. {1} Token One added to your balance.",
   ...EN_KELAS,
   // Lobi dan menu
-  'Lobi': 'Lobby', 'Teka-teki': 'Puzzles', 'Komunitas': 'Community', 'Lemari': 'Wardrobe', 'Profil': 'Profile', 'Bebas': 'Any', '{0} menit': '{0} min',
+  'Misi harian, {0} hadiah siap diambil': 'Daily missions, {0} rewards ready to claim', '{0} turnamen terbuka': '{0} open tournaments', 'Hadiah koleksi siap diambil': 'Collection reward ready to claim', 'Penjelasan': 'What is this?', 'Lobi': 'Lobby', 'Teka-teki': 'Puzzles', 'Komunitas': 'Community', 'Lemari': 'Wardrobe', 'Profil': 'Profile', 'Bebas': 'Any', '{0} menit': '{0} min',
   'ChessOne': 'ChessOne', 'Catur klasik dan ranked, online maupun offline.': 'Classic and ranked chess, online and offline.', 'Masuk dengan Google': 'Sign in with Google',
   'Versi ini berjalan offline. Masuk sebagai tamu untuk mulai main.': 'This version runs offline. Sign in as a guest to start playing.',
   'Menghubungi server untuk login email…': 'Contacting the server for email sign-in…', 'Kamu sedang offline. Login email tersedia saat tersambung.': "You're offline. Email sign-in is available once you're connected.",

@@ -172,8 +172,8 @@ function Table(p: Play) {
         </div>
         <div className="sl-log"><h2>{tr`Jalannya permainan`}</h2><ol>{log.map((l) => <li key={l.id} className={l.good ? 'good' : ''}><i>{l.die}</i><b><span className={`sl-nama n${sides[l.seat]}`}>{p.chairs[l.seat].name}</span></b><span>{l.text}</span></li>)}</ol></div>
         <div className="actions">
-          {over ? <Act icon="cup" onClick={() => setCard(true)}>{tr`Lihat hasil`}</Act> : <Act icon="bulb" onClick={() => setRules(true)}>{tr`Cara main`}</Act>}
-          <Act icon="exit" onClick={p.onExit}>{tr`Keluar`}</Act>
+          {over ? <Act icon="cup" onClick={() => setCard(true)} label={tr`Lihat hasil`} /> : <Act icon="bulb" onClick={() => setRules(true)} label={tr`Cara main`} />}
+          <Act icon="exit" onClick={p.onExit} label={tr`Keluar`} />
         </div>
       </aside>
       {rules && <Modal title={tr(KINDS[m.kind].name)} onClose={() => setRules(false)}><Rules kind={m.kind} /></Modal>}

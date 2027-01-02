@@ -4,13 +4,12 @@ import { ACHIEVEMENTS, cleanName, CP_RULES, games, levelProgress, rarity, TIERS,
 import { gradeOf, honorOf } from '../shared/collection'
 import { KEEPS } from '../shared/economy'
 import { useStage, useWide } from './Arena'
-import { SeasonChip } from './Season'
 import { serverUrl } from './env'
 import { SettingsButton } from './Settings'
 import { REASONS } from './Result'
 import { EmailLogin } from './Email'
 import { api, eraseAccount, loginGoogle, logout, probe, setOf, update, useStore } from './store'
-import { Bar, Confirm, Emblem, GoogleG, Grade, Icon, Medal, Modal, Nama, Rank, Segments } from './ui'
+import { Bar, Confirm, Emblem, GoogleG, Grade, Icon, Info, Medal, Modal, Nama, Rank, Segments } from './ui'
 
 /** Riwayat yang bisa dibuka untuk diputar ulang. */
 export function HistoryList({ list, user, onOpen }: { list: HistoryEntry[]; user: string; onOpen?: () => void }) {
@@ -88,18 +87,16 @@ export function ProfilePage() {
           <span className="who-level"><i>{tr`Level ${lv.level}`}</i><Bar v={lv.ratio} /><small>{tr`${lv.need - lv.into} XP lagi`}</small></span>
           <a className="kol-kecil" href="#koleksi">{grade ? <><Grade n={grade} />{tr`Koleksi: ${KEEPS[grade - 1].name}`}</> : tr`Mulai koleksi`}</a>
         </div>
-        <a className="btn slim" href="#lemari"><Icon n="hanger" />{tr`Ubah penampilan`}</a>
       </header>
       <section className="dossier">
         <Segments label={tr`Bagian profil`} value={tab} options={[['ringkasan', tr`Ringkasan`], ['pencapaian', tr`Pencapaian ${won}/${ACHIEVEMENTS.length}`], ['riwayat', tr`Riwayat`]]} onChange={setTab} />
         {tab === 'ringkasan' && <>
           <div className="rank">
             <Rank tier={tier} live />
-            <div><small>{tr`Tingkat`}</small><b>{TIERS[tier].name}</b><strong>{p.cp}<small>{tr`Chess Point`}</small></strong>{next ? <><Bar v={(p.cp - TIERS[tier].cp) / (next.cp - TIERS[tier].cp)} className="big" /><small>{tr`${next.cp - p.cp} CP lagi ke ${next.name}`}</small></> : <small>{tr`Tingkat tertinggi`}</small>}</div>
+            <div><b>{TIERS[tier].name}</b><strong>{p.cp}<small>CP</small></strong>{next ? <><Bar v={(p.cp - TIERS[tier].cp) / (next.cp - TIERS[tier].cp)} className="big" /><small>{tr`${next.cp - p.cp} CP lagi ke ${next.name}`}</small></> : <small>{tr`Tingkat tertinggi`}</small>}</div>
           </div>
-          <SeasonChip />
           <ol className="ladder" aria-label={tr`Semua tingkat`}>{TIERS.map((t, i) => <li key={t.name} className={i === tier ? 'now' : p.cpPeak >= t.cp ? 'open' : ''}><Rank tier={i} /><small>{t.name}</small><em title={tr`CP saat menang dan kalah`}><b>+{CP_RULES[i][0]}</b> <i>−{-CP_RULES[i][2]}</i></em></li>)}</ol>
-          <p className="ladder-note">{tr`Angka hijau CP saat menang, merah saat kalah, melawan lawan setara. Makin tinggi tingkatnya, makin sulit naik.`}</p>
+          <div className="ladder-note"><Info>{tr`Angka hijau CP saat menang, merah saat kalah, melawan lawan setara. Makin tinggi tingkatnya, makin sulit naik.`}</Info></div>
           <dl className="stats">
             {([[tr`Menang`, `${pct(all)}%`], [tr`Pertandingan`, games(p)], [tr`Beruntun terbaik`, p.bestStreak], [tr`Piala turnamen`, p.cups ?? 0], [tr`CP tertinggi`, p.cpPeak], [tr`Teka-teki terjawab`, p.puzzle?.solved ?? 0], [tr`Pencapaian`, `${won}/${ACHIEVEMENTS.length}`], [tr`Level`, lv.level]] as const).map(([k, v]) => <div key={k}><dt>{k}</dt><dd>{v}</dd></div>)}
           </dl>

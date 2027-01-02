@@ -93,7 +93,7 @@ function LessonView({ l }: { l: Lesson }) {
   return (
     <div className="page inside puzzles kelas-satu">
       <header className="kelas-top">
-        <a className="back" href="#belajar"><Icon n="left" />{tr`Semua pelajaran`}</a>
+        <a className="back" href="#belajar" aria-label={tr`Semua pelajaran`} title={tr`Semua pelajaran`}><Icon n="left" /></a>
         <h1>{tr(l.name)}</h1>
         <ol aria-label={tr`Tugas ${at + 1} dari ${l.steps.length}`}>{l.steps.map((_, i) => <li key={i} className={i < at || (i === at && done) ? 'done' : i === at ? 'now' : ''} style={{ '--i': i } as CSSProperties} />)}</ol>
       </header>
