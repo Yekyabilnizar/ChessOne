@@ -2,7 +2,9 @@ import { createHash, randomBytes, randomInt, randomUUID } from 'node:crypto'
 import { mkdirSync } from 'node:fs'
 import { applyGame, newProfile, type Card, type GameRecord, type Gain, type Profile } from '../shared/progress'
 import { gradeOf, honorOf } from '../shared/collection'
-import { CLUB_LIMIT, type ClubRow, type CupRow, type Engraving, type Ranks, type Relation, type SharedGame } from '../shared/protocol'
+import { rollSeason, SEASON_GAMES, standing, type PastSeason, type Standing } from '../shared/musim'
+import { seasonAt } from '../shared/season'
+import { CLUB_LIMIT, type Champions, type ClubRow, type CupRow, type Engraving, type Ranks, type Relation, type SharedGame } from '../shared/protocol'
 
 import { findMatch, type CupState } from '../shared/tourney'
 import { BANK_SCHEMA, createBank, type BankOptions } from './bank'
@@ -47,6 +49,9 @@ const SCHEMA = [
   `create index if not exists club_members_club on club_members (club_id)`,
   `create table if not exists rooms (
      code text primary key, host text not null unique references users(id) on delete cascade, minutes int not null, created_at timestamptz not null default now())`,
+  // Peringkat akhir tiap musim Ranked, seratus teratas.
+  `create table if not exists season_ranks (
+     season int not null, place int not null, user_id text not null references users(id) on delete cascade, cp int not null, primary key (season, place))`,
   ...BANK_SCHEMA,
   ...PUSH_SCHEMA,
 ]
@@ -93,13 +98,14 @@ export const FRIEND_LIMIT = 200
 
 export const hash = (token: string) => createHash('sha256').update(token).digest('hex')
 export const OFFLINE_DAILY_LIMIT = 200
+const SEASON_RANKS = 100
 
-export async function openStore(url: string | undefined, dir: string, bank: BankOptions = {}) {
+export async function openStore(url: string | undefined, dir: string, bank: BankOptions = {}, clock: () => number = Date.now) {
   const db = await connect(url, dir)
   for (const s of SCHEMA) await db.query(s)
 
   const create = async (name: string, sub: string | null) => {
-    const p = newProfile(randomUUID(), name, !sub)
+    const p = newProfile(randomUUID(), name, !sub, clock())
     await db.query('insert into users (id, google_sub, profile) values ($1, $2, $3)', [p.id, sub, JSON.stringify(p)])
     return p
   }
@@ -108,6 +114,35 @@ export async function openStore(url: string | undefined, dir: string, bank: Bank
     await db.query('insert into sessions (token_hash, user_id) values ($1, $2)', [hash(token), userId])
     return token
   }
+  /**
+   * Mengganti musim Ranked: mencatat peringkat akhir, lalu mengatur ulang CP semua pemain sekaligus dalam satu transaksi.
+   * Dipanggil sebelum membaca atau mengubah CP. Sepanjang musimnya masih sama, tidak menyentuh database.
+   */
+  let current = 0, turning: Promise<void> | null = null
+  const turn = async () => {
+    const now = clock(), { no } = seasonAt(now)
+    if (current >= no) return
+    await (turning ??= db.tx(async (q) => {
+      // Dua server yang berjalan bersamaan saat rilis tidak boleh mengganti musim dua kali.
+      await q('select pg_advisory_xact_lock(7109)')
+      const rows = (await q(`select id, cp, xp, profile->'season' as season, profile->'musim' as musim from users where coalesce((profile->'season'->>'no')::int, 1) < $1 order by id for update`, [no]))
+        .map((r) => ({ id: r.id as string, cp: r.cp as number, xp: r.xp as number, season: (r.season ?? undefined) as Standing | undefined, musim: (r.musim ?? undefined) as PastSeason[] | undefined }))
+      const ranked = rows.filter((r) => r.cp > 0 && standing(r).games >= SEASON_GAMES).sort((a, b) => b.cp - a.cp || b.xp - a.xp || (a.id < b.id ? -1 : 1))
+      const places = new Map<string, number>(), count = new Map<number, number>()
+      for (const r of ranked) {
+        const s = standing(r).no, place = (count.get(s) ?? 0) + 1
+        count.set(s, place); places.set(r.id, place)
+        if (place <= SEASON_RANKS) await q('insert into season_ranks (season, place, user_id, cp) values ($1, $2, $3, $4) on conflict do nothing', [s, place, r.id, r.cp])
+      }
+      for (let i = 0; i < rows.length; i += 500) {
+        const part = rows.slice(i, i + 500).map((r) => ({ id: r.id, patch: rollSeason(r, now, places.get(r.id)) }))
+        await q(`update users u set profile = u.profile || (x->'patch'), cp = (x->'patch'->>'cp')::int from jsonb_array_elements($1::jsonb) x where u.id = x->>'id'`, [JSON.stringify(part)])
+      }
+      if (rows.length) console.log(`Musim ${no} dimulai: CP ${rows.length} pemain diatur ulang.`)
+    }).then(() => { current = no }).finally(() => { turning = null }))
+  }
+  await turn()
+
   const edit = (id: string, fn: (p: Profile) => Profile) => db.tx(async (q) => {
     const [row] = await q('select profile from users where id = $1 for update', [id])
     if (!row) throw new Error('Pemain tidak ditemukan')
@@ -117,13 +152,16 @@ export async function openStore(url: string | undefined, dir: string, bank: Bank
   })
 
   return {
+    turn,
     async byToken(token: string): Promise<Profile | null> {
+      await turn()
       const [r] = await db.query('select u.profile from sessions s join users u on u.id = s.user_id where s.token_hash = $1', [hash(token)])
       return r?.profile ?? null
     },
     async guest(name: string) { const profile = await create(name, null); return { profile, token: await session(profile.id) } },
     /** Masuk dengan Google. Akun tamu yang sedang dipakai dinaikkan menjadi akun Google bila belum ada akun lain. */
     async google(sub: string, name: string, current: Profile | null) {
+      await turn()
       const [known] = await db.query('select profile from users where google_sub = $1', [sub])
       let profile: Profile
       if (known) profile = known.profile
@@ -135,6 +173,7 @@ export async function openStore(url: string | undefined, dir: string, bank: Bank
     },
     /** Masuk dengan email yang sudah terbukti. Akun yang sedang dipakai diikat ke email itu bila emailnya belum punya akun. */
     async email(email: string, current: Profile | null) {
+      await turn()
       const own = async () => (await db.query('select profile from users where email = $1', [email]))[0]?.profile as Profile | undefined
       const known = await own()
       if (known) return { profile: known, token: await session(known.id), fresh: false }
@@ -143,7 +182,7 @@ export async function openStore(url: string | undefined, dir: string, bank: Bank
           const claimed = await db.query('update users set email = $2 where id = $1 and email is null returning id', [current.id, email])
           if (claimed.length) { const profile = await edit(current.id, (p) => ({ ...p, guest: false, email })); return { profile, token: await session(profile.id), fresh: false } }
         }
-        const p = { ...newProfile(randomUUID(), 'Pecatur', false), email }
+        const p = { ...newProfile(randomUUID(), 'Pecatur', false, clock()), email }
         await db.query('insert into users (id, email, profile) values ($1, $2, $3)', [p.id, email, JSON.stringify(p)])
         return { profile: p, token: await session(p.id), fresh: true }
       } catch (e) {
@@ -157,9 +196,9 @@ export async function openStore(url: string | undefined, dir: string, bank: Bank
     devices: createDevices(db),
     logout: (token: string) => db.query('delete from sessions where token_hash = $1', [hash(token)]),
     edit,
-    get: async (id: string): Promise<Profile | null> => (await db.query('select profile from users where id = $1', [id]))[0]?.profile ?? null,
+    get: async (id: string): Promise<Profile | null> => { await turn(); return (await db.query('select profile from users where id = $1', [id]))[0]?.profile ?? null },
     /** Mencatat satu pertandingan. Aman dipanggil ulang: id yang sama tidak dihitung dua kali. */
-    settle: (userId: string, g: GameRecord, offline: boolean): Promise<{ profile: Profile; gain: Gain | null }> => db.tx(async (q) => {
+    settle: (userId: string, g: GameRecord, offline: boolean): Promise<{ profile: Profile; gain: Gain | null }> => turn().then(() => db.tx(async (q) => {
       const [row] = await q('select profile from users where id = $1 for update', [userId])
       if (!row) throw new Error('Pemain tidak ditemukan')
       if (offline) {
@@ -171,8 +210,9 @@ export async function openStore(url: string | undefined, dir: string, bank: Bank
       const { profile, gain } = applyGame(row.profile, g)
       await q('update users set profile = $2, cp = $3, xp = $4 where id = $1', [userId, JSON.stringify(profile), profile.cp, profile.xp])
       return { profile, gain }
-    }),
+    })),
     async leaderboard(me: string | null): Promise<Ranks> {
+      await turn()
       const top = await db.query(`select ${CARD} from users u where cp > 0 order by cp desc, xp desc, id limit 50`)
       let rank: number | null = null
       if (me) {
@@ -180,6 +220,12 @@ export async function openStore(url: string | undefined, dir: string, bank: Bank
         if (r && r.cp > 0) rank = r.rank
       }
       return { top: top.map((r) => ({ ...card(r), points: r.cp, me: r.id === me })), rank }
+    },
+    /** Sepuluh besar musim terakhir yang sudah selesai. */
+    async champions(): Promise<Champions> {
+      await turn()
+      const rows = await db.query(`select ${CARD}, r.season, r.place, r.cp as final from season_ranks r join users u on u.id = r.user_id where r.season = (select max(season) from season_ranks) and r.place <= 10 order by r.place`)
+      return { no: rows[0]?.season ?? 0, top: rows.map((r) => ({ ...card(r), place: r.place, final: r.final })) }
     },
     async weekly(me: string | null): Promise<Ranks> {
       const rows = await db.query(`select ${CARD}, w.points, rank() over (order by w.points desc)::int as place from (${WEEK}) w join users u on u.id = w.user_id where w.points > 0 order by w.points desc, u.cp desc, u.id`)

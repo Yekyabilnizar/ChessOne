@@ -193,5 +193,5 @@ export interface SpinResult extends Deal { won: ItemKey[]; pity: Pity }
 export interface RouletteView { event: string | null; pity: Pity; history: { item: ItemKey; at: string }[] }
 export interface Listing { id: string; item: ItemKey; price: number; seller: string; sellerId: string; mine: boolean; at: string }
 export interface MarketView { list: Listing[]; mine: Listing[]; /** Harga termurah sekarang dan terakhir terjual, per barang. */ prices: Record<string, { low: number | null; last: number | null }> }
-export type LedgerKind = 'topup' | 'tukar' | 'shop' | 'roulette' | 'misi' | 'kelas' | 'beli' | 'jual'
+export type LedgerKind = 'topup' | 'tukar' | 'shop' | 'roulette' | 'misi' | 'kelas' | 'musim' | 'beli' | 'jual'
 export interface LedgerRow { coin: number; token: number; kind: LedgerKind; note: string; at: string }

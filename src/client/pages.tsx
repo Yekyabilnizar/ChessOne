@@ -4,6 +4,7 @@ import { ACHIEVEMENTS, cleanName, CP_RULES, games, levelProgress, rarity, TIERS,
 import { gradeOf, honorOf } from '../shared/collection'
 import { KEEPS } from '../shared/economy'
 import { useStage, useWide } from './Arena'
+import { SeasonChip } from './Season'
 import { serverUrl } from './env'
 import { SettingsButton } from './Settings'
 import { REASONS } from './Result'
@@ -89,6 +90,7 @@ export function ProfilePage() {
             <Rank tier={tier} live />
             <div><small>{tr`Tingkat`}</small><b>{TIERS[tier].name}</b><strong>{p.cp}<small>{tr`Chess Point`}</small></strong>{next ? <><Bar v={(p.cp - TIERS[tier].cp) / (next.cp - TIERS[tier].cp)} className="big" /><small>{tr`${next.cp - p.cp} CP lagi ke ${next.name}`}</small></> : <small>{tr`Tingkat tertinggi`}</small>}</div>
           </div>
+          <SeasonChip />
           <ol className="ladder" aria-label={tr`Semua tingkat`}>{TIERS.map((t, i) => <li key={t.name} className={i === tier ? 'now' : p.cpPeak >= t.cp ? 'open' : ''}><Rank tier={i} /><small>{t.name}</small><em title={tr`CP saat menang dan kalah`}><b>+{CP_RULES[i][0]}</b> <i>−{-CP_RULES[i][2]}</i></em></li>)}</ol>
           <p className="ladder-note">{tr`Angka hijau CP saat menang, merah saat kalah, melawan lawan setara. Makin tinggi tingkatnya, makin sulit naik.`}</p>
           <dl className="stats">

@@ -114,6 +114,8 @@ export interface PlayerView {
 /** Satu nama di Dinding Pusaka. */
 export interface Engraving extends Card { engraved: number; no: number; at: string }
 export interface Ranks { top: (Card & { me: boolean; points: number })[]; rank: number | null }
+/** Peringkat akhir musim terakhir yang sudah selesai. */
+export interface Champions { no: number; top: (Card & { place: number; final: number })[] }
 export interface SharedGame { id: string; mode: Mode; white: string; black: string; winner: Color | null; reason: EndReason; moves: string[]; at: string; you: Color }
 export const CLUB_LIMIT = 50
 /** Lambang klub: bidak dari salah satu set. */
