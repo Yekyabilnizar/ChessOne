@@ -23,10 +23,27 @@ jobs:
         env: { GOOGLE_SERVICES: '${{ secrets.GOOGLE_SERVICES_JSON }}' }
       - run: npm run android:sync
         env: { VITE_SERVER_URL: "${{ vars.SERVER_URL || 'https://chessone.getcomput.com' }}" }
-      - run: ./gradlew assembleDebug --no-daemon
+      # Kunci tanda tangan tetap, dibuat sekali lewat scripts/kunci-android.html. Kunci yang sama membuat APK baru bisa dipasang di atas yang lama.
+      - name: Siapkan kunci tanda tangan
+        run: |
+          if [ -z "$SIGNING_KEY" ]; then echo "::warning::Secret ANDROID_SIGNING_KEY belum diisi, jadi APK ini memakai kunci uji coba."; exit 0; fi
+          export ANDROID_KEYSTORE_PASSWORD="$(openssl rand -hex 24)"
+          echo "::add-mask::$ANDROID_KEYSTORE_PASSWORD"
+          printf '%s\n' "$SIGNING_KEY" | openssl pkcs12 -export -name chessone -passout env:ANDROID_KEYSTORE_PASSWORD -out "$RUNNER_TEMP/chessone.p12"
+          { echo "ANDROID_KEYSTORE=$RUNNER_TEMP/chessone.p12"; echo "ANDROID_KEYSTORE_PASSWORD=$ANDROID_KEYSTORE_PASSWORD"; } >> "$GITHUB_ENV"
+        env: { SIGNING_KEY: '${{ secrets.ANDROID_SIGNING_KEY }}' }
+      - run: ./gradlew assembleRelease --no-daemon
         working-directory: android
-      - run: |
-          cp android/app/build/outputs/apk/debug/app-debug.apk ChessOne.apk
-          gh release view android-terbaru >/dev/null 2>&1 || gh release create android-terbaru --prerelease --title "ChessOne untuk Android" --notes "Versi uji coba terbaru. Unduh ChessOne.apk lalu buka di HP Android 8 atau lebih baru."
+        env: { ANDROID_BUILD: '${{ github.run_number }}' }
+      - name: Terbitkan APK
+        run: |
+          cp android/app/build/outputs/apk/release/app-release.apk ChessOne.apk
+          gh release view android-terbaru >/dev/null 2>&1 || gh release create android-terbaru --prerelease --title "ChessOne untuk Android" --notes ""
+          if [ -n "$(gh release view android-terbaru --json assets --jq '.assets[] | select(.name == "ChessOne.apk") | .name')" ]; then
+            gh release download android-terbaru --pattern ChessOne.apk --output "$RUNNER_TEMP/lama.apk"
+            bash scripts/cek-apk.sh "$RUNNER_TEMP/lama.apk" ChessOne.apk
+          fi
+          if [ -n "$ANDROID_KEYSTORE" ]; then catatan=android/catatan-rilis.md; else catatan=android/catatan-uji-coba.md; fi
           gh release upload android-terbaru ChessOne.apk --clobber
+          gh release edit android-terbaru --notes-file "$catatan"
         env: { GH_TOKEN: '${{ github.token }}' }

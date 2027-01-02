@@ -90,7 +90,12 @@ Untuk mengembangkan, jalankan `npm run dev`. Pengujian: `npm test`.
    - Di Firebase, buka Project settings, Service accounts, Generate new private key. Isi `FCM_SERVICE_ACCOUNT` di Render dengan seluruh isi berkasnya. Jangan pernah menyimpannya di repository.
    - Jalankan ulang workflow "Aplikasi Android", lalu pasang APK yang baru.
 
-APK dari workflow ditandatangani dengan kunci uji coba yang berganti tiap kali dibangun, jadi versi lama perlu dihapus sebelum memasang yang baru. Untuk Google Play, bangun versi release dengan kunci milik sendiri.
+APK ditandatangani dengan satu kunci tetap dan nomor versinya naik tiap kali dibangun, jadi versi baru bisa langsung dipasang di atas yang lama. Kuncinya dibuat sekali:
+
+- Buka `scripts/kunci-android.html` di Chrome atau Edge di komputer, lalu ikuti tiga langkahnya: buat kunci, simpan cadangan, dan isi secret `ANDROID_SIGNING_KEY` di GitHub. Kunci dibuat di komputer itu dan tidak dikirim ke mana pun.
+- Simpan cadangannya di dua tempat pribadi. Tanpa kunci ini, aplikasi yang sudah terpasang tidak bisa diperbarui lagi. Jangan pernah menyimpannya di repository.
+- Selama secret itu kosong, APK memakai kunci uji coba yang berganti tiap kali dibangun, jadi versi lama perlu dihapus dulu. Pemain yang memakai APK seperti itu perlu menghapusnya sekali lagi saat pindah ke kunci tetap; akun tamu harus disimpan ke email sebelumnya.
+- Workflow menolak menerbitkan APK bila kuncinya berbeda dari APK yang sudah terbit (`scripts/cek-apk.sh`). Nomor versi memakai nomor urut workflow, jadi jangan mengganti nama berkas `android.yml`.
 
 Pertandingan catur serta meja Ludo dan Ular Tangga yang sedang berjalan disimpan di database setiap kali berubah, jadi bisa dilanjutkan setelah rilis atau server dimulai ulang:
 

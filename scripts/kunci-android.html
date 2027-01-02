@@ -1,0 +1,101 @@
+<!DOCTYPE html>
+<!-- Membuat kunci tanda tangan aplikasi Android di komputer sendiri. Buka berkas ini di browser, sekali saja.
+     Halaman ini tidak boleh menghubungi internet (lihat Content-Security-Policy), jadi kuncinya tidak pernah terkirim. -->
+<html lang="id">
+<head>
+<meta charset="utf-8">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; style-src 'unsafe-inline'; script-src 'unsafe-inline'; form-action 'none'; base-uri 'none'">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="referrer" content="no-referrer">
+<title>Kunci aplikasi Android ChessOne</title>
+<style>
+  :root { color-scheme: dark; }
+  body { margin: 0; background: #0f1012; color: #ece7dc; font: 17px/1.6 system-ui, sans-serif; }
+  main { max-width: 620px; margin: 0 auto; padding: 32px 20px 64px; }
+  h1 { font-size: 27px; line-height: 1.25; margin: 0 0 12px; }
+  h2 { font-size: 19px; margin: 0 0 6px; }
+  p { margin: 0 0 14px; }
+  section { border-top: 1px solid #34322c; padding: 22px 0 10px; }
+  section[inert] { opacity: .4; }
+  button, a.btn { display: inline-block; font: inherit; font-weight: 600; border: 0; border-radius: 8px; padding: 11px 18px; margin: 0 8px 12px 0; background: #e2b45f; color: #17130a; cursor: pointer; text-decoration: none; }
+  button:focus-visible, a:focus-visible { outline: 3px solid #fff; outline-offset: 2px; }
+  button:disabled { opacity: .5; cursor: default; }
+  code { background: #25231e; border-radius: 5px; padding: 2px 7px; user-select: all; }
+  .warn { color: #ffb59c; }
+  [role=status] { min-height: 1.6em; color: #a9d8a2; }
+</style>
+</head>
+<body>
+<main>
+  <h1>Kunci aplikasi Android ChessOne</h1>
+  <p>Kunci ini dibuat sekali dan dipakai untuk semua versi berikutnya. Semuanya terjadi di perangkatmu; halaman ini tidak mengirim apa pun.</p>
+  <p class="warn">Kalau kuncinya sudah pernah kamu pasang di GitHub, jangan buat lagi. Kunci baru membuat pemain harus menghapus aplikasinya lagi.</p>
+
+  <section>
+    <h2>1. Buat kunci</h2>
+    <button type="button" id="make">Buat kunci</button>
+    <p role="status" id="made"></p>
+  </section>
+
+  <section id="s2" inert>
+    <h2>2. Simpan cadangannya</h2>
+    <p>Unduh berkasnya, lalu simpan di dua tempat pribadi, misalnya Google Drive dan flashdisk. GitHub tidak bisa menampilkan kunci ini lagi. Jangan kirim ke siapa pun, termasuk ke chat.</p>
+    <button type="button" id="save">Unduh cadangan</button>
+    <p role="status" id="saved"></p>
+  </section>
+
+  <section id="s3" inert>
+    <h2>3. Pasang di GitHub</h2>
+    <p>Salin kuncinya, lalu buka GitHub. Isi Name dengan <code>ANDROID_SIGNING_KEY</code>, tempel kuncinya di kotak Secret, lalu tekan Add secret.</p>
+    <button type="button" id="copy">Salin kunci</button>
+    <a class="btn" href="https://github.com/yekyabilnizar/chessone/settings/secrets/actions/new" target="_blank" rel="noopener noreferrer">Buka GitHub</a>
+    <p role="status" id="copied"></p>
+    <p>Setelah tersimpan, salin teks lain supaya kuncinya tidak tertinggal di papan klip, lalu tutup halaman ini.</p>
+  </section>
+</main>
+<script>
+// Sertifikat X.509 yang ditandatangani sendiri, disusun langsung dalam format DER.
+const bytes = (...parts) => { const all = parts.map((p) => p instanceof Uint8Array ? p : new Uint8Array(p)), out = new Uint8Array(all.reduce((n, p) => n + p.length, 0)); let at = 0; for (const p of all) { out.set(p, at); at += p.length } return out }
+const der = (tag, ...parts) => {
+  const body = bytes(...parts), n = body.length
+  const len = n < 128 ? [n] : n < 256 ? [0x81, n] : [0x82, n >> 8, n & 255]
+  return bytes([tag, ...len], body)
+}
+const text = (s) => new TextEncoder().encode(s)
+const SHA256_RSA = der(0x30, der(0x06, [0x2a, 0x86, 0x48, 0x86, 0xf7, 0x0d, 0x01, 0x01, 0x0b]), der(0x05))
+const NAME = der(0x30, der(0x31, der(0x30, der(0x06, [0x55, 0x04, 0x03]), der(0x0c, text('ChessOne')))))
+const stamp = (d) => d.toISOString().replace(/[-:T]/g, '').slice(0, 14) + 'Z'
+// Aturan X.509: tahun sebelum 2050 ditulis dua angka, sesudahnya empat angka.
+const time = (d) => d.getUTCFullYear() < 2050 ? der(0x17, text(stamp(d).slice(2))) : der(0x18, text(stamp(d)))
+const pem = (label, buf) => { let s = ''; for (const b of new Uint8Array(buf)) s += String.fromCharCode(b); return `-----BEGIN ${label}-----\n${btoa(s).match(/.{1,64}/g).join('\n')}\n-----END ${label}-----\n` }
+
+async function makeKey() {
+  const alg = { name: 'RSASSA-PKCS1-v1_5', modulusLength: 4096, publicExponent: new Uint8Array([1, 0, 1]), hash: 'SHA-256' }
+  const pair = await crypto.subtle.generateKey(alg, true, ['sign', 'verify'])
+  const spki = new Uint8Array(await crypto.subtle.exportKey('spki', pair.publicKey))
+  const serial = crypto.getRandomValues(new Uint8Array(16)); serial[0] = serial[0] & 0x7f | 0x40
+  const from = new Date(Date.now() - 864e5), until = new Date(from); until.setUTCFullYear(until.getUTCFullYear() + 50)
+  const body = der(0x30, der(0xa0, der(0x02, [2])), der(0x02, serial), SHA256_RSA, NAME, der(0x30, time(from), time(until)), NAME, spki)
+  const sign = new Uint8Array(await crypto.subtle.sign(alg.name, pair.privateKey, body))
+  return pem('PRIVATE KEY', await crypto.subtle.exportKey('pkcs8', pair.privateKey)) + pem('CERTIFICATE', der(0x30, body, SHA256_RSA, der(0x03, [0], sign)))
+}
+
+const $ = (id) => document.getElementById(id)
+let key = ''
+$('make').onclick = async () => {
+  $('make').disabled = true; $('made').textContent = 'Membuat kunci, tunggu sebentar.'
+  try { key = await makeKey(); $('made').textContent = 'Kunci sudah jadi. Lanjut ke langkah 2.'; $('s2').inert = false }
+  catch { $('make').disabled = false; $('made').textContent = 'Browser ini tidak bisa membuat kunci. Buka berkas ini di Chrome atau Edge di komputer.' }
+}
+$('save').onclick = () => {
+  const a = document.createElement('a'); a.href = URL.createObjectURL(new Blob([key], { type: 'text/plain' })); a.download = 'kunci-chessone-rahasia.txt'; a.click()
+  setTimeout(() => URL.revokeObjectURL(a.href), 6e4)
+  $('saved').textContent = 'Periksa folder unduhanmu: kunci-chessone-rahasia.txt. Setelah ada, lanjut ke langkah 3.'; $('s3').inert = false
+}
+$('copy').onclick = async () => {
+  try { await navigator.clipboard.writeText(key); $('copied').textContent = 'Kunci tersalin. Tempel di kotak Secret.' }
+  catch { $('copied').textContent = 'Tidak bisa menyalin otomatis. Buka berkas cadangannya, lalu salin seluruh isinya.' }
+}
+</script>
+</body>
+</html>

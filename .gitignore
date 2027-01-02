@@ -6,3 +6,5 @@ data
 .DS_Store
 render
 __pycache__
+kunci-chessone*.txt
+*.p12
