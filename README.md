@@ -15,18 +15,19 @@ Main di https://chessone.getcomput.com
 - **Turnamen custom**: siapa pun bisa mengadakan turnamen gugur, liga, atau Swiss untuk 3 sampai 32 pemain, dengan waktu, batas ronde, jadwal, dan undangan sendiri. Undian, papan, dan klasemen berjalan otomatis. Halamannya menunjukkan langkahmu berikutnya, peta jalur menuju juara, dan cara mainnya.
 - **Teman dan klub**: tambah teman lewat kode, lihat siapa yang online, tantang langsung, dan bandingkan poin pekanan antaranggota klub.
 - **Teka-teki**: satu soal skakmat setiap hari dengan hitungan hari beruntun, dan ratusan soal latihan.
+- **Belajar catur**: 23 pelajaran interaktif bersama Jaka atau Rara, dari cara jalan bidak sampai taktik dasar, di halaman Teka-teki. Tiap pelajaran memberi 20 XP, tiap bab memberi Token One, dan semuanya selesai membuka gelar Lulusan Kelas Catur. Bisa dikerjakan offline; server memeriksa jawabannya sebelum memberi hadiah.
 - **Ludo dan Ular Tangga**: permainan selingan di papan dan dengan bidak catur, untuk 2 sampai 4 pemain: lawan komputer, satu perangkat, cari lawan online, atau lewat kode. Tidak menambah XP dan tidak mengubah CP.
 - **Putar ulang**: setiap pertandingan bisa diputar ulang, dianalisis, dibagikan lewat tautan, dan disalin sebagai PGN.
 - **Lobi 3D**: Jaka berdiri di papan raksasa dengan bidak dan latar yang sedang dipakai; geser untuk memutarnya.
 - **Maskot pilihan**: Jaka atau Rara, dipilih di Lemari, menemani di lobi, papan, dan teka-teki.
 - **Lemari**: maskot, jas, papan, set bidak, efek gerak, latar lobi, bingkai profil, dan gelar, dengan empat tingkat kelangkaan. Semuanya langsung dicoba di panggung 3D.
-- **Coin One dan Token One**: Coin One hanya dari top up, untuk membeli item di Shop dan memutar Magic Roulette. Token One dari misi harian atau ditukar dari Coin One, untuk jual beli item antarpemain di Market. Coin bisa menjadi token, tidak sebaliknya, dan keduanya tidak bisa diuangkan.
+- **Coin One dan Token One**: Coin One hanya dari top up, untuk membeli item di Shop dan memutar Magic Roulette. Token One dari misi harian, kelas catur, atau ditukar dari Coin One, untuk jual beli item antarpemain di Market. Coin bisa menjadi token, tidak sebaliknya, dan keduanya tidak bisa diuangkan.
 - **Magic Roulette**: lima bundel yang bisa dipilih (Pusaka Gerhana, Kawung Agung, Garuda Kencana, Naga Samudra, Keris Pamor). Tiap bundel punya tiga Legendaris: bidak, efek gerak, dan papan. Peluangnya ditampilkan, dan jaminan Epik serta Legendaris dihitung per bundel. Legendaris yang belum dimiliki selalu keluar lebih dulu, mendapatkannya disambut adegan layar penuh, dan efek gerak Legendaris menutup skakmat dengan pertunjukan singkat di sekitar raja. Semua efek berada di bawah bidak dan selesai sekitar setengah detik setelah bidak mendarat. Bundel baru cukup ditambahkan ke `EVENTS`.
 - **Efek gerak**: animasi saat bidak melangkah, dipasang di Lemari. Di pertandingan online, lawan ikut melihatnya.
 - **Koleksi**: setiap item di Lemari memberi poin sesuai kelangkaannya, termasuk salinannya. Delapan tingkat, dari Pemula sampai Mahakolektor, masing-masing membuka hadiah khusus yang tidak dijual: gelar, bingkai, jas bermotif, papan, bidak, dan latar lobi. Mulai Kolektor ada keistimewaan yang terlihat oleh lawan: nama emas, sambutan di awal pertandingan online, dan nomor urut di Dinding Pusaka.
 - **Market**: pemain menjual item dengan harganya sendiri; 5% dipotong saat laku.
 - **Misi harian**: enam misi yang dihitung server, berganti pukul 00.00 UTC (07.00 WIB), bersama teka-teki harian.
-- **Profil**: statistik, grafik CP, 20 pencapaian, dan riwayat pertandingan.
+- **Profil**: statistik, grafik CP, 21 pencapaian, dan riwayat pertandingan.
 - **Notifikasi**: kabar ke HP atau komputer saat teman menantang, saat giliran turnamen tiba, dan saat misi harian berganti. Tiap jenis dinyalakan dan dimatikan sendiri di Pengaturan, per perangkat. Teman yang menyalakannya bisa ditantang walau sedang tidak online.
 - **Offline**: hasil main offline disimpan di perangkat dan dikirim saat tersambung lagi.
 
@@ -94,6 +95,7 @@ Server menyimpan antrean dan pertandingan yang berjalan di memori, jadi jalankan
 
 - `src/shared`: mesin catur, aturan XP dan CP, format pesan. Dipakai bersama oleh aplikasi dan server.
 - `src/shared/tourney.ts`: aturan turnamen. `src/shared/puzzles.json`: bank teka-teki, dibuat dan dibuktikan oleh `scripts/puzzles.ts`.
+- `src/shared/lessons.ts`: pelajaran kelas catur dan pemeriksaannya; `tests/kelas.test.ts` mencocokkan jawabannya dengan mesin catur. Terjemahannya di `src/client/en-kelas.ts`.
 - `src/shared/economy.ts`: item, harga, peluang, dan misi. `src/server/bank.ts`: semua perubahan saldo, tercatat di tabel `ledger`. `src/server/midtrans.ts`: pembayaran top up.
 - `src/shared/collection.ts`: poin dan album koleksi, dihitung dari `COLLECTION` sehingga item baru ikut terhitung. Tingkat, syarat poin, dan hadiahnya ada di `KEEPS` (`economy.ts`).
 - `src/shared/selingan.ts`: aturan Ludo dan Ular Tangga. `src/server/tables.ts`: meja onlinenya; dadu dikocok server.

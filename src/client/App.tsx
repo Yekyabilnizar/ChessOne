@@ -1,7 +1,8 @@
 import { tr } from './lang'
 import { Fragment, useEffect, useRef, useState, type CSSProperties } from 'react'
 import { BOT_LEVELS } from '../shared/engine'
-import { cleanName, CP_RULES, levelOf, mascotOf, TIERS, tierIndex, type Color, type Mode } from '../shared/progress'
+import { CHAPTERS, chapterDone } from '../shared/lessons'
+import { cleanName, CP_RULES, games, levelOf, mascotOf, TIERS, tierIndex, type Color, type Mode } from '../shared/progress'
 import { CLASSIC_MINUTES, RANKED_MINUTES } from '../shared/protocol'
 import { artUrl } from './art'
 import { native, serverUrl } from './env'
@@ -17,6 +18,7 @@ import { LocalSelingan, OnlineSelingan, SelinganSheet, TableWait, type SelinganS
 import type { Kind, Match } from '../shared/selingan'
 import { Offline, ProfilePage } from './pages'
 import { PuzzlePage } from './Puzzle'
+import { LearnPage } from './Learn'
 import { Replay } from './Replay'
 import { useFriendSync, useFriends } from './social'
 import { initMusic, playScene, syncMusic } from './music'
@@ -35,11 +37,11 @@ import { ShopTab, STALLS, type Stall } from './Shop'
 
 const TABS = [['main', tr`Lobi`, 'crown'], ['tekateki', tr`Teka-teki`, 'puzzle'], ['komunitas', tr`Komunitas`, 'users'], ['shop', 'Shop', 'shop'], ['lemari', tr`Lemari`, 'hanger'], ['profil', tr`Profil`, 'user']] as const
 type Tab = (typeof TABS)[number][0]
-interface Route { tab: Tab; /** Halaman Koleksi, bagian dari Lemari. */ album: boolean; part: Part; stall: Stall; open: string | null; replay: string | null }
-/** Alamat seperti #lemari, #teman, #turnamen=KODE, dan #putar=ID.PEMAIN. */
+interface Route { tab: Tab; /** Halaman Koleksi, bagian dari Lemari. */ album: boolean; /** Kelas catur, bagian dari Teka-teki: kosong untuk daftarnya, atau id satu pelajaran. */ learn: string | null; part: Part; stall: Stall; open: string | null; replay: string | null }
+/** Alamat seperti #lemari, #teman, #turnamen=KODE, #belajar=garpu, dan #putar=ID.PEMAIN. */
 const routeNow = (): Route => {
   const [key, value] = location.hash.slice(1).split('='), part = PARTS.find((p) => p === key), stall = STALLS.find((s) => s === key)
-  return { album: key === 'koleksi', tab: part ? 'komunitas' : stall ? 'shop' : key === 'koleksi' ? 'lemari' : TABS.find((t) => t[0] === key)?.[0] ?? 'main', part: part ?? 'turnamen', stall: stall ?? 'shop', open: part === 'turnamen' && value ? value : null, replay: key === 'putar' && value ? value : null }
+  return { album: key === 'koleksi', learn: key === 'belajar' ? value ?? '' : null, tab: key === 'belajar' ? 'tekateki' : part ? 'komunitas' : stall ? 'shop' : key === 'koleksi' ? 'lemari' : TABS.find((t) => t[0] === key)?.[0] ?? 'main', part: part ?? 'turnamen', stall: stall ?? 'shop', open: part === 'turnamen' && value ? value : null, replay: key === 'putar' && value ? value : null }
 }
 const SEEK_MINUTES: [number, string][] = [[0, tr`Bebas`], ...CLASSIC_MINUTES.map((m): [number, string] => [m, tr`${m} menit`])]
 const MINUTES: [number, string][] = CLASSIC_MINUTES.map((m) => [m, tr`${m} menit`])
@@ -73,13 +75,14 @@ const INVITED = 'chessone.undangan', SEATED = 'chessone.meja'
 /** Kekuatan lawan digambarkan dengan bidak, dari pion sampai raja. */
 const STRENGTH = ['jati-wp', 'jati-wn', 'parang-wb', 'bromo-wq', 'majapahit-wk']
 function ClassicSheet({ onClose, onLocal }: { onClose: () => void; onLocal: (s: LocalSetup) => void }) {
-  const { net } = useStore()
+  const { net, profile } = useStore()
   const [way, setWay] = useState<'bot' | 'duo' | 'online' | 'friend'>(net === 'online' ? 'online' : 'bot')
   const [level, setLevel] = useState(2), [color, setColor] = useState<Color | 'acak'>('acak'), [minutes, setMinutes] = useState<number>(10), [seek, setSeek] = useState<number>(0), [code, setCode] = useState('')
   const lvl = BOT_LEVELS[level - 1]
   const ways = [['online', 'majapahit-wn', tr`Cari lawan`, 'Online'], ['friend', 'candi-wr', tr`Undang teman`, tr`Pakai kode`], ['bot', 'jati-bk', tr`Lawan komputer`, 'Offline'], ['duo', 'pandan-wp', tr`Dua pemain`, tr`Satu perangkat`]] as const
   return (
     <Modal title="Classic" onClose={onClose}>
+      {games(profile!) < 3 && !chapterDone(profile!, CHAPTERS[0]) && <a className="ke-kelas" href="#belajar" onClick={onClose}><Icon n="bulb" />{tr`Belum bisa catur? Belajar dulu, gratis.`}<Icon n="right" /></a>}
       <div className="ways">{ways.map(([id, piece, name, sub]) => <button key={id} type="button" aria-pressed={way === id} onClick={() => setWay(id)}><Big n={piece} /><b>{name}</b><small>{sub}</small></button>)}</div>
       {way === 'bot' && <>
         <div className="foe"><Jaka mood={level > 3 ? 'pikir' : 'santai'} /><div><b>{lvl.name}</b><p>{lvl.blurb}</p><small>{tr`Tingkat ${level} dari 5. Menang memberi ${20 + 15 * level} XP.`}</small></div></div>
@@ -192,7 +195,7 @@ export function App() {
         if (code) { void import('@capacitor/browser').then(({ Browser }) => Browser.close()).catch(() => {}); void finishGoogle(code) }
       })
     })
-    const tap = (e: MouseEvent) => { if ((e.target as Element).closest?.('.btn, nav a, a.tile, .segments button, .seg, .menu-lobi button, .ways button, .levels button, .slot, .item, .good, .pack, .tingkat, .kartu, .sl-doors button, .gerai a')) play('tap') }
+    const tap = (e: MouseEvent) => { if ((e.target as Element).closest?.('.btn, nav a, a.tile, .segments button, .seg, .menu-lobi button, .ways button, .levels button, .slot, .item, .good, .pack, .tingkat, .kartu, .sl-doors button, .gerai a, .pelajaran a')) play('tap') }
     addEventListener('click', tap)
     const quiet = initMusic()
     return () => { quiet(); removeEventListener('hashchange', on); removeEventListener('click', tap) }
@@ -252,7 +255,7 @@ export function App() {
       </nav>
       <main>
         {tab === 'main' && <Lobby onSelingan={setFun} room={lobby.room?.code} onRoom={() => setLeft(null)} onPlay={setSheet} onResume={() => { const g = savedGame(); if (g) startLocal(g.setup, g) }} />}
-        {tab === 'tekateki' && <PuzzlePage />}
+        {tab === 'tekateki' && (route.learn === null ? <PuzzlePage /> : <LearnPage id={route.learn} />)}
         {tab === 'komunitas' && <Community part={route.part} open={route.open} onRanked={() => setSheet('ranked')} />}
         {tab === 'shop' && <ShopTab stall={route.stall} />}
         {tab === 'lemari' && (route.album ? <CollectionPage /> : <Wardrobe />)}
