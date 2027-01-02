@@ -16,7 +16,7 @@ async function until(what, f, seconds = 60) {
     if (Date.now() - t > seconds * 1000) {
       try { shot('gagal') } catch { throw new Error(`Emulator mati saat menunggu: ${what}`, { cause: last }) }
       console.log('Layar terakhir:', adb('shell', 'dumpsys', 'window').match(/mCurrentFocus=.*/)?.[0], '|', await dialog().catch(String))
-      console.log(adb('logcat', '-d').split('\n').filter((l) => /Capacitor|PackageInstaller|pembaruan|AndroidRuntime/i.test(l)).slice(-40).join('\n'))
+      console.log(adb('logcat', '-d').split('\n').filter((l) => /Capacitor|PackageInstaller|pembaruan|AndroidRuntime/i.test(l)).filter((l) => !/AndroidRuntime/.test(l) || / E /.test(l)).slice(-40).join('\n'))
       throw new Error(`Tidak terjadi: ${what}`, { cause: last })
     }
   }
@@ -45,9 +45,10 @@ const press = (label) => page(`[...document.querySelectorAll('dialog[open] butto
 const says = (text, seconds) => until(`aplikasi menampilkan "${text}"`, async () => (await dialog()).includes(text), seconds)
 /** Menekan tombol milik Android, bukan milik aplikasi. */
 const tap = (what, match, seconds) => until(`menekan ${what}`, () => {
-  adb('shell', 'uiautomator', 'dump', '/sdcard/ui.xml')
-  const node = adb('shell', 'cat', '/sdcard/ui.xml').match(/<node [^>]*>/g).find((n) => match.test(n))
-  if (!node) return false
+  const ui = '/data/local/tmp/ui.xml', said = adb('shell', `rm -f ${ui}; uiautomator dump ${ui} 2>&1`)
+  if (!said.includes('dumped')) throw new Error(said)
+  const nodes = adb('shell', 'cat', ui).match(/<node [^>]*>/g), node = nodes.find((n) => match.test(n))
+  if (!node) throw new Error(nodes.map((n) => /text="([^"]+)"/.exec(n)?.[1]).filter(Boolean).join(' | '))
   const [x1, y1, x2, y2] = /bounds="\[(\d+),(\d+)\]\[(\d+),(\d+)\]"/.exec(node).slice(1).map(Number)
   adb('shell', 'input', 'tap', String((x1 + x2) >> 1), String((y1 + y2) >> 1))
   return true
@@ -70,8 +71,8 @@ try {
   adb('shell', 'input', 'keyevent', 'KEYCODE_BACK')
   await says('Izin memasang belum diberikan')
   await press('Perbarui')
-  await tap('sakelar izin', /class="android.widget.Switch"/)
-  await sleep(1000); adb('shell', 'input', 'keyevent', 'KEYCODE_BACK')
+  // Sakelarnya dinyalakan lewat perintah, karena halaman pengaturan Android tidak bisa dibaca uiautomator.
+  await sleep(1500); adb('shell', 'appops', 'set', app, 'REQUEST_INSTALL_PACKAGES', 'allow'); adb('shell', 'input', 'keyevent', 'KEYCODE_BACK')
   await tap('Update di jendela Android', /text="(Update|Install)"/i, 90)
   await until('versi 102 terpasang', () => version() === 102)
   await sleep(1500); shot('terpasang')

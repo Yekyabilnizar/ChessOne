@@ -10,7 +10,6 @@ jobs:
   pembaruan:
     runs-on: ubuntu-latest
     timeout-minutes: 30
-    strategy: { fail-fast: false, matrix: { gpu: [swiftshader_indirect, guest] } }
     env: { ANDROID_UPDATE_URL: 'http://127.0.0.1:8099', ANDROID_KEYSTORE_PASSWORD: kunci-uji, IMAGE: 'system-images;android-34;default;x86_64' }
     steps:
       - uses: actions/checkout@v7
@@ -38,11 +37,12 @@ jobs:
           bin="$ANDROID_HOME/cmdline-tools/latest/bin"
           yes | "$bin/sdkmanager" emulator platform-tools "$IMAGE" > /dev/null
           echo no | "$bin/avdmanager" create avd -n uji -k "$IMAGE" -d pixel
-          nohup "$ANDROID_HOME/emulator/emulator" -avd uji -no-window -no-audio -no-boot-anim -no-snapshot -gpu ${{ matrix.gpu }} -memory 4096 > uji/emulator.log 2>&1 &
+          # Panggung 3D mematikan emulator dengan -gpu swiftshader_indirect.
+          nohup "$ANDROID_HOME/emulator/emulator" -avd uji -no-window -no-audio -no-boot-anim -no-snapshot -gpu guest -memory 4096 > uji/emulator.log 2>&1 &
           timeout 300 "$ANDROID_HOME/platform-tools/adb" wait-for-device shell 'while [ "$(getprop sys.boot_completed)" != 1 ]; do sleep 2; done' || { cat uji/emulator.log; exit 1; }
       - run: PATH="$ANDROID_HOME/platform-tools:$PATH" node scripts/uji-pembaruan.mjs uji
       - if: failure()
-        run: tail -60 uji/emulator.log; free -m; sudo dmesg | tail -15
+        run: tail -20 uji/emulator.log
       - if: always()
         uses: actions/upload-artifact@v7
-        with: { name: 'uji-android-${{ matrix.gpu }}', path: 'uji/*.[pl][no]g', if-no-files-found: ignore }
+        with: { name: uji-android, path: 'uji/*.[pl][no]g', if-no-files-found: ignore }
