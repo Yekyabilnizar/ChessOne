@@ -13,7 +13,9 @@ import { eventsNow, INVITE, type OrderView } from '../shared/economy'
 import { BankError, type Order } from './bank'
 import { createBot } from './bot'
 import { createCups, CupError } from './cups'
+import type { Vault } from './backup'
 import { hash, type Store } from './db'
+import { parseReport, VERSION } from './errors'
 import { cleanEmail, createEmail, EmailError } from './email'
 import { createGoogle, type GoogleConfig } from './google'
 import { createHub, type HubOptions } from './hub'
@@ -26,7 +28,7 @@ const MIME: Record<string, string> = {
 }
 const APP_SCHEME = 'chessone://auth'
 
-export interface AppOptions { store: Store; webDir: string; publicUrl: string; google: GoogleConfig | null; midtrans?: MidtransConfig | null; /** Alamat layanan pengirim kode email. */ emailUrl?: string; trustProxy?: boolean; hub?: HubOptions; push?: Push | null; /** Hosting yang tertidur saat sepi: server membuka alamatnya sendiri selama ada jadwal turnamen yang dekat. */ naps?: boolean }
+export interface AppOptions { store: Store; webDir: string; publicUrl: string; google: GoogleConfig | null; midtrans?: MidtransConfig | null; /** Alamat layanan pengirim kode email. */ emailUrl?: string; trustProxy?: boolean; hub?: HubOptions; push?: Push | null; /** Tempat cadangan harian. */ vault?: Vault | null; /** Hosting yang tertidur saat sepi: server membuka alamatnya sendiri selama ada jadwal turnamen yang dekat. */ naps?: boolean }
 
 class HttpError extends Error { constructor(readonly status: number, message: string) { super(message) } }
 
@@ -53,6 +55,10 @@ export function createApp(o: AppOptions) {
     void store.turn().catch((e) => console.error('Musim gagal diganti:', e))
   }, 20000)
   const bell = setInterval(() => void o.push?.tick().catch((e) => console.error('Notifikasi harian gagal:', e)), 60e3)
+  const guard = setInterval(() => {
+    void store.errors.sweep().catch((e) => console.error('Catatan error gagal dirapikan:', e))
+    if (o.vault) void store.backups.tick(o.vault, VERSION).catch((e) => console.error('Cadangan database gagal dibuat:', e))
+  }, 5 * 60e3)
   // Dibangunkan tiap jam oleh .github/workflows/bangunkan.yml, lalu tetap bangun bila ada jadwal sebelum kunjungan berikutnya.
   const stay = o.naps ? setInterval(() => void cups.soon(100 * 60e3).then((yes) => (yes ? fetch(`${publicUrl}/healthz`, { signal: AbortSignal.timeout(20000) }) : null)).catch((e) => console.error('Gagal menjaga server tetap bangun:', e)), 10 * 60e3) : undefined
 
@@ -126,6 +132,13 @@ export function createApp(o: AppOptions) {
 
   const routes: Record<string, (req: IncomingMessage, q: URLSearchParams) => Promise<unknown>> = {
     'GET /api/config': async () => ({ google: !!google, email: !!mail, online: hub.online() }),
+    /** Laporan error dari game di perangkat pemain. Tidak memakai akun, dan alamat IP hanya dipakai untuk membatasi jumlahnya. */
+    'POST /api/error': async (req) => {
+      limit(`error:${ipOf(req)}`, 20, 600e3); limit('error', 600, 3600e3)
+      const r = parseReport(await body(req), String(req.headers['user-agent'] ?? ''))
+      if (r) await store.errors.record(r)
+      return {}
+    },
     'POST /api/auth/guest': async (req) => {
       limit(`guest:${ipOf(req)}`, 30, 3600e3)
       const name = cleanName((await body(req)).name)
@@ -437,6 +450,8 @@ export function createApp(o: AppOptions) {
     try {
       const url = new URL(req.url ?? '/', 'http://x')
       if (url.pathname === '/healthz') { res.writeHead(200); return res.end('ok') }
+      // Dibaca .github/workflows/cadangan.yml, yang mengirim email lewat GitHub bila cadangannya berhenti.
+      if (url.pathname === '/healthz/cadangan') { const ok = !!o.vault && (await store.backups.fresh()); res.writeHead(ok ? 200 : 503); return res.end(ok ? 'ok' : 'Cadangan belum ada atau sudah lama') }
       // Halaman bayar Midtrans kembali ke sini. Isi alamatnya tidak dipakai, karena bisa diubah siapa pun.
       if (url.pathname === '/auth/bayar') return redirect(res, `${publicUrl}/#shop`)
       if (url.pathname === '/auth/bayar/app') return redirect(res, `${APP_SCHEME}?bayar=1`)
@@ -481,7 +496,7 @@ export function createApp(o: AppOptions) {
     server,
     cups,
     async close() {
-      clearInterval(watch); clearInterval(bell); clearInterval(stay)
+      clearInterval(watch); clearInterval(bell); clearInterval(guard); clearInterval(stay)
       await hub.stop()
       for (const c of wss.clients) c.terminate()
       await new Promise((r) => { server.close(r); server.closeAllConnections() })

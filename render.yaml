@@ -20,3 +20,6 @@ services:
       - { key: TOPUP_UJI, sync: false }
       - { key: MIDTRANS_SERVER_KEY, sync: false }
       - { key: MIDTRANS_LIVE, sync: false }
+      - { key: BACKUP_ENDPOINT, sync: false }
+      - { key: BACKUP_KEY_ID, sync: false }
+      - { key: BACKUP_SECRET, sync: false }

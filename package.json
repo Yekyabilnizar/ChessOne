@@ -25,6 +25,7 @@
     "@capacitor/push-notifications": "^9.0.3",
     "@electric-sql/pglite": "^0.6.4",
     "@fontsource-variable/plus-jakarta-sans": "^6.0.1",
+    "aws4fetch": "^1.0.20",
     "chess.js": "^1.4.0",
     "pg": "^8.23.1",
     "react": "^19.3.1",

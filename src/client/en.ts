@@ -2,6 +2,10 @@ import { EN_KELAS } from './en-kelas'
 /** Kamus Inggris. Kuncinya kalimat Indonesia di kode; {0}, {1} adalah isian. tests/bahasa.test.ts menjaga agar tidak ada yang terlewat. */
 export const EN_RARITIES = ['Common', 'Rare', 'Epic', 'Legendary']
 export const EN: Record<string, string> = {
+  // Laporan error
+  "Ada yang rusak di layar ini": "Something broke on this screen",
+  "Kemajuanmu aman. Muat ulang untuk melanjutkan.": "Your progress is safe. Reload to continue.",
+  "Muat ulang": "Reload",
   // Ajak teman
   "Ajak, dapat Token One": "Invite, earn Token One",
   "Ajak teman": "Invite friends",

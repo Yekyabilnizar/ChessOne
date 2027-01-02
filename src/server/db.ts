@@ -9,6 +9,8 @@ import { CLUB_LIMIT, type Champions, type ClubRow, type CupRow, type Engraving, 
 import { findMatch, type CupState } from '../shared/tourney'
 import { BANK_SCHEMA, createBank, type BankOptions } from './bank'
 import { createMatches, LIVE_SCHEMA } from './lead'
+import { BACKUP_SCHEMA, createBackups } from './backup'
+import { createErrors, ERROR_SCHEMA } from './errors'
 import { createDevices, PUSH_SCHEMA } from './push'
 
 export interface CupRecord { id: string; code: string; owner: string; club: { id: string; name: string } | null; state: CupState; at: string }
@@ -57,6 +59,8 @@ const SCHEMA = [
   ...BANK_SCHEMA,
   ...PUSH_SCHEMA,
   ...LIVE_SCHEMA,
+  ...ERROR_SCHEMA,
+  ...BACKUP_SCHEMA,
 ]
 
 /** Postgres bila DATABASE_URL diisi; kalau tidak, PGlite (Postgres dalam proses) yang tersimpan di folder data. */
@@ -103,9 +107,10 @@ export const hash = (token: string) => createHash('sha256').update(token).digest
 export const OFFLINE_DAILY_LIMIT = 200
 const SEASON_RANKS = 100
 
-export async function openStore(url: string | undefined, dir: string, bank: BankOptions = {}, clock: () => number = Date.now) {
+export async function openStore(url: string | undefined, dir: string, bank: BankOptions = {}, clock: () => number = Date.now, o: { webDir?: string; /** Mengisi database yang baru dibuat, sebelum hal lain membacanya. */ fill?: (db: Db) => Promise<void> } = {}) {
   const db = await connect(url, dir)
   for (const s of SCHEMA) await db.query(s)
+  await o.fill?.(db)
 
   const create = async (name: string, sub: string | null) => {
     const p = newProfile(randomUUID(), name, !sub, clock())
@@ -217,6 +222,8 @@ export async function openStore(url: string | undefined, dir: string, bank: Bank
     /** Perintah langsung ke database; hanya dipakai pengujian. */
     sql: db.query,
     devices: createDevices(db),
+    errors: createErrors(db, o.webDir),
+    backups: createBackups(db),
     logout: (token: string) => db.query('delete from sessions where token_hash = $1', [hash(token)]),
     edit,
     get: async (id: string): Promise<Profile | null> => { await turn(); return (await db.query('select profile from users where id = $1', [id]))[0]?.profile ?? null },

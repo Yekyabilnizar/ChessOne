@@ -3,10 +3,12 @@ import { createRoot } from 'react-dom/client'
 import { App } from './App'
 import { native } from './env'
 import { keepFresh } from './fresh'
+import { Guard, startReports } from './Lapor'
 import { startStore } from './store'
 import './style.css'
 import './kelas.css'
 
+startReports()
 startStore()
 if (!native && !import.meta.env.VITE_OFFLINE) keepFresh()
-createRoot(document.getElementById('root')!).render(<App />)
+createRoot(document.getElementById('root')!).render(<Guard><App /></Guard>)
