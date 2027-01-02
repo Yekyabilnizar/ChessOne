@@ -65,11 +65,11 @@ export function GoodCard({ c, onClick, note, children }: { c: Collectible; onCli
 
 /** Jendela satu barang: gambar besar, keterangan, lalu tindakannya. Setelah berhasil, barangnya bisa langsung dipasang. */
 export function GoodModal({ item, title, onClose, children, act }: { item: string; title: string; onClose: () => void; children?: ReactNode; act: { label: ReactNode; run: () => Promise<unknown>; disabled?: boolean } }) {
-  const c = collectible(item)!, p = useStore().profile!, [had] = useState(() => countOf(p, item) > 0), [busy, setBusy] = useState(false), [done, setDone] = useState(false)
+  const c = collectible(item)!, [busy, setBusy] = useState(false), [done, setDone] = useState(false)
   return (
     <Modal title={done ? tr`Jadi milikmu` : title} onClose={onClose} className={`beli r${c.rare} ${done ? 'done' : ''}`}>
       <div className={`pajang of-${c.slot}`}><i className="rays" aria-hidden /><GearArt slot={c.slot} id={c.id} /></div>
-      <div className="beli-text"><em>{RARITIES[c.rare]}, {KINDS[c.slot]}</em><b>{c.name}</b><p>{c.blurb}</p>{!had && <small className="plus-poin">{tr`+${pointsOf(item)} poin koleksi`}</small>}</div>
+      <div className="beli-text"><em>{RARITIES[c.rare]}, {KINDS[c.slot]}</em><b>{c.name}</b><p>{c.blurb}</p><small className="plus-poin">{tr`+${num(pointsOf(item))} poin koleksi`}</small></div>
       {done ? <div className="row"><button type="button" className="btn plain" onClick={onClose}>{tr`Tutup`}</button><WearButton c={c} onDone={onClose} /></div>
         : <>{children}<button type="button" className="btn gold wide" disabled={busy || act.disabled} onClick={() => { setBusy(true); void act.run().then((ok) => { setBusy(false); if (ok) { play('promote'); setDone(true) } }) }}>{act.label}</button></>}
     </Modal>

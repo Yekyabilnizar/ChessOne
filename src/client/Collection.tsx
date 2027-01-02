@@ -1,7 +1,7 @@
 import { tr } from './lang'
 import { useState } from 'react'
 import { collectible, KEEPS, type Gift } from '../shared/economy'
-import { album, COLLECT_POINTS, collectPoints, gradeAt, ripeGrades, taken, type Entry } from '../shared/collection'
+import { album, COLLECT_POINTS, collectPoints, copies, gradeAt, ripeGrades, taken, type Entry } from '../shared/collection'
 import { owns, RARITIES, type Gear } from '../shared/progress'
 import { artUrl } from './art'
 import { GearArt, KINDS, num } from './Goods'
@@ -52,8 +52,8 @@ export function CollectionPage() {
       <section>
         <header className="bar-head"><h2>{tr`Poin tiap item`}</h2><p>{tr`Makin langka itemnya, makin besar poinnya.`}</p></header>
         <table className="poin"><thead><tr><th scope="col"><span className="sr">{tr`Asal item`}</span></th>{RARITIES.map((r, i) => <th key={r} scope="col" className={`r${i}`}>{r}</th>)}</tr></thead>
-          <tbody>{([['pusaka', tr`Shop, Roulette, Market`], ['main', tr`Dari bermain`]] as const).map(([k, name]) => <tr key={k}><th scope="row">{name}</th>{COLLECT_POINTS[k].map((n, i) => <td key={i}>{n}</td>)}</tr>)}</tbody></table>
-        <p className="fine">{tr`Item yang sama hanya dihitung sekali. Kalau item terakhirmu dijual di Market, poinnya ikut keluar.`}</p>
+          <tbody>{([['pusaka', tr`Shop, Roulette, Market`], ['main', tr`Dari bermain`]] as const).map(([k, name]) => <tr key={k}><th scope="row">{name}</th>{COLLECT_POINTS[k].map((n, i) => <td key={i}>{num(n)}</td>)}</tr>)}</tbody></table>
+        <p className="fine">{tr`Setiap salinan dihitung, jadi item kembar dari roulette tetap menambah poin. Item yang kamu jual di Market membawa pergi poinnya.`}</p>
       </section>
       {open && <GiftModal key={open} grade={open} points={points} onClose={() => setOpen(null)} />}
     </div>
@@ -88,11 +88,11 @@ function Album() {
       <header className="bar-head"><h2>{tr`Album`}</h2><p>{tr`${list.filter(mine).length} dari ${list.length} item terkumpul`}</p></header>
       <Segments label={tr`Jenis item`} value={slot} options={[['', tr`Semua`], ...kinds]} onChange={setSlot} />
       <div className="album">{list.map((e) => {
-        const has = mine(e), c = collectible(`${e.slot}.${e.id}`)
+        const n = copies(p, e), has = n > 0, c = collectible(`${e.slot}.${e.id}`)
         return (
           <a key={e.slot + e.id} className={`kartu r${e.rare} ${has ? '' : 'belum'}`} href={has || !c ? '#lemari' : c.coin ? '#shop' : '#roulette'}>
-            <span className={`art of-${e.slot}`}><GearArt slot={e.slot} id={e.id} /></span><b>{e.name}</b>
-            <small>{has ? <Icon n="check" /> : null}{tr`${e.points} poin`}</small>
+            <span className={`art of-${e.slot}`}><GearArt slot={e.slot} id={e.id} /></span>{n > 1 && <span className="owned">×{n}</span>}<b>{e.name}</b>
+            <small>{has ? <Icon n="check" /> : null}{tr`${num(e.points * Math.max(1, n))} poin`}</small>
             <span className="sr">{has ? tr`Sudah jadi milikmu` : tr`Belum punya`}</span>
           </a>
         )

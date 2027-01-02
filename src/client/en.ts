@@ -315,7 +315,7 @@ export const EN: Record<string, string> = {
   "Asal item": "Item source",
   "Shop, Roulette, Market": "Shop, Roulette, Market",
   "Dari bermain": "From playing",
-  "Item yang sama hanya dihitung sekali. Kalau item terakhirmu dijual di Market, poinnya ikut keluar.": "Duplicates count once. If you sell your last copy on the Market, its points go with it.",
+  "Setiap salinan dihitung, jadi item kembar dari roulette tetap menambah poin. Item yang kamu jual di Market membawa pergi poinnya.": "Every copy counts, so duplicates from the roulette still add points. Items you sell on the Market take their points with them.",
   "Hadiah {0}": "{0} reward",
   "Pasang semua": "Equip all",
   "{0} dari {1} poin": "{0} of {1} points",

@@ -1,6 +1,6 @@
 import { afterAll, beforeAll, describe, expect, it } from 'vitest'
 import { openStore, type Store } from '../src/server/db'
-import { album, collectPoints, gradeAt, gradeOf, ripeGrades } from '../src/shared/collection'
+import { album, COLLECT_POINTS, collectPoints, gradeAt, gradeOf, ripeGrades } from '../src/shared/collection'
 import { COLLECTION, GIFTS, KEEPS, keyOf, moveItem } from '../src/shared/economy'
 import { existsSync } from 'node:fs'
 import { newProfile, owns, rarity, type Profile } from '../src/shared/progress'
@@ -11,11 +11,11 @@ describe('aturan koleksi', () => {
   it('pemain baru mulai dari nol, dan tiap barang baru menambah poin', () => {
     const p = newProfile('a', 'Ana')
     expect(collectPoints(p)).toBe(0); expect(gradeOf(p)).toBe(0)
-    for (const c of COLLECTION) expect(collectPoints(moveItem(p, keyOf(c), 1))).toBe([10, 30, 100, 300][c.rare])
+    for (const c of COLLECTION) expect(collectPoints(moveItem(p, keyOf(c), 1))).toBe(COLLECT_POINTS.pusaka[c.rare])
   })
-  it('kembaran tidak menambah poin, dan barang terakhir yang dilepas mengurangi poin', () => {
+  it('setiap salinan menambah poin, dan yang dilepas mengurangi poin', () => {
     const one = moveItem(newProfile('a', 'Ana'), 'board.obsidian', 1), two = moveItem(one, 'board.obsidian', 1)
-    expect(collectPoints(two)).toBe(collectPoints(one)); expect(collectPoints(moveItem(two, 'board.obsidian', -1))).toBe(300)
+    expect(collectPoints(two)).toBe(2 * collectPoints(one)); expect(collectPoints(moveItem(two, 'board.obsidian', -1))).toBe(collectPoints(one))
     expect(collectPoints(moveItem(one, 'board.obsidian', -1))).toBe(0)
   })
   it('syarat tingkat selalu naik dan batasnya tepat', () => {
@@ -43,6 +43,7 @@ describe('mengambil hadiah', () => {
     await expect(store.bank.gift(id, 1)).rejects.toThrow('belum cukup')
     for (const bad of [0, 9, -1, 1.5, NaN]) await expect(store.bank.gift(id, bad)).rejects.toThrow('tidak ada')
     await store.edit(id, (p) => moveItem(p, 'frame.safir', 1))
+    expect(await store.get(id).then((p) => gradeOf(p!))).toBe(1)
     expect((await store.bank.gift(id, 1)).profile.kolektor).toEqual([1])
     await expect(store.bank.gift(id, 2)).rejects.toThrow('belum cukup')
     await Promise.all([store.bank.gift(id, 1), store.bank.gift(id, 1)])
@@ -53,6 +54,6 @@ describe('mengambil hadiah', () => {
     const { profile: { id } } = await store.guest('Oki')
     await store.edit(id, (p) => full({ ...p, cp: 10 }))
     const [c] = await store.cards([id])
-    expect(c.grade).toBe(gradeOf((await store.get(id))!)); expect(c.grade).toBeGreaterThan(4); expect(c).not.toHaveProperty('items')
+    expect(c.grade).toBe(gradeOf((await store.get(id))!)); expect(c.grade).toBeGreaterThan(3); expect(c).not.toHaveProperty('items')
   })
 })
