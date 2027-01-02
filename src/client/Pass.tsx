@@ -1,7 +1,7 @@
 import { locale, tr } from './lang'
 import { useEffect, useState, type CSSProperties } from 'react'
 import { MISSIONS, type Deal, type Gift } from '../shared/economy'
-import { GAME_POINTS, giftKey, LEVEL_POINTS, MISSION_POINTS, passLevel, passOf, ripeSlips, slip, type Pass, type PassState, type Prize, type Track } from '../shared/pass'
+import { GAME_POINTS, giftKey, LEVEL_POINTS, MISSION_POINTS, passLevel, passOf, passToken, ripeSlips, slip, STAGE, type Pass, type PassState, type Prize, type Track } from '../shared/pass'
 import { owns, RARITIES, type Gear } from '../shared/progress'
 import { seasonOf, themeOf } from '../shared/season'
 import { artUrl } from './art'
@@ -24,6 +24,9 @@ const GiftArt = ({ g, big }: { g: Gift; big?: boolean }) => (g.slot === 'title' 
 const PrizeArt = ({ p }: { p: Prize }) => { const g = p.gifts?.[0]; return g ? <span className={`art of-${g.slot}`}><GiftArt g={g} /></span> : <span className="art of-token"><img src={artUrl('token-2')} alt="" loading="lazy" draggable={false} /></span> }
 const prizeName = (p: Prize) => p.gifts?.[0].name ?? tr`${num(p.token!)} Token One`
 
+/** Barang paling menonjol di satu babak: bukan gelar bila ada pilihan lain, lalu yang paling langka. */
+const starOf = (pass: Pass, from: number, to: number) => pass.levels.slice(from, to).flatMap((l) => TRACKS.flatMap((t) => l[t]?.gifts ?? [])).sort((a, b) => Number(a.slot === 'title') - Number(b.slot === 'title') || b.rare - a.rare)[0]
+
 /** Halaman Tiket Musim: kemajuan, semua hadiah di kedua jalur, dan cara mendapat poin. */
 export function PassPage() {
   const { net } = useStore(), w = useWallet()
@@ -40,13 +43,14 @@ export function PassPage() {
 function Road({ pass, s }: { pass: Pass; s: PassState }) {
   const late = useWallet()!.pass.late, { end } = seasonOf(s.season), left = daysLeft(end), at = passLevel(pass, s.points), top = pass.levels.length, ripe = ripeSlips(s)
   const [open, setOpen] = useState<{ level: number; track: Track } | null>(null), [buying, setBuying] = useState(false), [won, setWon] = useState<Prize[] | null>(null), [busy, setBusy] = useState(false)
+  const [stage, setStage] = useState(() => Math.floor(Math.min(at, top - 1) / STAGE)), first = stage * STAGE
   const claim = async (season: number, only?: { level: number; track: Track }) => {
     setBusy(true); const d = await trade<Claimed>('pass/claim', { season, ...only }); setBusy(false)
     if (d) { play('win'); setOpen(null); setWon(d.got) }
   }
   const into = at >= top ? LEVEL_POINTS : s.points - at * LEVEL_POINTS
   return <>
-    <header className="hero tiket-top" style={{ '--latar': `url("${artUrl(`latar-${pass.levels.flatMap((l) => l.emas?.gifts ?? []).find((g) => g.slot === 'scene')?.id ?? 'senja'}`)}")` } as CSSProperties}>
+    <header className="hero tiket-top" style={{ '--latar': `url("${artUrl(`latar-${pass.latar}`)}")` } as CSSProperties}>
       <div>
         <p className="tiket-musim">{tr`Musim ${s.season}, ${themeOf(s.season).name}`}</p>
         <h1>{tr`Tiket Musim`}</h1>
@@ -63,9 +67,13 @@ function Road({ pass, s }: { pass: Pass; s: PassState }) {
 
     <section>
       <header className="bar-head"><h2>{pass.name}</h2><p>{pass.blurb} {tr`Ketuk hadiah untuk melihatnya lebih dekat.`}</p></header>
+      <div className="tiket-babak" role="group" aria-label={tr`Pilih tingkat`}>{Array.from({ length: Math.ceil(top / STAGE) }, (_, i) => {
+        const from = i * STAGE, to = Math.min(top, from + STAGE), n = ripe.filter((x) => x.level > from && x.level <= to).length, best = starOf(pass, from, to)
+        return <button key={i} type="button" aria-pressed={i === stage} aria-label={tr`Tingkat ${from + 1} sampai ${to}, ${best.name}`} onClick={() => setStage(i)}><span className={`art of-${best.slot}`}><GiftArt g={best} /></span><b>{from + 1}–{to}</b>{n > 0 && <i className="ping">{n}</i>}</button>
+      })}</div>
       <div className="jalur-kepala" aria-hidden><span>{tr`Jalur gratis`}</span><i /><span className="emas">{!s.gold && <Icon n="lock" />}{tr`Jalur emas`}</span></div>
-      <ol className="tiket-jalur">{pass.levels.map((l, i) => {
-        const level = i + 1, reached = level <= at
+      <ol className="tiket-jalur">{pass.levels.slice(first, first + STAGE).map((l, i) => {
+        const level = first + i + 1, reached = level <= at
         return (
           <li key={level} className={reached ? 'sampai' : level === at + 1 ? 'kini' : ''}>
             {TRACKS.map((track) => {
@@ -121,10 +129,10 @@ function PrizeModal({ pass, s, level, track, busy, onClose, onClaim, onBuy }: { 
 /** Semua isi jalur emas, harganya, dan yang langsung didapat, sebelum pemain membayar. */
 function BuyModal({ pass, s, left, onClose }: { pass: Pass; s: PassState; left: number; onClose: () => void }) {
   const coin = useWallet()!.coin, [busy, setBusy] = useState(false), at = passLevel(pass, s.points), short = coin < pass.price
-  const list = pass.levels.flatMap((l, i) => (l.emas?.gifts ?? []).map((g) => ({ g, level: i + 1 }))), now = list.filter((x) => x.level <= at).length
+  const list = pass.levels.flatMap((l, i) => (l.emas?.gifts ?? []).map((g) => ({ g, level: i + 1 }))), now = pass.levels.slice(0, at).filter((l) => l.emas).length, token = passToken(pass, 'emas'), spread = pass.levels.filter((l) => l.emas?.token).length
   return (
     <Modal title={tr`Buka jalur emas`} onClose={onClose} className="beli jalur-beli r2">
-      <ul className="isi-emas">{list.map(({ g, level }) => <li key={giftKey(g)} className={`r${g.rare}`}><span className={`art of-${g.slot}`}>{g.slot === 'title' ? <Icon n="star" /> : <GiftArt g={g} />}</span><div><b>{g.name}</b><small>{KIND[g.slot]}, {tr`tingkat ${level}`}</small></div>{level <= at && <Icon n="check" />}</li>)}</ul>
+      <ul className="isi-emas">{list.map(({ g, level }) => <li key={giftKey(g)} className={`r${g.rare}`}><span className={`art of-${g.slot}`}>{g.slot === 'title' ? <Icon n="star" /> : <GiftArt g={g} />}</span><div><b>{g.name}</b><small>{KIND[g.slot]}, {tr`tingkat ${level}`}</small></div>{level <= at && <Icon n="check" />}</li>)}{token > 0 && <li><span className="art"><img src={artUrl('token')} alt="" /></span><div><b>{tr`${num(token)} Token One`}</b><small>{tr`Dibagi di ${spread} tingkat`}</small></div></li>}</ul>
       <p>{now ? tr`${now} hadiah langsung bisa diambil. Sisanya terbuka saat kamu mencapai tingkatnya.` : tr`Tiap hadiah terbuka saat kamu mencapai tingkatnya dengan bermain.`} {left > 0 ? tr`Sisa waktu musim ini ${left} hari.` : tr`Musim ini berakhir hari ini pukul 24.00 WIB.`} {tr`Tingkat yang belum tercapai saat musim berakhir tidak terbuka.`}</p>
       <After kind="koin" have={coin} cost={pass.price} />
       {short ? <a className="btn gold wide" href="#shop">{tr`Isi Coin One di Shop`}</a> : <button type="button" className="btn gold wide" disabled={busy} onClick={() => { setBusy(true); void trade('pass/buy', { season: s.season }).then((d) => { setBusy(false); if (d) { play('win'); onClose() } }) }}>{tr`Buka`}<Price kind="koin" n={pass.price} /></button>}
