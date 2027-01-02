@@ -78,8 +78,8 @@ export function ProfilePage() {
           {p.title && <span className="title">{titleName(p.title)}</span>}
           <h1>{p.name}<button type="button" className="round" aria-label={tr`Ganti nama`} onClick={() => { setName(p.name); setEdit(true) }}><Icon n="edit" /></button></h1>
           <span className="who-level"><i>{tr`Level ${lv.level}`}</i><Bar v={lv.ratio} /><small>{tr`${lv.need - lv.into} XP lagi`}</small></span>
+          <a className="kol-kecil" href="#koleksi">{grade ? <><Grade n={grade} />{tr`Koleksi: ${KEEPS[grade - 1].name}`}</> : tr`Mulai koleksi`}</a>
         </div>
-        <a className="kol-kecil" href="#koleksi">{grade ? <><Grade n={grade} />{tr`Koleksi: ${KEEPS[grade - 1].name}`}</> : tr`Mulai koleksi`}</a>
         <a className="btn slim" href="#lemari"><Icon n="hanger" />{tr`Ubah penampilan`}</a>
       </header>
       <section className="dossier">
