@@ -2,6 +2,7 @@ import { tr } from './lang'
 import { useEffect, useState } from 'react'
 import { dayNumber, levelProgress, puzzleStreak, TIERS, tierIndex, titleName, type Mode } from '../shared/progress'
 import { gradeOf, honorOf, ripeGrades } from '../shared/collection'
+import { KEEPS } from '../shared/economy'
 import { RANKED_MINUTES } from '../shared/protocol'
 import { dailyPuzzle } from '../shared/puzzles'
 import { tapped, useStage, useWide } from './Arena'
@@ -50,7 +51,7 @@ export function Lobby({ onPlay, onResume, onSelingan, room, onRoom }: { /** Memb
     const t = setTimeout(() => setTalk(true), turn ? 9000 : 2600); return () => clearTimeout(t)
   }, [talk, turn])
   useEffect(() => { tapped.run = () => { again(); setTurn((n) => n + (talk ? 1 : 0)); setTalk(true) }; return () => { tapped.run = null } }, [talk])
-  const ripe = ripeGrades(p).length
+  const ripe = ripeGrades(p).length, grade = gradeOf(p)
   const gifts = useRipe(), wallet = useWallet(), [misi, setMisi] = useState(false)
   const tier = tierIndex(p.cp), above = TIERS[tier + 1]
   useStage({ shot: 'lobi', heat: mode === 'ranked' ? 1.7 : 1, say: talk ? line : undefined, board: p.board, pieces: setOf(p), scene: p.scene || 'senja', ...(wide ? { far: .92, y: .1 } : { far: innerHeight < 700 ? 1.85 : 1.6, y: -.03 }) })
@@ -64,6 +65,7 @@ export function Lobby({ onPlay, onResume, onSelingan, room, onRoom }: { /** Memb
         <span className="banner-cp"><b>{p.cp}</b><small>{TIERS[tier].name}</small></span>
         <small className="tier-line">{above ? tr`${above.cp - p.cp} CP lagi ke ${above.name}` : tr`Tingkat tertinggi`}</small>
         <span className="path" aria-hidden>{TIERS.map((t, i) => <i key={t.name} className={i < tier ? 'past' : i === tier ? 'now' : ''}><Rank tier={i} /></i>)}</span>
+        {grade > 0 && <span className="segel"><img src={artUrl(`koleksi-${grade}`)} alt={tr`Tingkat koleksi ${KEEPS[grade - 1].name}`} draggable={false} /></span>}
       </a>
 
       <div className="sisi">
@@ -87,7 +89,7 @@ export function Lobby({ onPlay, onResume, onSelingan, room, onRoom }: { /** Memb
             <a href="#shop" className="di-tab"><span className="gbr"><img src={artUrl('koin-2')} alt="" /></span><b>Shop</b></a>
             <a href="#roulette"><span className="gbr"><MiniWheel /></span><b>Roulette</b></a>
             <a href="#market"><span className="gbr"><img src={artUrl('token-2')} alt="" /></span><b>Market</b></a>
-            <a href="#koleksi"><span className="gbr"><img src={artUrl(`koleksi-${gradeOf(p) || 1}-kecil`)} alt="" /></span><b>{tr`Koleksi`}</b>{online && ripe > 0 && <i className="ping">{ripe}</i>}</a>
+            <a href="#koleksi"><span className="gbr"><img src={artUrl(`koleksi-${grade || 1}-kecil`)} alt="" /></span><b>{tr`Koleksi`}</b>{online && ripe > 0 && <i className="ping">{ripe}</i>}</a>
           </div>
         </nav>
         {wide && here.length > 0 && <ul className="people hud">{here.slice(0, 3).map((f) => <Person key={f.id} c={f} status={f.status} />)}</ul>}
