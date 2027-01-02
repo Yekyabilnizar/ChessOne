@@ -1,10 +1,10 @@
 import { fromServer, tr } from './lang'
 import { useSyncExternalStore } from 'react'
 import type { ClientMsg, GameView, Seat, Seek, ServerMsg, TableView } from '../shared/protocol'
-import type { Gain, Mode } from '../shared/progress'
+import type { Gain, Mode, Profile } from '../shared/progress'
 import { serverUrl } from './env'
 import { checkNow } from './fresh'
-import { getState, setServerProfile, toast } from './store'
+import { api, getState, setServerProfile, toast } from './store'
 
 export interface Lobby {
   link: 'off' | 'connecting' | 'on'
@@ -120,6 +120,15 @@ function receive(m: ServerMsg) {
     case 'ready':
       tries = 0; checkNow()
       set({ link: 'on', online: m.online, epoch: lobby.epoch + 1 })
+      // Pertandingannya berakhir selagi sambungan terputus: jangan biarkan papan yang sudah tidak ada tetap terbuka.
+      if (lobby.game && m.game !== undefined && m.game !== lobby.game.id) {
+        if (lobby.game.over) set({ game: { ...lobby.game, rematch: { possible: false, offeredBy: null } } })
+        else {
+          set({ game: null }); toast(tr`Pertandingan tadi sudah berakhir. Hasilnya bisa dilihat di Profil.`)
+          outbox = outbox.filter((x) => x.t !== 'resign' && x.t !== 'draw' && x.t !== 'nodraw')
+          void api<Profile>('GET', '/api/me').then(setServerProfile, () => {})
+        }
+      }
       for (const x of outbox.splice(0)) send(x)
       return
     case 'seeks': return set({ online: m.online, seeks: m.list.filter((s) => s.id !== getState().base?.id) })

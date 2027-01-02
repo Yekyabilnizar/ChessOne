@@ -74,7 +74,7 @@ Untuk mengembangkan, jalankan `npm run dev`. Pengujian: `npm test`.
 ## Memasang di internet
 
 1. **Database.** Buat database Postgres, misalnya di [Neon](https://neon.com), lalu salin alamat koneksinya. Postgres gratis dari Render dihapus setelah 30 hari, jadi jangan dipakai untuk data pemain.
-2. **Server.** Di [Render](https://dashboard.render.com/blueprints), pilih New Blueprint Instance dan repository ini. Isi `DATABASE_URL`. Kosongkan dulu kedua isian Google. Alamat website (`chessone.getcomput.com`) diatur di `render.yaml`; di pengelola DNS domainnya, buat CNAME `chessone` ke alamat `onrender.com` layanan ini. Paket gratis tidur setelah 15 menit sepi dan butuh sekitar satu menit untuk bangun. Pertandingan yang sedang berjalan hilang bila server dimulai ulang.
+2. **Server.** Di [Render](https://dashboard.render.com/blueprints), pilih New Blueprint Instance dan repository ini. Isi `DATABASE_URL`. Kosongkan dulu kedua isian Google. Alamat website (`chessone.getcomput.com`) diatur di `render.yaml`; di pengelola DNS domainnya, buat CNAME `chessone` ke alamat `onrender.com` layanan ini. Paket gratis tidur setelah 15 menit sepi dan butuh sekitar satu menit untuk bangun. Pertandingan yang sedang berjalan dilanjutkan setelah server dimulai ulang.
 3. **Login email.** Nyalakan Neon Auth di project Neon, lalu isi `EMAIL_AUTH_URL` dengan Auth URL-nya. Untuk banyak pemain, pasang SMTP sendiri di pengaturan Neon Auth karena pengirim bawaannya dibatasi.
 4. **Login Google.** Di [Google Auth Platform](https://console.developers.google.com/auth/clients), buat client bertipe Web application. Isi Authorized redirect URI dengan `https://chessone.getcomput.com/auth/google/callback`. Salin Client ID dan Client secret ke `GOOGLE_CLIENT_ID` dan `GOOGLE_CLIENT_SECRET` di Render. Secret hanya ditampilkan sekali. Jangan pernah menyimpannya di repository.
 5. **Aplikasi Android.** APK dari workflow "Aplikasi Android" memakai server `https://chessone.getcomput.com` dan muncul di halaman Releases. Untuk server lain, isi variabel `SERVER_URL` di GitHub (Settings, Secrets and variables, Actions, Variables), lalu jalankan ulang workflow itu.
@@ -92,7 +92,13 @@ Untuk mengembangkan, jalankan `npm run dev`. Pengujian: `npm test`.
 
 APK dari workflow ditandatangani dengan kunci uji coba yang berganti tiap kali dibangun, jadi versi lama perlu dihapus sebelum memasang yang baru. Untuk Google Play, bangun versi release dengan kunci milik sendiri.
 
-Server menyimpan antrean dan pertandingan yang berjalan di memori, jadi jalankan satu instance saja.
+Pertandingan catur serta meja Ludo dan Ular Tangga yang sedang berjalan disimpan di database setiap kali berubah, jadi bisa dilanjutkan setelah rilis atau server dimulai ulang:
+
+- Jam catur hanya berkurang selama server hidup, lalu berhenti sampai pemain yang mendapat giliran kembali.
+- Pemain punya 2 menit untuk kembali. Bila hanya satu yang kembali, dia menang; bila tidak ada, pertandingannya dibatalkan tanpa hasil. Bila server mati lebih dari 10 menit, semua pertandingannya dibatalkan.
+- Hasil, XP, dan CP kedua pemain dicatat bersama penutupan pertandingannya dalam satu transaksi, jadi tidak bisa tercatat dua kali.
+
+Antrean pencarian lawan tetap di memori, dan hanya satu server yang memegang pertandingan pada satu waktu: yang terakhir menerima pemain. Jadi jalankan satu instance saja, dan jangan menyambungkan server percobaan ke database pemain.
 
 ## Susunan kode
 
@@ -104,6 +110,7 @@ Server menyimpan antrean dan pertandingan yang berjalan di memori, jadi jalankan
 - `src/shared/pass.ts`: isi, harga, dan poin Tiket Musim. Tiap musim perlu satu tiket baru di `PASSES`; tanpa itu halamannya menampilkan keterangan sedang disiapkan. Jadwal musim ada di `src/shared/season.ts`.
 - `src/shared/season.ts`: jadwal dan tema musim. `src/shared/musim.ts`: pengaturan ulang CP dan hadiah musim. Server mengganti musim lewat `turn()` di `src/server/db.ts`, termasuk bila sedang tidur saat musimnya berganti.
 - `src/shared/selingan.ts`: aturan Ludo dan Ular Tangga. `src/server/tables.ts`: meja onlinenya; dadu dikocok server.
+- `src/server/lead.ts`: penyimpanan pertandingan yang berjalan dan serah terima dari server lama ke server baru saat rilis.
 - `src/server/push.ts`: isi dan pengiriman notifikasi. `src/client/kabar.ts`: izin dan pendaftaran perangkat. `public/notif.js`: bagian service worker yang menampilkannya.
 - `src/client`: tampilan (React). Gaya bidak bisa dipilih: 3D atau 2D.
 - `src/client/pusaka.ts`: gambar dan gerakan lima efek gerak Legendaris; efek bawaan ada di `fx.ts`.
