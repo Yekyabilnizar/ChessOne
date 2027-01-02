@@ -25,6 +25,7 @@ import { useFriendSync, useFriends } from './social'
 import { initMusic, playScene, syncMusic } from './music'
 import { play } from './sound'
 import { LangPicker } from './Settings'
+import { UpdateNote } from './Update'
 import { listenNotif, refreshNotif } from './kabar'
 import { hush } from './voice'
 import { finishGoogle, getState, loginGoogle, loginGuest, toast, useStore } from './store'
@@ -282,6 +283,7 @@ export function App() {
       {profile && !lobby.game && !local && sheet === 'ranked' && <RankedSheet onClose={() => setSheet(null)} />}
       {profile && !fighting && fun && <SelinganSheet kind={fun} onClose={() => setFun(null)} onLocal={(setup, resume) => { setFun(null); scrollTo(0, 0); setSide({ setup, resume }) }} />}
       {profile && tab === 'main' && !fighting && !inRoom && !route.replay && !sheet && !fun && !lobby.queue && !lobby.invite && !lobby.dare && <SeasonEnd />}
+      {!fighting && !inRoom && !route.replay && !sheet && !fun && !lobby.queue && !lobby.invite && !lobby.dare && (!profile || tab === 'main') && <UpdateNote />}
       {getState().token && !lobby.game && !table && <><Waiting /><TableWait /><Invite /></>}
       {profile && !lobby.game && !table && <PlayerLayer />}
       {note && <div className="toast" role="status" popover="manual" ref={(e) => { if (e && !e.matches(':popover-open')) e.showPopover() }}>{note}</div>}

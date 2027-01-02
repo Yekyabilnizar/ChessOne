@@ -3,6 +3,7 @@ import { mascotOf } from '../shared/progress'
 import { lang, setLang, tr, type Lang } from './lang'
 import { NotifSettings } from './Notif'
 import { toggleMusic, toggleSound, toggleVoice, useStore } from './store'
+import { UpdateRow } from './Update'
 import { Icon, Modal, Segments } from './ui'
 
 /** Nama bahasa ditulis dalam bahasanya sendiri supaya selalu bisa ditemukan. */
@@ -28,6 +29,7 @@ function Settings({ onClose }: { onClose: () => void }) {
         {Switch({ label: tr`Efek suara`, on: sound, flip: toggleSound })}
         {Switch({ label: tr`Suara ${name}`, on: voice, flip: toggleVoice, note: tr`${name} berbicara dalam bahasa Inggris, di luar pertandingan.` })}
         <NotifSettings />
+        <UpdateRow />
       </div>
     </Modal>
   )

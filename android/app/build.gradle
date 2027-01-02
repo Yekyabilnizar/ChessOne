@@ -20,12 +20,17 @@ android {
         // Harus selalu naik: Android menolak memasang nomor yang lebih kecil.
         versionCode build
         versionName "1.0.$build"
+        // Alamat ChessOne.apk dan versi.json yang diperiksa aplikasi untuk memperbarui diri.
+        buildConfigField 'String', 'UPDATE_URL', "\"${System.getenv('ANDROID_UPDATE_URL') ?: 'https://github.com/yekyabilnizar/chessone/releases/download/android-terbaru'}\""
         testInstrumentationRunner "androidx.test.runner.AndroidJUnitRunner"
         aaptOptions {
              // Files and dirs to omit from the packaged assets dir, modified to accommodate modern web apps.
              // Default: https://android.googlesource.com/platform/frameworks/base/+/282e181b58cf72b6ca770dc7ca5f91f135444502/tools/aapt/AaptAssets.cpp#61
             ignoreAssetsPattern = '!.svn:!.git:!.ds_store:!*.scc:.*:!CVS:!thumbs.db:!picasa.ini:!*~'
         }
+    }
+    buildFeatures {
+        buildConfig = true
     }
     signingConfigs {
         tetap {

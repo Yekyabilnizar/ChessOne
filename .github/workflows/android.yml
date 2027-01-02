@@ -3,7 +3,10 @@
 # dengan alamat server supaya ranked, main online, dan login Google aktif di aplikasi.
 name: Aplikasi Android
 on:
-  push: { branches: [main] }
+  push:
+    branches: [main]
+    # Perubahan server saja tidak menghasilkan APK baru, supaya pemain tidak diminta memperbarui tanpa alasan.
+    paths: [android/**, public/**, src/client/**, src/shared/**, index.html, package.json, package-lock.json, vite.config.ts, capacitor.config.ts, .github/workflows/android.yml]
   workflow_dispatch:
 permissions: { contents: write }
 concurrency: { group: android, cancel-in-progress: true }
@@ -45,5 +48,8 @@ jobs:
           fi
           if [ -n "$ANDROID_KEYSTORE" ]; then catatan=android/catatan-rilis.md; else catatan=android/catatan-uji-coba.md; fi
           gh release upload android-terbaru ChessOne.apk --clobber
+          # Dibaca aplikasi yang sudah terpasang. Diunggah terakhir, jadi pemain baru diberi tahu setelah APK-nya siap.
+          jq -n --argjson build "$ANDROID_BUILD" --argjson size "$(stat -c %s ChessOne.apk)" --arg sha256 "$(sha256sum ChessOne.apk | cut -d' ' -f1)" '{$build, $size, $sha256}' > versi.json
+          gh release upload android-terbaru versi.json --clobber
           gh release edit android-terbaru --notes-file "$catatan"
-        env: { GH_TOKEN: '${{ github.token }}' }
+        env: { GH_TOKEN: '${{ github.token }}', ANDROID_BUILD: '${{ github.run_number }}' }
