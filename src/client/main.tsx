@@ -5,6 +5,7 @@ import { native } from './env'
 import { keepFresh } from './fresh'
 import { startStore } from './store'
 import './style.css'
+import './kelas.css'
 
 startStore()
 if (!native && !import.meta.env.VITE_OFFLINE) keepFresh()

@@ -1,6 +1,8 @@
+import { EN_KELAS } from './en-kelas'
 /** Kamus Inggris. Kuncinya kalimat Indonesia di kode; {0}, {1} adalah isian. tests/bahasa.test.ts menjaga agar tidak ada yang terlewat. */
 export const EN_RARITIES = ['Common', 'Rare', 'Epic', 'Legendary']
 export const EN: Record<string, string> = {
+  ...EN_KELAS,
   // Lobi dan menu
   'Lobi': 'Lobby', 'Teka-teki': 'Puzzles', 'Komunitas': 'Community', 'Lemari': 'Wardrobe', 'Profil': 'Profile', 'Bebas': 'Any', '{0} menit': '{0} min',
   'ChessOne': 'ChessOne', 'Catur klasik dan ranked, online maupun offline.': 'Classic and ranked chess, online and offline.', 'Masuk dengan Google': 'Sign in with Google',

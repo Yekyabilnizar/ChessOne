@@ -7,6 +7,7 @@ import { createApp } from '../src/server/app'
 import { openStore, type Store } from '../src/server/db'
 import type { ClientMsg, GameView, ServerMsg, TableView } from '../src/shared/protocol'
 import { dayNumber, type Profile } from '../src/shared/progress'
+import { CHAPTERS, LESSON_XP, stepDone, stepHint, type Lesson } from '../src/shared/lessons'
 import { dailyPuzzle } from '../src/shared/puzzles'
 
 let store: Store, app: ReturnType<typeof createApp>, fake: Server, base = '', sub = 'g-1'
@@ -402,4 +403,23 @@ it('lawan ikut melihat efek gerak yang dipakai', async () => {
   const g = await b.game((x) => !x.over), [me, foe] = g.you === 'w' ? [g.white, g.black] : [g.black, g.white]
   expect([foe.name, foe.fx, me.fx]).toEqual(['Efek A', 'naga', undefined])
   a.send({ t: 'resign' }); await b.game((x) => !!x.over)
+})
+
+describe('kelas catur', () => {
+  const answers = (l: Lesson) => l.steps.map((s) => { const out: string[] = []; while (!stepDone(s, out)) out.push(stepHint(s, out)!); return out })
+  it('XP sekali per pelajaran, hadiah bab sekali per akun, jawaban palsu ditolak', async () => {
+    const { token } = await guest('Murid'), c = CHAPTERS[0]
+    expect((await api('POST', '/api/lesson', { id: c.lessons[0].id, answers: [['a1h8'], ['a1a5']] }, token)).status).toBe(400)
+    expect((await api('POST', '/api/lesson', { id: 'apa-saja', answers: [] }, token)).status).toBe(400)
+    for (const l of c.lessons) {
+      expect((await api('POST', '/api/lesson/claim', { chapter: c.id }, token)).status).toBe(400)
+      for (let i = 0; i < 2; i++) expect((await api('POST', '/api/lesson', { id: l.id, answers: answers(l) }, token)).status).toBe(200)
+    }
+    const me = (await api('GET', '/api/me', undefined, token)).body as Profile
+    expect(me.xp).toBe(c.lessons.length * LESSON_XP)
+    const two = await Promise.all([0, 1].map(() => api('POST', '/api/lesson/claim', { chapter: c.id }, token)))
+    for (const r of two) { expect(r.status).toBe(200); expect(r.body.wallet).toMatchObject({ coin: 0, token: c.token }) }
+    expect(two[0].body.profile.kelas.gifts).toEqual([c.id])
+    expect((await api('GET', '/api/ledger', undefined, token)).body).toMatchObject([{ coin: 0, token: c.token, kind: 'kelas', note: c.id }])
+  })
 })

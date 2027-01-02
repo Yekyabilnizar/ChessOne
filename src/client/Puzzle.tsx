@@ -10,17 +10,21 @@ import { play } from './sound'
 import { setOf, solveDaily, useStore } from './store'
 import { Hero, Icon, Segments } from './ui'
 
+/** Bagian yang dipilih dari halaman kelas catur. */
+export const MODE = 'chessone.teka'
 const KEY = 'chessone.latihan'
 const loadDone = (): Set<string> => { try { return new Set(JSON.parse(localStorage.getItem(KEY) ?? '[]')) } catch { return new Set() } }
 const HARI = [tr`Sen`, tr`Sel`, tr`Rab`, tr`Kam`, tr`Jum`, tr`Sab`, tr`Min`]
 
 export function PuzzlePage() {
+  const from = sessionStorage.getItem(MODE)
   const p = useStore().profile!
   const [today] = useState(dayNumber)
-  const [mode, setMode] = useState<'daily' | 'train'>('daily'), [mate, setMate] = useState(2), [done, setDone] = useState(loadDone), [at, setAt] = useState(0)
+  const [mode, setMode] = useState<'daily' | 'train'>(from === 'train' ? 'train' : 'daily'), [mate, setMate] = useState(2), [done, setDone] = useState(loadDone), [at, setAt] = useState(0)
   const pool = useMemo(() => PUZZLES.filter((q) => q.mate === mate), [mate])
   const solvedToday = (p.puzzle?.last ?? 0) >= today
   const puzzle = mode === 'daily' ? dailyPuzzle(today) : pool[at % pool.length]
+  useEffect(() => sessionStorage.removeItem(MODE), [])
   // Latihan dilanjutkan dari soal pertama yang belum terjawab.
   useEffect(() => { const i = pool.findIndex((q) => !done.has(q.fen)); setAt(Math.max(0, i)) }, [pool])
   const solved = (moves: string[]) => {
@@ -32,7 +36,7 @@ export function PuzzlePage() {
   const streak = puzzleStreak(p, today), week = today - ((today + 3) % 7)
   return (
     <div className="page puzzles">
-      <Hero title={tr`Teka-teki`} text={mode === 'daily' ? tr`Satu soal baru setiap hari. Jawab untuk mendapat ${PUZZLE_XP} XP.` : tr`Asah hitunganmu, dari mat 1 sampai mat 3 langkah.`} look="teka" piece="jati-wn"><Segments label={tr`Jenis teka-teki`} value={mode} options={[['daily', tr`Hari ini`], ['train', tr`Latihan`]]} onChange={setMode} /></Hero>
+      <Hero title={tr`Teka-teki`} text={mode === 'daily' ? tr`Satu soal baru setiap hari. Jawab untuk mendapat ${PUZZLE_XP} XP.` : tr`Asah hitunganmu, dari mat 1 sampai mat 3 langkah.`} look="teka" piece="jati-wn"><Segments<'daily' | 'train' | 'learn'> label={tr`Jenis teka-teki`} value={mode} options={[['daily', tr`Hari ini`], ['train', tr`Latihan`], ['learn', tr`Belajar`]]} onChange={(m) => { if (m === 'learn') location.hash = 'belajar'; else setMode(m) }} /></Hero>
       <Solver key={puzzle.fen} puzzle={puzzle} already={mode === 'daily' && solvedToday} onSolved={solved}
         next={mode === 'train' ? () => setAt(at + 1) : () => setMode('train')} nextLabel={mode === 'train' ? tr`Soal berikutnya` : tr`Lanjut latihan`}>
         {mode === 'daily' ? <section className="streak">

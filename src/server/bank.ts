@@ -4,6 +4,7 @@ import {
   type Deal, type ItemKey, type LedgerKind, type LedgerRow, type Listing, type MarketView, type Pity, type RouletteView, type SpinResult, type Wallet,
 } from '../shared/economy'
 import { gradeOf, taken } from '../shared/collection'
+import { chapterDone, CHAPTERS } from '../shared/lessons'
 import type { Profile } from '../shared/progress'
 import type { Db, Query } from './db'
 import type { PayStatus } from './midtrans'
@@ -134,6 +135,18 @@ export function createBank(db: Db, opts: BankOptions = {}) {
         await q('select pg_advisory_xact_lock(7108)')
         await q('insert into engravings (grade, no, user_id) select $1::int, coalesce(max(no), 0) + 1, $2 from engravings where grade = $1::int', [grade, id])
       }
+      return deal(q, out)
+    }),
+
+    /** Hadiah Token One satu bab kelas catur, sekali untuk tiap akun. */
+    chapter: (id: string, chapter: string): Promise<Deal> => db.tx(async (q) => {
+      const p = (await lock(q, id)).get(id)!, c = CHAPTERS.find((x) => x.id === chapter)
+      if (!c) throw new BankError('Bab ini tidak ada')
+      if (p.kelas?.gifts.includes(c.id)) return deal(q, p)
+      if (!chapterDone(p, c)) throw new BankError('Selesaikan semua pelajaran di bab ini dulu')
+      const out: Profile = { ...p, kelas: { done: p.kelas!.done, gifts: [...p.kelas!.gifts, c.id] } }
+      await q('update users set profile = $2 where id = $1', [id, JSON.stringify(out)])
+      await pay(q, id, { token: c.token }, 'kelas', c.id)
       return deal(q, out)
     }),
 
