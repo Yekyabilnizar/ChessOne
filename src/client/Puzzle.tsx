@@ -71,7 +71,7 @@ function Solver({ puzzle, already, onSolved, next, nextLabel, children }: { puzz
   const mood: Mood = state === 'done' ? 'senang' : state === 'wrong' ? 'kaget' : played.length ? 'senang' : 'pikir'
   return (
     <div className="solver">
-      <div className={`solver-board ${state}`}><Board chess={chess} moves={moves} start={puzzle.fen} skin={me.board} pieces={setOf(me)} flip={puzzle.you === 'b'} movable={mine ? puzzle.you : null}
+      <div className={`solver-board ${state}`}><Board chess={chess} moves={moves} start={puzzle.fen} skin={me.board} pieces={setOf(me)} fx={{ [puzzle.you]: me.fx }} flip={puzzle.you === 'b'} movable={mine ? puzzle.you : null}
         hint={help && mine ? { from: want.slice(0, 2), to: help > 1 ? want.slice(2, 4) : want.slice(0, 2) } : null} onMove={move} /></div>
       <aside>
         <div className="task"><Jaka mood={mood} say={say} /><div><h2>{tr`${side} jalan, skakmat dalam ${puzzle.mate} langkah`}</h2><p aria-live="polite">{say}</p></div></div>

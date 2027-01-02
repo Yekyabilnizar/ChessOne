@@ -2,7 +2,7 @@ import type { AddressInfo } from 'node:net'
 import { afterAll, beforeAll, describe, expect, it } from 'vitest'
 import { createApp } from '../src/server/app'
 import { openStore, type Store } from '../src/server/db'
-import { collectible, COLLECTION, countOf, EVENTS, keyOf, missionDay, moveItem, netOf, nextMissions, NO_PITY, ODDS, spin, SPIN_COST, SURE_EPIC, SURE_LEGEND } from '../src/shared/economy'
+import { collectible, COLLECTION, countOf, EVENTS, eventsNow, keyOf, missionDay, moveItem, netOf, nextMissions, NO_PITY, ODDS, spin, SPIN_COST, SURE_EPIC, SURE_LEGEND } from '../src/shared/economy'
 import { applyPuzzle, dayNumber, newProfile, owns, type GameRecord, type Profile } from '../src/shared/progress'
 
 let store: Store, app: ReturnType<typeof createApp>, base = '', n = 0
@@ -35,6 +35,8 @@ describe('aturan', () => {
     expect(ODDS.reduce<number>((a, b) => a + b, 0)).toBe(100)
     expect(new Set(COLLECTION.map(keyOf)).size).toBe(COLLECTION.length)
     for (const ev of EVENTS) { expect(ev.pool).toHaveLength(12); for (const r of [0, 1, 2, 3]) expect(ev.pool.some((k) => collectible(k)?.rare === r)).toBe(true) }
+    for (const ev of EVENTS) { expect(new Set(ev.pool).size).toBe(12); expect(ev.pool.filter((k) => collectible(k)!.rare === 3).map((k) => collectible(k)!.slot).sort()).toEqual(['board', 'fx', 'pieces']) }
+    expect(EVENTS).toHaveLength(5); expect(eventsNow()).toEqual(EVENTS)
     // Nasib terburuk: dadu selalu jatuh di Umum.
     let pity = NO_PITY
     const rares = Array.from({ length: SURE_LEGEND }, () => { const r = spin(EVENTS[0], pity, () => 0); pity = r.pity; return collectible(r.key)!.rare })
@@ -45,6 +47,13 @@ describe('aturan', () => {
     const seen = [0, 0, 0, 0], N = 40000
     for (let i = 0; i < N; i++) seen[collectible(spin(EVENTS[0], NO_PITY, (k) => Math.floor(Math.random() * k)).key)!.rare]++
     ODDS.forEach((o, i) => expect(Math.abs(seen[i] / N * 100 - o)).toBeLessThan(1.5))
+  })
+  it('tiga Legendaris pertama dari satu bundel selalu berbeda', () => {
+    for (const ev of EVENTS) {
+      const got: string[] = []
+      for (let i = 0; i < 6; i++) got.push(spin(ev, { epic: 0, legend: SURE_LEGEND - 1, total: 0 }, () => 0, (k) => got.includes(k)).key)
+      expect(new Set(got.slice(0, 3)).size).toBe(3); expect(got.every((k) => collectible(k)!.rare === 3)).toBe(true)
+    }
   })
   it('barang terakhir yang dilepas berhenti dipakai', () => {
     let p: Profile = moveItem(newProfile('a', 'Ana'), 'board.obsidian', 2)
@@ -91,6 +100,21 @@ it('Magic Roulette memotong coin, memberi barang, dan mengingat jaminan', async 
   expect((await call('/api/roulette', a.token)).body.history).toHaveLength(11)
   expect((await call('/api/roulette/spin', a.token, { n: 10, event: 'gerhana', ref: ref() })).status).toBe(400)
   await audit(a.id)
+})
+
+it('tiap bundel punya hadiah dan jaminan sendiri, dan efek geraknya bisa dipasang', async () => {
+  const a = await player('Nana', 600)
+  const won = (await call('/api/roulette/spin', a.token, { n: 10, event: 'naga', ref: ref() })).body.won as string[]
+  expect(won.every((k) => (EVENTS.find((e) => e.id === 'naga')!.pool as string[]).includes(k))).toBe(true)
+  expect((await call('/api/roulette?event=naga', a.token)).body).toMatchObject({ event: 'naga', pity: { total: 10 } })
+  for (const q of ['', '?event=gerhana', '?event=tidakada']) expect((await call(`/api/roulette${q}`, a.token)).body).toEqual({ event: 'gerhana', pity: NO_PITY, history: [] })
+  expect((await call('/api/roulette/spin', a.token, { n: 1, event: 'tidakada', ref: ref() })).body.error).toBe('Event ini sudah berakhir')
+  const wear = (fx: string) => fetch(`${base}/api/me`, { method: 'PATCH', headers: { authorization: `Bearer ${a.token}` }, body: JSON.stringify({ fx }) })
+  expect((await wear('garuda')).status).toBe(403)
+  await store.edit(a.id, (p) => moveItem(p, 'fx.garuda', 1))
+  expect(await (await wear('garuda')).json()).toMatchObject({ fx: 'garuda' })
+  expect((await store.edit(a.id, (p) => moveItem(p, 'fx.garuda', -1))).fx).toBe('')
+  expect((await wear('')).status).toBe(200)
 })
 
 describe('Market', () => {

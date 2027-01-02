@@ -6,7 +6,7 @@
 import type { Gear, Profile } from './progress'
 
 /* ---------- Koleksi ---------- */
-export type ItemSlot = Extract<Gear, 'board' | 'pieces' | 'suit' | 'scene' | 'frame'>
+export type ItemSlot = Extract<Gear, 'board' | 'pieces' | 'fx' | 'suit' | 'scene' | 'frame'>
 export interface Collectible {
   slot: ItemSlot; id: string; name: string; blurb: string
   /** 0 Umum sampai 3 Legendaris. */
@@ -25,9 +25,24 @@ export const COLLECTION: Collectible[] = [
   { slot: 'suit', id: 'kopi', name: 'Jas Cokelat Kopi', blurb: 'Wol cokelat tua untuk sore yang panjang.', rare: 0, coin: 60 , color: '#3a261a' },
   { slot: 'suit', id: 'nila', name: 'Jas Beludru Nila', blurb: 'Beludru biru nila, sewarna kain celup.', rare: 1, coin: 120, color: '#1f2352' },
 
-  { slot: 'scene', id: 'gerhana', name: 'Gerhana Emas', blurb: 'Gerhana matahari total di atas kawah. Koronanya menyala emas.', rare: 3 },
+  { slot: 'scene', id: 'gerhana', name: 'Gerhana Emas', blurb: 'Gerhana matahari total di atas kawah. Koronanya menyala emas.', rare: 2 },
+  // Lima bundel Legendaris: satu bidak, satu efek gerak, dan satu papan untuk tiap bundel.
   { slot: 'board', id: 'obsidian', name: 'Papan Obsidian Keraton', blurb: 'Batu obsidian berurat emas dari lantai keraton.', rare: 3 },
   { slot: 'pieces', id: 'obsidian', name: 'Bidak Obsidian Keraton', blurb: 'Emas tuang melawan obsidian berurat emas.', rare: 3 },
+  { slot: 'fx', id: 'gerhana', name: 'Korona Gerhana', blurb: 'Gerhana terbuka di petak tujuan, dan koronanya menyapu papan.', rare: 3 },
+  { slot: 'board', id: 'kawung', name: 'Papan Kawung Agung', blurb: 'Gading dan pernis hitam, bertatah kawung emas di tiap petak.', rare: 3 },
+  { slot: 'pieces', id: 'kawung', name: 'Bidak Kawung Agung', blurb: 'Badannya dililit batik kawung emas, dengan butiran emas di kakinya.', rare: 3 },
+  { slot: 'fx', id: 'kawung', name: 'Mekar Kawung', blurb: 'Kelopak kawung emas bermekaran di setiap langkahmu.', rare: 3 },
+  { slot: 'board', id: 'garuda', name: 'Papan Garuda Kencana', blurb: 'Bulu garuda berukir emas di atas pernis merah tua.', rare: 3 },
+  { slot: 'pieces', id: 'garuda', name: 'Bidak Garuda Kencana', blurb: 'Berselimut bulu emas, dengan batu delima di puncaknya.', rare: 3 },
+  { slot: 'fx', id: 'garuda', name: 'Kepak Garuda', blurb: 'Sepasang sayap emas membentang saat bidakmu mendarat.', rare: 3 },
+  { slot: 'board', id: 'naga', name: 'Papan Naga Samudra', blurb: 'Giok pucat dan hijau laut dalam, bertatah sisik naga.', rare: 3 },
+  { slot: 'pieces', id: 'naga', name: 'Bidak Naga Samudra', blurb: 'Bersisik emas dari kaki sampai leher, bermahkota zamrud.', rare: 3 },
+  { slot: 'fx', id: 'naga', name: 'Ombak Naga', blurb: 'Naga emas meliuk di jalurmu, lalu ombaknya pecah di petak tujuan.', rare: 3 },
+  { slot: 'board', id: 'pamor', name: 'Papan Keris Pamor', blurb: 'Baja lipat dengan pamor yang berbeda di tiap petak.', rare: 3 },
+  { slot: 'pieces', id: 'pamor', name: 'Bidak Keris Pamor', blurb: 'Baja terang melawan besi hitam berpamor, bersepuh emas.', rare: 3 },
+  { slot: 'fx', id: 'pamor', name: 'Tebasan Keris', blurb: 'Keris melesat lebih dulu, lalu dua tebasan cahaya menyilang.', rare: 3 },
+
   { slot: 'board', id: 'merapi', name: 'Papan Bara Merapi', blurb: 'Batu vulkanik dengan urat lava yang masih membara.', rare: 2 },
   { slot: 'pieces', id: 'merapi', name: 'Bidak Bara Merapi', blurb: 'Abu pucat melawan basal yang retak menyala.', rare: 2 },
   { slot: 'frame', id: 'kawung', name: 'Bingkai Kawung Emas', blurb: 'Emas dan hitam berselang, mengikuti irama batik kawung.', rare: 2 },
@@ -72,12 +87,24 @@ export interface RouletteEvent {
   /** Dua belas barang, sesuai urutan di roda. */
   pool: ItemKey[]
 }
-/** Untuk mengadakan event baru, tambahkan di sini. Yang tampil adalah event terakhir yang sedang berlaku. */
-export const EVENTS: RouletteEvent[] = [{
-  id: 'gerhana', name: 'Pusaka Gerhana', blurb: 'Obsidian keraton, bara Merapi, dan langit gerhana emas.', start: '2027-01-01T00:00:00+07:00', end: null,
-  pool: ['scene.gerhana', 'suit.zaitun', 'board.merapi', 'pieces.mutiara', 'pieces.obsidian', 'frame.pualam', 'frame.kawung', 'board.mutiara', 'board.obsidian', 'suit.kabut', 'pieces.merapi', 'suit.tembaga'],
-}]
-export const eventNow = (now = Date.now()) => EVENTS.filter((e) => Date.parse(e.start) <= now && (!e.end || now < Date.parse(e.end))).at(-1) ?? null
+const START = '2027-01-01T00:00:00+07:00'
+/**
+ * Bundel yang bisa dipilih di Magic Roulette; semua yang sedang berlaku tampil bersamaan. Untuk menambah bundel, tambahkan di sini.
+ * Tiap bundel punya tepat tiga Legendaris: bidak, efek gerak, dan papan. Jaminannya dihitung sendiri-sendiri.
+ */
+export const EVENTS: RouletteEvent[] = [
+  { id: 'gerhana', name: 'Pusaka Gerhana', blurb: 'Emas tuang dan obsidian keraton, di bawah korona gerhana.', start: START, end: null,
+    pool: ['fx.gerhana', 'suit.zaitun', 'board.merapi', 'pieces.mutiara', 'pieces.obsidian', 'frame.pualam', 'scene.gerhana', 'board.mutiara', 'board.obsidian', 'suit.kabut', 'pieces.merapi', 'suit.tembaga'] },
+  { id: 'kawung', name: 'Kawung Agung', blurb: 'Batik kawung keraton, ditatah emas di gading dan pernis hitam.', start: START, end: null,
+    pool: ['fx.kawung', 'suit.kopi', 'frame.kawung', 'pieces.gading', 'pieces.kawung', 'frame.kuningan', 'scene.gerhana', 'board.gading', 'board.kawung', 'suit.zaitun', 'pieces.merapi', 'suit.tembaga'] },
+  { id: 'garuda', name: 'Garuda Kencana', blurb: 'Bulu emas, batu delima, dan sayap yang membentang.', start: START, end: null,
+    pool: ['fx.garuda', 'suit.kabut', 'board.merapi', 'suit.tembaga', 'pieces.garuda', 'frame.kuningan', 'frame.kawung', 'pieces.mutiara', 'board.garuda', 'suit.kopi', 'scene.gerhana', 'board.gading'] },
+  { id: 'naga', name: 'Naga Samudra', blurb: 'Giok, zamrud, dan sisik emas dari dasar laut selatan.', start: START, end: null,
+    pool: ['fx.naga', 'suit.zaitun', 'frame.kawung', 'board.mutiara', 'pieces.naga', 'frame.pualam', 'pieces.merapi', 'frame.safir', 'board.naga', 'suit.kabut', 'scene.gerhana', 'pieces.mutiara'] },
+  { id: 'pamor', name: 'Keris Pamor', blurb: 'Baja lipat para empu, setajam langkah penentu.', start: START, end: null,
+    pool: ['fx.pamor', 'frame.pualam', 'board.merapi', 'suit.nila', 'pieces.pamor', 'suit.kabut', 'frame.kawung', 'pieces.gading', 'board.pamor', 'suit.kopi', 'pieces.merapi', 'frame.safir'] },
+]
+export const eventsNow = (now = Date.now()) => EVENTS.filter((e) => Date.parse(e.start) <= now && (!e.end || now < Date.parse(e.end)))
 /** Peluang tiap kelangkaan dalam persen; jumlahnya 100. Di dalam satu kelangkaan semua barang berpeluang sama. */
 export const ODDS = [58, 30, 10, 2] as const
 export const SPIN_COST: Record<1 | 10, number> = { 1: 30, 10: 270 }
@@ -86,13 +113,18 @@ export const SURE_EPIC = 10, SURE_LEGEND = 60
 /** Putaran sejak terakhir mendapat Epik ke atas dan Legendaris. */
 export interface Pity { epic: number; legend: number; total: number }
 export const NO_PITY: Pity = { epic: 0, legend: 0, total: 0 }
-/** `rnd(n)` memberi bilangan bulat acak 0 sampai n-1. */
-export function spin(ev: RouletteEvent, pity: Pity, rnd: (n: number) => number): { key: ItemKey; pity: Pity } {
+/** Barang yang bisa keluar untuk satu kelangkaan. Legendaris yang belum dimiliki didahulukan; salinan baru muncul setelah ketiganya lengkap. */
+export function drawable(ev: RouletteEvent, rare: number, has: (key: ItemKey) => boolean): ItemKey[] {
+  const list = ev.pool.filter((k) => collectible(k)!.rare === rare), fresh = rare === 3 ? list.filter((k) => !has(k)) : []
+  return fresh.length ? fresh : list
+}
+/** `rnd(n)` memberi bilangan bulat acak 0 sampai n-1; `has` memberi tahu barang yang sudah dimiliki. */
+export function spin(ev: RouletteEvent, pity: Pity, rnd: (n: number) => number, has: (key: ItemKey) => boolean = () => false): { key: ItemKey; pity: Pity } {
   let roll = rnd(100), rare = 0
   while (rare < 3 && roll >= ODDS[rare]) roll -= ODDS[rare++]
   if (pity.legend + 1 >= SURE_LEGEND) rare = 3
   else if (pity.epic + 1 >= SURE_EPIC) rare = Math.max(rare, 2)
-  const list = ev.pool.filter((k) => collectible(k)!.rare === rare)
+  const list = drawable(ev, rare, has)
   return { key: list[rnd(list.length)], pity: { epic: rare >= 2 ? 0 : pity.epic + 1, legend: rare === 3 ? 0 : pity.legend + 1, total: pity.total + 1 } }
 }
 
