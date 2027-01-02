@@ -475,7 +475,15 @@ export function createHub(store: Store, bot: Bot, opts: HubOptions = {}) {
   return {
     attach, online: () => clients.size,
     status: (id: string): Status => { const c = clients.get(id); return !c ? 'offline' : engaged(c) ? 'playing' : 'online' },
-    /** Memberi tahu pemain bahwa daftar temannya berubah. */
+    /** Melepas pemain yang akunnya akan dihapus dari lobi, meja, dan sambungannya. false bila dia masih di tengah pertandingan, termasuk yang sedang terputus. */
+    async release(id: string): Promise<boolean> {
+      await Promise.all(closing.values())
+      if (tables.playing(id) || [...live.values()].some((g) => g.players.w.id === id || g.players.b.id === id)) return false
+      const c = clients.get(id)
+      if (c) { leaveLobby(c); c.ws.close(4001, 'hapus') }
+      tables.stand(id)
+      return true
+    },
     /** Memulai pertandingan turnamen bila kedua pemain online dan tidak sedang bertanding; `off` berisi yang belum bisa. */
     async pair(cup: { id: string; name: string }, white: string, black: string, minutes: number): Promise<{ id: string } | { off: string[] }> {
       const [a, b] = [clients.get(white), clients.get(black)], free = (c?: Client): c is Client => !!c && !engaged(c)

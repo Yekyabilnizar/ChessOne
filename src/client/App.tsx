@@ -12,6 +12,7 @@ import { Arena, useStage, useWide } from './Arena'
 import { Jaka } from './Jaka'
 import { answer, cancelLobby, connect, disconnect, search, send, useLobby } from './net'
 import { EmailLogin } from './Email'
+import { Erased, eraseMarked, ErasePage, LegalLink, markErase } from './Erase'
 import { holdInvite, InviteNote, useInviteLink } from './Ajak'
 import { Community, PARTS, PlayerLayer, type Part } from './Community'
 import { Lobby } from './Lobby'
@@ -43,16 +44,16 @@ const AdminPage = lazy(() => import('./Admin').then((m) => ({ default: m.AdminPa
 
 const TABS = [['main', tr`Lobi`, 'crown'], ['tekateki', tr`Teka-teki`, 'puzzle'], ['komunitas', tr`Komunitas`, 'users'], ['shop', 'Shop', 'shop'], ['lemari', tr`Lemari`, 'hanger'], ['profil', tr`Profil`, 'user']] as const
 type Tab = (typeof TABS)[number][0]
-interface Route { tab: Tab; /** Halaman Koleksi, bagian dari Lemari. */ album: boolean; /** Kelas catur, bagian dari Teka-teki: kosong untuk daftarnya, atau id satu pelajaran. */ learn: string | null; /** Halaman musim Ranked, bagian dari Lobi. */ season: boolean; /** Halaman Tiket Musim, dibuka dari Misi harian, Shop, dan halaman musim. */ pass: boolean; part: Part; stall: Stall; open: string | null; replay: string | null; /** Halaman admin: bagian yang dibuka, misalnya `pemain.ID`. */ admin: string | null }
+interface Route { tab: Tab; /** Halaman hapus akun, di luar semua tab. */ erase: boolean; /** Halaman Koleksi, bagian dari Lemari. */ album: boolean; /** Kelas catur, bagian dari Teka-teki: kosong untuk daftarnya, atau id satu pelajaran. */ learn: string | null; /** Halaman musim Ranked, bagian dari Lobi. */ season: boolean; /** Halaman Tiket Musim, dibuka dari Misi harian, Shop, dan halaman musim. */ pass: boolean; part: Part; stall: Stall; open: string | null; replay: string | null; /** Halaman admin: bagian yang dibuka, misalnya `pemain.ID`. */ admin: string | null }
 /** Alamat seperti #lemari, #teman, #turnamen=KODE, #belajar=garpu, dan #putar=ID.PEMAIN. */
 const routeNow = (): Route => {
   const [key, value] = location.hash.slice(1).split('='), part = PARTS.find((p) => p === key), stall = STALLS.find((s) => s === key)
-  return { admin: key === 'admin' ? value ?? '' : null, album: key === 'koleksi', season: key === 'musim', pass: key === 'tiket', learn: key === 'belajar' ? value ?? '' : null, tab: key === 'belajar' ? 'tekateki' : part ? 'komunitas' : stall ? 'shop' : key === 'koleksi' ? 'lemari' : key === 'admin' ? 'profil' : TABS.find((t) => t[0] === key)?.[0] ?? 'main', part: part ?? 'turnamen', stall: stall ?? 'shop', open: part === 'turnamen' && value ? value : null, replay: key === 'putar' && value ? value : null }
+  return { erase: key === 'hapus-akun', admin: key === 'admin' ? value ?? '' : null, album: key === 'koleksi', season: key === 'musim', pass: key === 'tiket', learn: key === 'belajar' ? value ?? '' : null, tab: key === 'belajar' ? 'tekateki' : part ? 'komunitas' : stall ? 'shop' : key === 'koleksi' ? 'lemari' : key === 'admin' ? 'profil' : TABS.find((t) => t[0] === key)?.[0] ?? 'main', part: part ?? 'turnamen', stall: stall ?? 'shop', open: part === 'turnamen' && value ? value : null, replay: key === 'putar' && value ? value : null }
 }
 const SEEK_MINUTES: [number, string][] = [[0, tr`Bebas`], ...CLASSIC_MINUTES.map((m): [number, string] => [m, tr`${m} menit`])]
 const MINUTES: [number, string][] = CLASSIC_MINUTES.map((m) => [m, tr`${m} menit`])
 
-function Login() {
+function Login({ erase }: { /** Datang untuk menghapus akun, jadi harus masuk ke akun itu dulu. */ erase: boolean }) {
   const { google, email, net } = useStore()
   const [name, setName] = useState(''), [busy, setBusy] = useState(false), [step, setStep] = useState('email')
   const ok = cleanName(name), wide = useWide()
@@ -62,14 +63,15 @@ function Login() {
       <div className="login-box">
         <h1 className="logo">{tr`ChessOne`}</h1>
         <p>{tr`Catur klasik dan ranked, online maupun offline.`}</p>
-        <InviteNote />
+        {erase ? <p className="note">{tr`Masuk dulu ke akun yang mau kamu hapus.`}</p> : <InviteNote />}
         {email && <EmailLogin onStep={setStep} />}
-        {step === 'email' && google && <button type="button" className="btn white wide" onClick={() => void loginGoogle()}><GoogleG />{tr`Masuk dengan Google`}</button>}
+        {step === 'email' && google && <button type="button" className="btn white wide" onClick={() => { markErase(erase); void loginGoogle() }}><GoogleG />{tr`Masuk dengan Google`}</button>}
         {!google && !email && <p className="fine">{!serverUrl ? tr`Versi ini berjalan offline. Masuk sebagai tamu untuk mulai main.` : net === 'connecting' ? tr`Menghubungi server untuk login email…` : net === 'offline' ? tr`Kamu sedang offline. Login email tersedia saat tersambung.` : tr`Login email belum dinyalakan di server ini.`}</p>}
-        {step === 'email' && <form className="asguest" onSubmit={(e) => { e.preventDefault(); if (ok) { setBusy(true); void loginGuest(ok) } }}>
+        {step === 'email' && !erase && <form className="asguest" onSubmit={(e) => { e.preventDefault(); if (ok) { setBusy(true); void loginGuest(ok) } }}>
           <label htmlFor="guest">{tr`Atau main sebagai tamu`}</label>
           <div className="join"><input id="guest" placeholder={tr`Nama panggilanmu`} value={name} maxLength={16} autoComplete="nickname" onChange={(e) => setName(e.target.value)} /><button type="submit" className={`btn ${email ? 'plain' : 'gold'}`} disabled={!ok || busy}>{tr`Mulai`}</button></div>
         </form>}
+        {serverUrl && <p className="fine legal-note">{tr`Dengan masuk atau bermain, kamu menyetujui`} <LegalLink to="syarat" /> {tr`dan`} <LegalLink to="privasi" />{tr`. Pemain di bawah 18 tahun perlu izin orang tua.`}</p>}
         <LangPicker />
       </div>
     </main>
@@ -184,7 +186,7 @@ export function App() {
   useEffect(() => {
     const on = () => {
       const m = /^#login=([\w-]+)$/.exec(location.hash)
-      if (m) { history.replaceState(null, '', '#main'); void finishGoogle(m[1]) }
+      if (m) { history.replaceState(null, '', eraseMarked() ? '#hapus-akun' : '#main'); markErase(false); void finishGoogle(m[1]) }
       // Tautan undangan: kodenya disimpan dulu, karena pemain baru harus masuk sebelum bisa bergabung.
       const j = /^#gabung=(\w{5})$/.exec(location.hash)
       if (j) { history.replaceState(null, '', '#main'); sessionStorage.setItem(INVITED, j[1].toUpperCase()); setInvited(j[1].toUpperCase()) }
@@ -242,14 +244,17 @@ export function App() {
   }, [profile?.id, grade])
 
   const startLocal = (setup: LocalSetup, resume: ReturnType<typeof savedGame> = null) => { setSheet(null); scrollTo(0, 0); setLocal({ setup, resume, key: Date.now() }) }
+  const [erased, setErased] = useState(false)
   let view
   if (route.replay && !lobby.game) view = <Replay id={route.replay} onExit={() => { location.hash = 'main' }} />
-  else if (!profile) view = <Login />
+  else if (erased) view = <Erased onClose={() => { setErased(false); location.hash = 'main' }} />
+  else if (!profile) view = <Login erase={route.erase} />
   else if (lobby.game) view = <OnlineGame key={lobby.game.id} onExit={() => scrollTo(0, 0)} onRequeue={() => setSheet(lobby.game!.mode)} />
   else if (table) view = <OnlineSelingan />
   else if (side) view = <LocalSelingan setup={side.setup} resume={side.resume} onExit={() => { setSide(null); scrollTo(0, 0) }} />
   else if (local) view = <LocalGame key={local.key} setup={local.setup} resume={local.resume} onExit={() => { setLocal(null); scrollTo(0, 0) }} onAgain={() => startLocal({ ...local.setup, color: local.setup.color === 'w' && local.setup.kind === 'bot' ? 'b' : 'w' })} />
   else if (route.admin !== null) view = <Suspense fallback={null}><AdminPage at={route.admin} /></Suspense>
+  else if (route.erase) view = <ErasePage onDone={() => { setErased(true); scrollTo(0, 0) }} />
   else if (inRoom) view = <RoomPage onLeave={() => { if (lobby.room) { setLeft(lobby.room.code); toast(tr`Room tetap terbuka. Kodenya masih berlaku.`) } else cancelLobby() }} />
   else view = (
     <>
@@ -277,7 +282,7 @@ export function App() {
     </>
   )
   // Panggung tetap terpasang di antara lobi, garasi, dan profil; halaman lain dan pertandingan tidak memakainya.
-  const staged = !(profile && route.admin !== null) && !(route.replay && !lobby.game) && !(profile && (fighting || inRoom)) && (!profile || (tab === 'main' && !route.season && !route.pass) || (tab === 'lemari' && !route.album) || tab === 'profil')
+  const staged = !erased && !((route.erase || route.admin !== null) && profile) && !(route.replay && !lobby.game) && !(profile && (fighting || inRoom)) && (!profile || (tab === 'main' && !route.season && !route.pass) || (tab === 'lemari' && !route.album) || tab === 'profil')
   return (
     <>
       {staged && <Arena />}
@@ -285,7 +290,7 @@ export function App() {
       {profile && !lobby.game && !local && sheet === 'classic' && <ClassicSheet onClose={() => setSheet(null)} onLocal={(s) => startLocal(s)} />}
       {profile && !lobby.game && !local && sheet === 'ranked' && <RankedSheet onClose={() => setSheet(null)} />}
       {profile && !fighting && fun && <SelinganSheet kind={fun} onClose={() => setFun(null)} onLocal={(setup, resume) => { setFun(null); scrollTo(0, 0); setSide({ setup, resume }) }} />}
-      {profile && tab === 'main' && !fighting && !inRoom && !route.replay && !sheet && !fun && !lobby.queue && !lobby.invite && !lobby.dare && <SeasonEnd />}
+      {profile && tab === 'main' && !route.erase && !fighting && !inRoom && !route.replay && !sheet && !fun && !lobby.queue && !lobby.invite && !lobby.dare && <SeasonEnd />}
       {getState().token && !lobby.game && !table && <><Waiting /><TableWait /><Invite /></>}
       {profile && !lobby.game && !table && <PlayerLayer />}
       {note && <div className="toast" role="status" popover="manual" ref={(e) => { if (e && !e.matches(':popover-open')) e.showPopover() }}>{note}</div>}

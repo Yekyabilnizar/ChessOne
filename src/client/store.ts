@@ -167,6 +167,14 @@ export const verifyCode = (email: string, code: string) => api<Session>('POST', 
 export function enter(r: Session, name?: string) { set({ token: r.token, base: r.profile, patch: name ? { name } : {}, net: 'online' }); void sync() }
 function signOutLocal() { set({ token: null, base: null, pending: [], patch: {}, puzzles: [], lessons: [], recent: [] }) }
 export function logout() { if (state.token) void api('POST', '/api/auth/logout').catch(() => {}); signOutLocal() }
+/** Menghapus akun di server, lalu semua jejaknya di perangkat ini kecuali pilihan bahasa dan notifikasi. */
+export async function eraseAccount() {
+  // Jawaban sinkronisasi yang terlambat tidak boleh menghidupkan lagi profil yang baru dihapus.
+  await syncing
+  if (state.token) await api('POST', '/api/me/delete', { id: state.base!.id, confirm: 'HAPUS' }, 70000)
+  signOutLocal()
+  for (const box of [localStorage, sessionStorage]) for (const k of Object.keys(box)) if (k.startsWith('chessone.') && ![KEY, 'chessone.bahasa', 'chessone.notif'].includes(k)) box.removeItem(k)
+}
 
 export function update(patch: Saved['patch']) { set({ patch: { ...state.patch, ...patch } }); void sync() }
 

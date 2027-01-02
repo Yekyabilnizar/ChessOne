@@ -35,6 +35,7 @@ Main di https://chessone.getcomput.com
 - **Notifikasi**: kabar ke HP atau komputer saat teman menantang, saat giliran turnamen tiba, dan saat misi harian berganti. Tiap jenis dinyalakan dan dimatikan sendiri di Pengaturan, per perangkat. Teman yang menyalakannya bisa ditantang walau sedang tidak online.
 - **Lapor pemain**: lawan bisa dilaporkan dari hasil pertandingan, putar ulang, atau profilnya. Pertandingan online yang sudah selesai juga diperiksa Stockfish di server, dan akun yang polanya mirip mesin ditandai untuk ditinjau di halaman admin. Tidak ada hukuman otomatis.
 - **Halaman admin**: pengelola melihat pemain, top up, dan saldo, mengoreksi saldo beserta alasannya, dan memeriksa pesanan ke Midtrans. Lihat bagian Memasang di internet.
+- **Kebijakan dan hapus akun**: Kebijakan Privasi (`/privasi`), Syarat Layanan (`/syarat`), dan hapus akun (`/hapus-akun`) dalam bahasa Indonesia dan Inggris, bisa dibuka tanpa masuk. Alamat `/hapus-akun` dan `/privasi` bisa langsung diisikan di Google Play Console. Pemain menghapus akunnya sendiri lewat Pengaturan.
 - **Offline**: hasil main offline disimpan di perangkat dan dikirim saat tersambung lagi.
 
 ## Level, Chess Point, dan papan
@@ -148,6 +149,8 @@ Antrean pencarian lawan tetap di memori, dan hanya satu server yang memegang per
 - `src/shared/fair.ts`: cara menilai bantuan mesin dan ambangnya. `src/server/fair.ts`: laporan, hasil pemeriksaan, dan keputusan admin; laporan dan hasil pemeriksaan dihapus setelah 180 hari. `src/server/inspector.ts`: antrean pemeriksaan, yang beristirahat di antara posisi dan hampir berhenti selama ada pertandingan.
   - Ambangnya dicoba pada 100 pertandingan manusia dari Lichess (rating sekitar 900 sampai 2000) dan 16 pertandingan Stockfish. Dalam simulasi 20 pertandingan per akun, 0,1% pemain manusia ikut tertandai, sekitar 1% untuk yang ratingnya 1800 ke atas, dan hampir semua yang selalu menyalin Stockfish. Yang hanya sesekali menyalin bisa lolos.
   - Stockfish dipakai lewat paket `stockfish.js` (GPL-3.0) di proses terpisah di server, dan tidak ikut di aplikasi pemain.
+- `src/server/erase.ts`: hapus akun. Tabel baru yang menunjuk ke `users` harus memakai `on delete cascade` atau `set null`; yang tetap disimpan hanya catatan pembayaran lunas tanpa pemilik dan tanda hadiah ajakan selama 12 bulan.
+- `src/server/legal.ts`: isi halaman kebijakan. Setiap ada data baru yang disimpan atau layanan baru yang dipakai, ubah kedua bahasanya dan tanggalnya. Teksnya belum diperiksa ahli hukum.
 - `src/client`: tampilan (React). Gaya bidak bisa dipilih: 3D atau 2D.
 - `src/client/pusaka.ts`: gambar dan gerakan lima efek gerak Legendaris; efek bawaan ada di `fx.ts`.
 - `src/server`: akun, pertandingan online (WebSocket), dan database.

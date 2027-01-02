@@ -24,6 +24,7 @@ import { cleanEmail, createEmail, EmailError } from './email'
 import { createGoogle, type GoogleConfig } from './google'
 import { createHub, type HubOptions } from './hub'
 import { createInspector, type Judge } from './inspector'
+import { legalPage } from './legal'
 import { createMidtrans, PayError, type MidtransConfig, type PayStatus } from './midtrans'
 import { dress, preview } from './pratinjau'
 import { parseDevice, type Push } from './push'
@@ -62,6 +63,12 @@ export function createApp(o: AppOptions) {
     void store.turn().catch((e) => console.error('Musim gagal diganti:', e))
     inspector?.tick()
   }, 20000)
+  let swept = 0
+  const broom = setInterval(() => {
+    if (Date.now() - swept < 6 * 3600e3) return
+    swept = Date.now()
+    void store.sweep().catch((e) => console.error('Catatan lama gagal dibersihkan:', e))
+  }, 60e3)
   const bell = setInterval(() => void o.push?.tick().catch((e) => console.error('Notifikasi harian gagal:', e)), 60e3)
   const admins = (o.admins ?? []).map((e) => e.trim().toLowerCase()).filter(Boolean)
   /** Mengabari admin lewat notifikasi HP bila ada masalah yang belum pernah tercatat, paling sering sekali sejam. */
@@ -426,11 +433,28 @@ export function createApp(o: AppOptions) {
     const { status } = await checkOrder(x)
     return { status, coin: x.coin, price: x.price, url: x.url, wallet: await bank.wallet(me) } satisfies OrderView
   })
+  /** Hapus akun selamanya. `confirm` dan `id` memastikan ini bukan salah tekan, dan bukan akun lain yang baru dipakai di tab sebelah. */
+  routes['POST /api/me/delete'] = async (req) => {
+    const me = await auth(req)
+    limit(`hapus:${me.id}`, 10, 600e3)
+    const b = await body(req)
+    if (b.confirm !== 'HAPUS' || b.id !== me.id) throw new HttpError(400, 'Penghapusan akun belum dikonfirmasi')
+    for (const x of await bank.openOrders(me.id)) {
+      // Midtrans yang sedang terganggu tidak menahan penghapusan; pembayarannya tetap tercatat.
+      const fresh = await checkOrder(x).then((r) => r.fresh, () => false)
+      if (fresh) { hub.tell(me.id, { t: 'wallet' }); throw new HttpError(409, 'Pembayaranmu baru saja masuk. Periksa saldomu dulu sebelum menghapus akun.') }
+    }
+    if (!(await hub.release(me.id))) throw new HttpError(409, 'Selesaikan dulu pertandinganmu, lalu hapus akunnya lagi.')
+    await cups.quit(me.id)
+    await store.leaveClub(me.id)
+    await store.erase(me.id)
+    return {}
+  }
   // Notifikasi Midtrans hanya dipakai sebagai tanda untuk memeriksa; statusnya selalu ditanyakan langsung.
   routes['POST /api/midtrans'] = async (req) => {
     const { order_id: id } = await body(req)
     const x = till && typeof id === 'string' && /^[0-9a-f-]{36}$/.test(id) ? await bank.findOrder(id) : null
-    if (x && (await checkOrder(x)).fresh) hub.tell(x.user, { t: 'wallet', text: `Pembayaran diterima. ${x.coin} Coin One masuk ke saldomu.` })
+    if (x && (await checkOrder(x)).fresh && x.user) hub.tell(x.user, { t: 'wallet', text: `Pembayaran diterima. ${x.coin} Coin One masuk ke saldomu.` })
     return { ok: true }
   }
   bankRoute('shop/token', (me, b, ref) => bank.buyToken(me.id, String(b.pack), ref()))
@@ -499,7 +523,8 @@ export function createApp(o: AppOptions) {
     if (!x) throw new HttpError(404, 'Pesanan tidak ditemukan')
     if (!till) throw new HttpError(503, 'Midtrans belum tersambung di server ini')
     const { status, fresh } = await checkOrder(x)
-    if (fresh) {
+    // Pesanan dari akun yang sudah dihapus tetap tercatat lunas, tanpa coin yang masuk.
+    if (fresh && x.user) {
       await store.desk.note({ admin: me.id, user: x.user, action: 'pesanan', coin: x.coin, reason: `Pesanan ${x.id} sudah lunas di Midtrans` })
       hub.tell(x.user, { t: 'wallet', text: `Pembayaran diterima. ${x.coin} Coin One masuk ke saldomu.` })
     }
@@ -568,6 +593,11 @@ export function createApp(o: AppOptions) {
         return res.end(out)
       }
       if (req.method !== 'GET' && req.method !== 'HEAD') { res.writeHead(405); return res.end() }
+      const page = legalPage(url.pathname, publicUrl)
+      if (page) {
+        res.writeHead(200, { 'content-type': MIME['.html'], 'cache-control': 'no-cache', 'content-security-policy': csp, 'x-content-type-options': 'nosniff', 'referrer-policy': 'no-referrer' })
+        return res.end(req.method === 'HEAD' ? undefined : page)
+      }
       let path: string
       try { path = decodeURIComponent(url.pathname) } catch { res.writeHead(400); return res.end() }
       await serveFile(path === '/' ? '/index.html' : path, req, res)
@@ -593,7 +623,7 @@ export function createApp(o: AppOptions) {
     server,
     cups,
     async close() {
-      clearInterval(watch); clearInterval(bell); clearInterval(guard); clearInterval(stay)
+      clearInterval(watch); clearInterval(bell); clearInterval(guard); clearInterval(broom); clearInterval(stay)
       await Promise.all([hub.stop(), inspector?.stop()])
       for (const c of wss.clients) c.terminate()
       await new Promise((r) => { server.close(r); server.closeAllConnections() })
