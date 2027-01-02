@@ -1,6 +1,7 @@
 import type { Move } from 'chess.js'
 import type { Color } from '../shared/progress'
 import { pieceUri } from './art'
+import { FINALE, PUSAKA, type Stage } from './pusaka'
 
 /** Detik sampai bidak menyentuh papan; dibaca bunyi langkah supaya ketukannya pas dengan pendaratan. */
 export const landing = { in: 0 }
@@ -14,13 +15,15 @@ interface Scene {
   under: HTMLElement
   pos: (sq: string) => number[]
   pieces: string
+  /** Efek gerak pemain yang melangkah; kosong berarti bawaan. */
+  style?: string
   /** Bidak diseret dan dijatuhkan sendiri, jadi sudah berada di petak tujuan. */
   dropped: boolean
   checked: string | null
 }
 
 /** Efek satu langkah. Hanya menggerakkan posisi, ukuran, dan kebeningan, supaya tetap ringan di HP. */
-export function moveFx(m: Move, { field, layer, under, pos, pieces, dropped, checked }: Scene) {
+export function moveFx(m: Move, { field, layer, under, pos, pieces, style, dropped, checked }: Scene) {
   landing.in = 0
   layer.replaceChildren(); under.replaceChildren()
   if (calm()) return
@@ -54,9 +57,21 @@ export function moveFx(m: Move, { field, layer, under, pos, pieces, dropped, che
   }
 
   hop(m.to, leap ? 1.34 : 1.16)
+  const special = style ? PUSAKA[style] : undefined
+  const stage: Stage = {
+    from: [fx, fy], to: [tx, ty], dist, hit, big: !!m.captured || !!m.promotion, still: dropped || leap,
+    draw: (src, x, y, w, ratio, frames, ms, { delay = 0, over = false, easing = 'ease-out', origin } = {}) => {
+      const img = document.createElement('img'), h = w * ratio
+      img.alt = ''; img.src = src; img.style.width = `${w * 12.5}%`; img.style.height = `${h * 12.5}%`; if (origin) img.style.transformOrigin = origin
+      put('pusaka', x + (1 - w) / 2, y + (1 - h) / 2, frames, ms, delay, easing, img, over ? layer : under)
+    },
+  }
+  special?.(stage)
+  // Skakmat: setelah raja roboh, pertunjukan satu papan berpusat di rajanya.
+  if (special && checked && m.san.endsWith('#')) FINALE[style!]({ ...stage, to: pos(checked), hit: hit + 520, big: true })
   put('glow', tx, ty, [{ opacity: 1 }, { opacity: 0 }], 620, hit, 'ease-out', undefined, under)
-  ring(tx, ty, m.captured ? 2.1 : 1.5, hit)
-  if (!dropped && !leap) {
+  if (!special) ring(tx, ty, m.captured ? 2.1 : 1.5, hit)
+  if (!special && !dropped && !leap) {
     const trail = put('trail', fx, fy, [{ opacity: 0, transform: 'scaleX(.05)' }, { opacity: 1, transform: 'scaleX(1)', offset: 0.35 }, { opacity: 0, transform: 'scaleX(1)' }], 620, 0, 'ease-out', undefined, under)
     trail.style.width = `${dist * 12.5}%`
     trail.style.rotate = `${Math.atan2(ty - fy, tx - fx)}rad`

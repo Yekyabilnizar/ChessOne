@@ -40,13 +40,15 @@ interface Props {
   /** Posisi awal bila bukan awal pertandingan, misalnya teka-teki. */
   start?: string
   flip?: boolean
+  /** Efek gerak tiap warna; kosong berarti bawaan. */
+  fx?: Partial<Record<Color, string>>
   /** Warna yang boleh digerakkan sekarang; null berarti papan hanya ditonton. */
   movable: Color | null
   hint?: { from: string; to: string } | null
   onMove: (uci: string) => void
 }
 
-export function Board({ chess, moves, skin, pieces = skin, start, flip = false, movable, hint, onMove }: Props) {
+export function Board({ chess, moves, skin, pieces = skin, start, flip = false, fx, movable, hint, onMove }: Props) {
   const ref = useRef<HTMLDivElement>(null)
   const [sel, setSel] = useState<string | null>(null)
   const [promo, setPromo] = useState<{ from: string; to: string } | null>(null)
@@ -71,7 +73,7 @@ export function Board({ chess, moves, skin, pieces = skin, start, flip = false, 
     const one = moves.length === seen.current + 1
     seen.current = moves.length
     hush(one ? 420 : 240)
-    if (one && last) moveFx(last, { field: ref.current!, layer: layer.current!, under: under.current!, pos, pieces, dropped: dropped.current, checked })
+    if (one && last) moveFx(last, { field: ref.current!, layer: layer.current!, under: under.current!, pos, pieces, style: fx?.[last.color], dropped: dropped.current, checked })
     dropped.current = false
   }, [moves])
   const squareAt = (e: PointerEvent) => {

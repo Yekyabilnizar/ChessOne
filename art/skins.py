@@ -17,7 +17,6 @@ SKINS = {
     'majapahit': dict(board=[(MA, '#efe6d2', '#cfb377'), (MA, '#1f4a3d', '#c09a4a')], w=dict(kind=ME, a='#e8b84a', rough=.2), b=dict(kind=PL, a='#111214', rough=.12, coat=1)),
     # Koleksi Shop dan Magic Roulette
     'gading':    dict(board=[(PL, '#e9e1d0', None), (MA, '#46474b', '#77746e')], w=dict(kind=MA, a='#f6eedd', b='#dccdb0', rough=.14), b=dict(kind=ME, a='#4d5157', rough=.3)),
-    'obsidian':  dict(board=[(MA, '#cdb992', '#b99c64'), (MA, '#15161a', '#7d6234')], w=dict(kind=ME, a='#e9c27a', rough=.16), b=dict(kind=MA, a='#0d0e10', b='#c8953f', rough=.1, coat=1)),
     'merapi':    dict(board=[(GR, '#b3a698', '#8f8175'), (MA, '#2a2221', '#a8482a')], w=dict(kind=MA, a='#e6dccb', b='#a89682', rough=.2), b=dict(kind=MA, a='#1c1615', b='#c4532a', rough=.16)),
     'mutiara':   dict(board=[(MA, '#efe9e2', '#d8c8bd'), (MA, '#8c7b78', '#c9b6ae')], w=dict(kind=PL, a='#f5efe8', rough=.1, coat=1), b=dict(kind=ME, a='#8a6a6c', rough=.22)),
 }

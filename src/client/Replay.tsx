@@ -103,7 +103,7 @@ function Study({ g, link, onExit }: { g: SharedGame; link: string; onExit: () =>
         {name(top)}
         <div className="with-eval">
           {white !== undefined && <span className={`eval ${flip ? 'flip' : ''}`} role="img" aria-label={tr`Peluang putih ${Math.round(chance(white))}%`}><i style={{ height: `${chance(white)}%` }} /></span>}
-          <Board chess={shown.chess} moves={shown.moves} skin={me?.board ?? 'jati'} pieces={me ? setOf(me) : undefined} flip={flip} movable={null} onMove={() => {}} />
+          <Board chess={shown.chess} moves={shown.moves} skin={me?.board ?? 'jati'} pieces={me ? setOf(me) : undefined} fx={{ [g.you]: me?.fx }} flip={flip} movable={null} onMove={() => {}} />
         </div>
         {name(top === 'w' ? 'b' : 'w')}
       </div>

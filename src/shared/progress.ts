@@ -46,7 +46,7 @@ export interface Profile {
   achievements: Record<string, string>
   board: string
   /** Isi Lemari lainnya; kosong berarti bawaan. Bidak bawaan mengikuti papan. */
-  mascot?: string; pieces?: string; suit?: string; scene?: string; frame?: string; title?: string
+  mascot?: string; pieces?: string; fx?: string; suit?: string; scene?: string; frame?: string; title?: string
   /** Teka-teki harian: hari terakhir yang dijawab (nomor hari), beruntun, dan jumlahnya. */
   puzzle?: { last: number; streak: number; best: number; solved: number }
   /** Jumlah turnamen yang dijuarai. */
@@ -267,7 +267,7 @@ export const FRAMES: Frame[] = [
 export const badgeCount = (p: Pick<Profile, 'achievements'>) => Object.keys(p.achievements).length
 export const titleName = (id?: string | null) => ACHIEVEMENTS.find((a) => a.id === id)?.name ?? null
 
-export const GEAR = ['mascot', 'board', 'pieces', 'suit', 'scene', 'frame', 'title'] as const
+export const GEAR = ['mascot', 'board', 'pieces', 'fx', 'suit', 'scene', 'frame', 'title'] as const
 export type Gear = (typeof GEAR)[number]
 /** Apakah barang ini sudah menjadi milik pemain. Teks kosong berarti kembali ke bawaan. */
 export function owns(p: Profile, slot: Gear, id: string): boolean {
@@ -276,6 +276,7 @@ export function owns(p: Profile, slot: Gear, id: string): boolean {
   if (slot === 'board') return skinUnlocked(p, id)
   if (id === '') return true
   if (slot === 'pieces') return skinUnlocked(p, id)
+  if (slot === 'fx') return false // selain bawaan, hanya dari koleksi
   if (slot === 'suit') return SUITS.some((s) => s.id === id && levelOf(p.xp) >= s.level)
   if (slot === 'scene') return SCENES.some((s) => s.id === id && levelOf(p.xp) >= s.level)
   if (slot === 'frame') return FRAMES.some((f) => f.id === id && badgeCount(p) >= f.badges)
@@ -288,7 +289,7 @@ const RARE_TITLES: Record<string, number> = { debut: 0, menang1: 0, teka1: 0, on
 export function rarity(slot: Gear, id: string): number {
   const own = collectible(`${slot}.${id}`)
   if (own) return own.rare
-  if (slot === 'mascot') return 0
+  if (slot === 'mascot' || slot === 'fx') return 0
   if (slot === 'title') return id ? RARE_TITLES[id] ?? 1 : 0
   const list: { id: string }[] = slot === 'suit' ? SUITS : slot === 'scene' ? SCENES : slot === 'frame' ? FRAMES : TIERS.map((t) => t.skin)
   const i = list.findIndex((x) => x.id === id)
