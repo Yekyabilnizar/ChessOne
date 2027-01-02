@@ -36,7 +36,7 @@ export function ErasePage({ onDone }: { onDone: () => void }) {
           <li><Icon n="star" />{tr`Level ${levelOf(p.xp)}, ${p.cp} Chess Point, pencapaian, dan riwayat pertandingan`}</li>
           <li><Icon n="hanger" />{items ? tr`${items} item koleksi dan semua isi Lemari` : tr`Semua isi Lemari`}</li>
           {w && <li><Icon n="shop" />{tr`${num(w.coin)} Coin One dan ${num(w.token)} Token One, tanpa diganti uang`}</li>}
-          <li><Icon n="users" />{tr`Teman, klub, dan turnamen. Turnamen buatanmu yang belum mulai dibatalkan.`}</li>
+          <li><Icon n="users" />{tr`Teman, pesan, klub, dan turnamen. Turnamen buatanmu yang belum mulai dibatalkan.`}</li>
         </ul>
         <h2>{tr`Yang tetap disimpan`}</h2>
         <p>{tr`Catatan pembayaran yang lunas tetap kami simpan tanpa nama dan emailmu. Jangan membayar pesanan yang masih terbuka, karena coinnya tidak bisa masuk lagi.`}{' '}<LegalLink to="privasi" /></p>

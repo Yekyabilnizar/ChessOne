@@ -30,6 +30,7 @@ export function createCups(store: Store, table: () => Table, call?: Pick<Push, '
     if (done && s.champion && s.players.length >= 4 && (await store.get(s.champion))) await store.edit(s.champion, (p) => applyCup(p, new Date().toISOString()))
     const [champ] = done && s.champion ? await store.cards([s.champion]) : []
     const text = done ? `${s.rules.name} selesai. Juaranya ${champ?.name ?? 'belum ada'}.` : s.rounds.length > rounds ? `${s.rules.name}: ronde ${s.rounds.length} dimulai` : s.status === 'batal' && before !== 'batal' ? `${s.rules.name} dibatalkan panitia` : undefined
+    if (text) await Promise.all(s.players.map((p) => store.chats.notify(p, text, `#turnamen=${id}`, done ? s.champion : null))).catch((e) => console.error('Kabar turnamen gagal disimpan:', e))
     for (const p of s.players) table().tell(p, { t: 'cup', id, ...(text && { text }) })
     if (call && s.status === 'jalan' && s.rounds.length > rounds) void callRound(id, s).catch((e) => console.error('Notifikasi ronde gagal:', e))
     return r

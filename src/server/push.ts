@@ -78,6 +78,7 @@ const TEXT = {
     id: (cup: string, round: number, foe: string, win: number) => [`Giliranmu main di ${cup}`, `Ronde ${round} melawan ${foe}. Batas waktunya ${windowOf('id', win)}.`],
     en: (cup: string, round: number, foe: string, win: number) => [`Your turn to play in ${cup}`, `Round ${round} against ${foe}. You have ${windowOf('en', win)}.`],
   },
+  chat: { id: (name: string, text: string) => [name, text], en: (name: string, text: string) => [name, text] },
   ready: { id: (cup: string, foe: string) => [`${foe} sudah siap`, `Lawanmu di ${cup} menunggu. Buka ChessOne lalu tekan Aku siap.`], en: (cup: string, foe: string) => [`${foe} is ready`, `Your opponent in ${cup} is waiting. Open ChessOne and tap I'm ready.`] },
   daily: { id: () => ['Misi harian baru sudah siap', `${MISSIONS.length} misi dan satu teka-teki baru menunggumu.`], en: () => ['New daily missions are ready', `${MISSIONS.length} missions and a new puzzle are waiting for you.`] },
   alert: { id: (n: number) => [`${n} error baru di ChessOne`, 'Buka halaman admin untuk melihat di mana masalahnya.'], en: (n: number) => [n === 1 ? '1 new error in ChessOne' : `${n} new errors in ChessOne`, 'Open the admin page to see where it happened.'] },
@@ -169,6 +170,7 @@ export async function createPush(devices: Devices, o: { subject: string; fcm?: F
     key: keys.publicKey, fcm: !!fcm || !!o.deliver,
     challenge: (user: string, from: { id: string; name: string }, minutes: number) => to(user, 'challenge', [from.name, minutes], { url: '/#teman', tag: `tantang-${from.id}`, ttl: 600, channel: 'challenge' }),
     room: (user: string, from: { id: string; name: string }) => to(user, 'room', [from.name], { url: '/#main', tag: `room-${from.id}`, ttl: 600, channel: 'challenge' }),
+    chat: (user: string, from: { id: string; name: string }, text: string) => to(user, 'chat', [from.name, [...text].length > 120 ? `${[...text].slice(0, 119).join('')}…` : text], { url: `/#pesan=${from.id}`, tag: `pesan-${from.id}`, ttl: 86400, channel: 'chat' }),
     round: (user: string, cup: { id: string; name: string; window: number }, round: number, foe: string) => to(user, 'round', [cup.name, round, foe, cup.window], { url: `/#turnamen=${cup.id}`, tag: `ronde-${cup.id}-${round}`, ttl: cup.window * 60, channel: 'cup' }),
     ready: (user: string, cup: { id: string; name: string }, foe: string) => to(user, 'ready', [cup.name, foe], { url: `/#turnamen=${cup.id}`, tag: `siap-${cup.id}`, ttl: 900, channel: 'cup' }),
     /** Kabar error untuk admin. */

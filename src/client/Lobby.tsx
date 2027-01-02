@@ -16,6 +16,7 @@ import { SelinganDoors } from './Selingan'
 import type { Kind } from '../shared/selingan'
 import { Missions, useRipe } from './Missions'
 import { usePassRipe } from './Pass'
+import { InboxButton } from './Pesan'
 import { SettingsButton } from './Settings'
 import { SeasonChip } from './Season'
 import { again } from './voice'
@@ -71,6 +72,7 @@ export function Lobby({ onPlay, onResume, onSelingan, room, onRoom }: { /** Memb
         <div className="perkakas"><Purse /><div className="tools">
           <button type="button" className="round" aria-label={gifts ? tr`Misi harian, ${gifts} hadiah siap diambil` : tr`Misi harian`} title={tr`Misi harian`} onClick={() => setMisi(true)}><Icon n="tasks" />{gifts > 0 && <i className="ping">{gifts}</i>}</button>
           {!wide && <a className="round" href="#tekateki" aria-label={tr`Teka-teki harian`} title={tr`Teka-teki harian`}><Icon n="puzzle" />{!solved && <i className="ping">1</i>}</a>}
+          <InboxButton />
           <SettingsButton />
         </div></div>
         {wide && here.length > 0 && <ul className="people hud">{here.slice(0, 3).map((f) => <Person key={f.id} c={f} status={f.status} />)}</ul>}

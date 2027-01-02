@@ -6,7 +6,7 @@ import { attempt } from './social'
 import { api, toast } from './store'
 import { Segments } from './ui'
 
-const REASON: Record<ReportReason, string> = { mesin: 'Memakai bantuan mesin', sengaja: 'Sengaja kalah atau mengatur hasil', nama: 'Nama tidak pantas', lain: 'Alasan lain' }
+const REASON: Record<ReportReason, string> = { mesin: 'Memakai bantuan mesin', sengaja: 'Sengaja kalah atau mengatur hasil', nama: 'Nama tidak pantas', pesan: 'Pesan yang mengganggu', lain: 'Alasan lain' }
 const VERDICT: Record<Verdict, string> = { bersih: 'Bersih', pantau: 'Pantau', curang: 'Curang' }
 const RESULT: Record<string, string> = { win: 'menang', draw: 'seri', loss: 'kalah' }
 const dec = (n: number) => n.toLocaleString('id-ID', { maximumFractionDigits: 1 })

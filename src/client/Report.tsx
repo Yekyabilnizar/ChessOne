@@ -9,6 +9,7 @@ const REASONS: Record<ReportReason, [string, string]> = {
   mesin: [tr`Memakai bantuan mesin`, tr`Langkahnya seperti dipilihkan program catur`],
   sengaja: [tr`Sengaja kalah atau mengatur hasil`, tr`Misalnya saling memberi kemenangan`],
   nama: [tr`Nama tidak pantas`, tr`Menghina, jorok, atau menyamar sebagai orang lain`],
+  pesan: [tr`Pesan yang mengganggu`, tr`Menghina, mengancam, atau mengirim berulang-ulang`],
   lain: [tr`Alasan lain`, tr`Jelaskan di catatan`],
 }
 /** Tombol lapor. `who` adalah pertandingan bersama pemain itu, atau id pemainnya bila dilaporkan dari profil. */
