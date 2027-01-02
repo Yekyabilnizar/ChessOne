@@ -8,6 +8,8 @@ import { loadInbox, markSeen, unread, useInbox } from './inbox'
 import { ReportButton } from './Report'
 import { attempt, useFriends } from './social'
 import { api, toast } from './store'
+import { UpdateNews } from './Update'
+import { newer, unreadUpdate, useUpdate } from './versi'
 import { Confirm, Icon, Medal, Modal, Nama } from './ui'
 
 const clock = new Intl.DateTimeFormat(locale, { hour: '2-digit', minute: '2-digit' }), date = new Intl.DateTimeFormat(locale, { day: 'numeric', month: 'short' }), long = new Intl.DateTimeFormat(locale, { weekday: 'long', day: 'numeric', month: 'long' })
@@ -18,13 +20,13 @@ const Crown = () => <span className="cap"><Icon n="crown" /></span>
 
 /** Tombol Pesan di lobi, dengan jumlah yang belum dibaca. */
 export function InboxButton() {
-  const n = unread(useInbox())
+  const n = unread(useInbox()) + unreadUpdate(useUpdate())
   return <a href="#pesan" className="round" aria-label={n ? tr`Pesan, ${n} belum dibaca` : tr`Pesan`} title={tr`Pesan`}><Icon n="mail" />{n > 0 && <i className="ping">{n > 99 ? '99+' : n}</i>}</a>
 }
 
 /** Halaman Pesan: daftar percakapan di kiri dan isinya di kanan; di HP satu per satu. */
 export function MessagesTab({ open }: { open: string | null }) {
-  const inbox = useInbox(), [pick, setPick] = useState(false)
+  const inbox = useInbox(), update = useUpdate(), [pick, setPick] = useState(false)
   useEffect(() => { void loadInbox() }, [])
   if (!inbox) return <p className="empty">{tr`Memuat pesan…`}</p>
   const news = inbox.notices[0]
@@ -35,8 +37,8 @@ export function MessagesTab({ open }: { open: string | null }) {
         <button type="button" className="btn gold" onClick={() => setPick(true)}><Icon n="edit" />{tr`Tulis pesan`}</button>
         <ul className="people">
           <li><a className="person" href={`#pesan=${SYSTEM}`} aria-current={open === SYSTEM ? 'page' : undefined}>
-            <Crown /><span className="person-text"><b>ChessOne</b><small>{news ? (news.title ? news.title[lang] : textOf(news.body)) : tr`Pembaruan dan kabar akunmu`}</small></span>
-            <Tail at={news?.at} n={inbox.unread} />
+            <Crown /><span className="person-text"><b>ChessOne</b><small>{newer(update) ? tr`Versi baru sudah ada` : news ? (news.title ? news.title[lang] : textOf(news.body)) : tr`Pembaruan dan kabar akunmu`}</small></span>
+            <Tail at={news?.at} n={inbox.unread + unreadUpdate(update)} />
           </a></li>
           {inbox.chats.map((c) => <Row key={c.card.id} c={c} on={open === c.card.id} />)}
         </ul>
@@ -76,6 +78,7 @@ function Pick({ onClose }: { onClose: () => void }) {
 const Head = ({ children }: { children: React.ReactNode }) => <header><a href="#pesan" className="round kembali" aria-label={tr`Kembali ke daftar pesan`}><Icon n="left" /></a>{children}</header>
 
 function System({ inbox }: { inbox: Inbox }) {
+  const update = newer(useUpdate())
   useEffect(() => {
     const read = () => { if (!document.hidden && inbox.unread) markSeen(SYSTEM) }
     read()
@@ -86,7 +89,8 @@ function System({ inbox }: { inbox: Inbox }) {
     <section className="obrolan" aria-label="ChessOne">
       <Head><Crown /><span className="person-text"><b>ChessOne</b><small>{tr`Pembaruan dan kabar akunmu`}</small></span></Head>
       <div className="isi">
-        {inbox.notices.length === 0 && <p className="empty">{tr`Belum ada kabar.`}</p>}
+        <UpdateNews />
+        {inbox.notices.length === 0 && !update && <p className="empty">{tr`Belum ada kabar.`}</p>}
         {inbox.notices.map((n) => <article key={n.id} className="kabar">{n.title && <h3>{n.title[lang]}</h3>}<p>{textOf(n.body)}</p><footer><time dateTime={n.at}>{brief(n.at)}</time>{n.url?.startsWith('#') && <a href={n.url}>{tr`Buka`}<Icon n="right" /></a>}</footer></article>)}
       </div>
     </section>

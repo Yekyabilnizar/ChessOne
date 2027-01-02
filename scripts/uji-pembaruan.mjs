@@ -6,7 +6,7 @@ import { readFileSync, writeFileSync } from 'node:fs'
 import { createServer } from 'node:http'
 
 const dir = process.argv[2], app = 'id.chessone.app'
-const adb = (...a) => execFileSync('adb', a, { encoding: 'utf8', maxBuffer: 1 << 26, stdio: ['ignore', 'pipe', 'pipe'] })
+const adb = (...a) => execFileSync('adb', a, { encoding: 'utf8', maxBuffer: 1 << 26, timeout: 60000, stdio: ['ignore', 'pipe', 'pipe'] })
 const sleep = (ms) => new Promise((r) => setTimeout(r, ms))
 let shots = 0
 const shot = (name) => writeFileSync(`${dir}/${String(++shots).padStart(2, '0')}-${name}.png`, execFileSync('adb', ['exec-out', 'screencap', '-p'], { maxBuffer: 1 << 26 }))
@@ -94,4 +94,6 @@ try {
 } finally {
   writeFileSync(`${dir}/logcat.log`, adb('logcat', '-d'))
   server.close(); server.closeAllConnections()
+  // Server adb yang dimulai dari sini bisa menahan proses ini tetap hidup.
+  setTimeout(() => process.exit(), 1000).unref()
 }

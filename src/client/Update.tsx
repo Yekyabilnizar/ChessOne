@@ -1,7 +1,8 @@
 import { native } from './env'
 import { tr } from './lang'
 import { Modal } from './ui'
-import { check, install, newer, offer, postpone, useUpdate, type Fault } from './versi'
+import { useEffect } from 'react'
+import { check, install, newer, offer, postpone, readUpdate, unreadUpdate, useUpdate, type Fault } from './versi'
 
 const FAULT: Record<Fault, string> = {
   izin: tr`Izin memasang belum diberikan. Tekan Perbarui, lalu nyalakan izinnya untuk ChessOne.`,
@@ -33,6 +34,23 @@ export function UpdateNote() {
         <div className="row"><button type="button" className="btn plain" onClick={postpone}>{tr`Nanti`}</button><button type="button" className="btn gold" onClick={() => void install()}>{tr`Perbarui`}</button></div>
       </>}
     </Modal>
+  )
+}
+
+/** Kabar versi baru di percakapan ChessOne pada Pesan. Tetap di atas sampai aplikasinya diperbarui. */
+export function UpdateNews() {
+  const s = useUpdate(), fresh = unreadUpdate(s)
+  useEffect(() => { if (fresh) readUpdate() }, [fresh])
+  if (!newer(s)) return null
+  return (
+    <article className="kabar">
+      <h3>{tr`Versi baru sudah ada`}</h3>
+      {s.step !== 'diam' && s.step !== 'periksa' ? <Progress /> : <>
+        <p>{tr`Perbarui ChessOne langsung dari sini. Akun dan kemajuanmu tetap ada.`}</p>
+        {s.fault && <p role="alert">{FAULT[s.fault]}</p>}
+        <button type="button" className="btn gold" onClick={() => void install()}>{tr`Perbarui`}</button>
+      </>}
+    </article>
   )
 }
 

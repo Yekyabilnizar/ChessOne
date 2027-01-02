@@ -39,6 +39,7 @@ import { gradeOf, ripeGrades } from '../shared/collection'
 import { KEEPS } from '../shared/economy'
 import { unread, useInbox, useInboxSync } from './inbox'
 import { useWalletSync } from './purse'
+import { unreadUpdate, useUpdate } from './versi'
 import { ShopTab, STALLS, type Stall } from './Shop'
 
 /** Dimuat terpisah, karena hanya dibuka pengelola. */
@@ -176,7 +177,7 @@ export function App() {
   const { profile, token, net, music, sound, voice, toast: note } = useStore()
   const lobby = useLobby()
   const [route, setRoute] = useState(routeNow), { tab } = route
-  const friends = useFriends(), cups = useCups(), fresh = unread(useInbox()), incoming = friends?.incoming.length ?? 0
+  const friends = useFriends(), cups = useCups(), fresh = unread(useInbox()) + unreadUpdate(useUpdate()), incoming = friends?.incoming.length ?? 0
   // Kabar di menu utama: permintaan teman dan turnamen terbuka, teka-teki hari ini, dan hadiah koleksi.
   const openCups = cups?.filter((c) => c.status !== 'selesai').length ?? 0, online = friends?.friends.filter((f) => f.status !== 'offline').length ?? 0
   const pings: Record<string, [number, string]> = {
