@@ -7,6 +7,7 @@ import { seasonAt } from '../shared/season'
 import { CLUB_LIMIT, type Champions, type ClubRow, type CupRow, type Engraving, type Ranks, type Relation, type SharedGame } from '../shared/protocol'
 
 import { findMatch, type CupState } from '../shared/tourney'
+import { ADMIN_SCHEMA, createDesk } from './admin'
 import { BANK_SCHEMA, createBank, type BankOptions } from './bank'
 import { createMatches, LIVE_SCHEMA } from './lead'
 import { BACKUP_SCHEMA, createBackups } from './backup'
@@ -59,6 +60,7 @@ const SCHEMA = [
   ...BANK_SCHEMA,
   ...PUSH_SCHEMA,
   ...LIVE_SCHEMA,
+  ...ADMIN_SCHEMA,
   ...ERROR_SCHEMA,
   ...BACKUP_SCHEMA,
 ]
@@ -219,9 +221,11 @@ export async function openStore(url: string | undefined, dir: string, bank: Bank
       }
     },
     bank: createBank(db, bank),
+    desk: createDesk(db),
     /** Perintah langsung ke database; hanya dipakai pengujian. */
     sql: db.query,
     devices: createDevices(db),
+    adminIds: async (emails: string[]): Promise<string[]> => (await db.query('select id from users where lower(email) = any($1)', [emails])).map((r) => r.id),
     errors: createErrors(db, o.webDir),
     backups: createBackups(db),
     logout: (token: string) => db.query('delete from sessions where token_hash = $1', [hash(token)]),

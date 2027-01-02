@@ -1,5 +1,5 @@
 import { locale, tr } from './lang'
-import { useState } from 'react'
+import { useEffect, useState } from 'react'
 import { ACHIEVEMENTS, cleanName, CP_RULES, games, levelProgress, rarity, TIERS, tierIndex, titleName, type HistoryEntry, type Tally } from '../shared/progress'
 import { gradeOf, honorOf } from '../shared/collection'
 import { KEEPS } from '../shared/economy'
@@ -9,7 +9,7 @@ import { serverUrl } from './env'
 import { SettingsButton } from './Settings'
 import { REASONS } from './Result'
 import { EmailLogin } from './Email'
-import { loginGoogle, logout, probe, setOf, update, useStore } from './store'
+import { api, loginGoogle, logout, probe, setOf, update, useStore } from './store'
 import { Bar, Confirm, Emblem, GoogleG, Grade, Icon, Medal, Modal, Nama, Rank, Segments } from './ui'
 
 /** Riwayat yang bisa dibuka untuk diputar ulang. */
@@ -62,6 +62,13 @@ function CpChart({ history }: { history: HistoryEntry[] }) {
 }
 const day = new Intl.DateTimeFormat(locale, { day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit' })
 
+/** Tautan ke halaman admin, hanya untuk akun yang diizinkan server. */
+function AdminLink() {
+  const { token, net } = useStore(), [on, setOn] = useState(false)
+  useEffect(() => { setOn(false); if (token && net === 'online') void api<{ admin: boolean }>('GET', '/api/admin/me').then((r) => setOn(r.admin), () => {}) }, [token, net])
+  return on && <a className="btn plain" href="#admin"><Icon n="lock" />{tr`Halaman admin`}</a>
+}
+
 type Tab = 'ringkasan' | 'pencapaian' | 'riwayat'
 /** Kartu pemain: Jaka di panggung dengan papan nama, lalu tingkat, angka penting, dan pencapaian. */
 export function ProfilePage() {
@@ -103,6 +110,7 @@ export function ProfilePage() {
           {p.email && <p className="note">{tr`Akun ini tersimpan di`}{' '}<b>{p.email}</b>{tr`. Masuk dengan email itu di perangkat lain untuk melanjutkan.`}</p>}
           <div className="acts">
             <SettingsButton full />
+            {p.email && <AdminLink />}
             {email && !p.email && <button type="button" className="btn gold" onClick={() => setMail(true)}><Icon n="mail" />{tr`Simpan ke email`}</button>}
             {p.guest && google && <button type="button" className="btn white" onClick={() => void loginGoogle()}><GoogleG />{tr`Simpan ke akun Google`}</button>}
             <button type="button" className="btn ghost" onClick={() => setBye(true)}><Icon n="exit" />{tr`Keluar`}</button>

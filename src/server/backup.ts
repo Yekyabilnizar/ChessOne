@@ -8,6 +8,7 @@ import { createHash } from 'node:crypto'
 import { promisify } from 'node:util'
 import { createGzip, gunzip } from 'node:zlib'
 import { AwsClient } from 'aws4fetch'
+import type { AdminBackup } from '../shared/admin'
 import { dayNumber } from '../shared/progress'
 import type { Db, Query } from './db'
 
@@ -137,13 +138,12 @@ export async function fetchBackup(vault: Vault, want: string): Promise<{ name: s
 }
 
 /* ---------- Jadwal ---------- */
-export interface BackupRow { name: string; at: string; rows: number; bytes: number }
 export function createBackups(db: Db) {
   const last = async () => (await db.query('select day, raw, done_at from backups where done_at is not null order by day desc limit 1'))[0]
   /** Jarak antar cadangan dalam hari: 1, dan baru melebar bila datanya sudah besar. */
   const gap = (raw: number) => Math.min(7, Math.max(1, Math.ceil((raw * 30) / TRAFFIC)))
   return {
-    list: (): Promise<BackupRow[]> => db.query(`select name, done_at as at, rows, bytes from backups where done_at is not null and done_at > now() - interval '${BACKUP_DAYS} days' order by day desc`) as Promise<any>,
+    list: (): Promise<AdminBackup[]> => db.query(`select name, done_at as at, rows, bytes from backups where done_at is not null and done_at > now() - interval '${BACKUP_DAYS} days' order by day desc`) as Promise<any>,
     /** True bila cadangan terakhir masih baru. */
     async fresh(now = new Date()): Promise<boolean> { const l = await last(); return !!l && dayNumber(now) - l.day <= gap(Number(l.raw)) + 1 },
     /** Dipanggil berkala. Membuat cadangan bila sudah waktunya; yang gagal dicoba lagi satu jam kemudian. */

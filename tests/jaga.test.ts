@@ -28,7 +28,7 @@ beforeAll(async () => {
   vault = createVault({ endpoint: `http://localhost:${(s3.address() as AddressInfo).port}`, bucket: 'cadangan', region: 'ap-southeast-1', keyId: 'kunci', secret: 'rahasia' })
   webDir = mkdtempSync(join(tmpdir(), 'web-'))
   store = await openStore(undefined, 'memory://', {}, undefined, { webDir })
-  app = createApp({ store, vault, webDir, publicUrl: 'http://web.test', google: null })
+  app = createApp({ store, vault, webDir, publicUrl: 'http://web.test', google: null, admins: ['bos@contoh.id'] })
   await new Promise<void>((r) => app.server.listen(0, r))
   base = `http://localhost:${(app.server.address() as AddressInfo).port}`
 }, 30000)
@@ -124,4 +124,14 @@ it('cadangan gagal dicoba lagi setelah satu jam, dan yang lewat 30 hari dihapus'
   expect(left.at(-1)).toContain(day(40).toISOString().slice(0, 10))
   expect(await store.backups.fresh(day(41))).toBe(true)
   expect(await store.backups.fresh(day(43))).toBe(false)
+})
+it('hanya admin yang melihat error dan cadangan, dan error yang selesai hilang', async () => {
+  const boss = (await store.email('bos@contoh.id', null)).token, other = (await store.guest('Cici')).token
+  const get = (t: string) => fetch(`${base}/api/admin/errors`, { headers: { authorization: `Bearer ${t}` } })
+  expect((await get(other)).status).toBe(404)
+  const d = (await (await get(boss)).json()) as any
+  expect(d.on).toBe(true); expect(d.backups.length).toBeGreaterThan(0); expect(d.errors[0].message).toBe('Error: sama')
+  await fetch(`${base}/api/admin/errors/done`, { method: 'POST', headers: { authorization: `Bearer ${boss}` }, body: JSON.stringify({ key: d.errors[0].key }) })
+  expect(((await (await get(boss)).json()) as any).errors).toEqual([])
+  expect((await store.adminIds(['bos@contoh.id'])).length).toBe(1)
 })

@@ -25,16 +25,19 @@ const fill = async (db: Db) => {
 }
 const store = await openStore(env.DATABASE_URL, env.DATA_DIR ?? './data/pg', { pay: midtrans ? (midtrans.live ? 'live' : 'sandbox') : undefined, trial: (p) => testers.includes('semua') || (!!p.email && testers.includes(p.email.toLowerCase())) }, undefined, { webDir, fill })
 watchServer(store.errors)
+// Halaman admin: email akun ChessOne milik pengelola, dipisah koma. Kosong berarti tidak ada yang bisa masuk.
+const admins = (env.ADMIN_EMAIL ?? '').split(',')
 const google = env.GOOGLE_CLIENT_ID && env.GOOGLE_CLIENT_SECRET ? { clientId: env.GOOGLE_CLIENT_ID, clientSecret: env.GOOGLE_CLIENT_SECRET } : null
 
 const fcm = readFcm(env.FCM_SERVICE_ACCOUNT)
 const push = await createPush(store.devices, { subject: publicUrl, fcm })
 
-const app = createApp({ store, push, vault, naps: !!env.RENDER, google, midtrans, emailUrl: env.EMAIL_AUTH_URL, publicUrl, trustProxy: !!env.RENDER || env.TRUST_PROXY === '1', webDir })
+const app = createApp({ store, push, vault, admins, naps: !!env.RENDER, google, midtrans, emailUrl: env.EMAIL_AUTH_URL, publicUrl, trustProxy: !!env.RENDER || env.TRUST_PROXY === '1', webDir })
 app.server.listen(port, () => {
   console.log(`ChessOne berjalan di ${publicUrl}`)
   if (!google) console.log('Login Google nonaktif: isi GOOGLE_CLIENT_ID dan GOOGLE_CLIENT_SECRET untuk menyalakannya.')
   console.log(midtrans ? (midtrans.live ? 'Top up terbuka dengan uang asli.' : 'Top up memakai sandbox Midtrans, khusus penguji.') : 'Top up tertutup: isi MIDTRANS_SERVER_KEY untuk menyambungkan Midtrans.')
+  if (!admins.some((s) => s.trim())) console.log('Halaman admin tertutup: isi ADMIN_EMAIL dengan email akunmu untuk membukanya.')
   if (!fcm) console.log('Notifikasi tantangan dan turnamen di aplikasi Android nonaktif: isi FCM_SERVICE_ACCOUNT untuk menyalakannya. Notifikasi browser tidak membutuhkannya.')
   if (!env.EMAIL_AUTH_URL) console.log('Login email nonaktif: isi EMAIL_AUTH_URL dengan alamat Neon Auth untuk menyalakannya.')
   if (!vault) console.log('Cadangan harian nonaktif: isi BACKUP_ENDPOINT, BACKUP_KEY_ID, dan BACKUP_SECRET untuk menyalakannya.')

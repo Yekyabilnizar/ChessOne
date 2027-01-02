@@ -94,18 +94,19 @@ function ShopPage() {
   </>
 }
 const when = new Intl.DateTimeFormat(locale, { day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit' })
+/** Keterangan satu baris buku kas. */
+export const ledgerName = (r: LedgerRow) => {
+  const c = collectible(r.note)?.name ?? ''
+  return { topup: tr`Top up`, tukar: tr`Tukar ke Token One`, shop: c, roulette: tr`Magic Roulette, ${r.note} putaran`, misi: MISSIONS.find((m) => m.id === r.note)?.name ?? tr`Misi harian`, musim: tr`Hadiah Musim ${r.note}`, kelas: tr`Kelas catur: ${tr(CHAPTERS.find((x) => x.id === r.note)?.name ?? '')}`, beli: tr`Membeli ${c}`, jual: tr`${c} laku`, ajak: tr`Ajak teman: ${r.note}`, tiket: r.coin < 0 ? tr`Jalur emas Musim ${r.note}` : tr`Hadiah Tiket Musim ${r.note}`, admin: tr`Penyesuaian dari admin` }[r.kind]
+}
 function LedgerModal({ onClose }: { onClose: () => void }) {
   const [rows, setRows] = useState<LedgerRow[] | null>(null)
   useEffect(() => { void attempt(() => api<LedgerRow[]>('GET', '/api/ledger')).then((r) => (r ? setRows(r) : onClose())) }, [])
-  const name = (r: LedgerRow) => {
-    const c = collectible(r.note)?.name ?? ''
-    return { topup: tr`Top up`, tukar: tr`Tukar ke Token One`, shop: c, roulette: tr`Magic Roulette, ${r.note} putaran`, misi: MISSIONS.find((m) => m.id === r.note)?.name ?? tr`Misi harian`, musim: tr`Hadiah Musim ${r.note}`, kelas: tr`Kelas catur: ${tr(CHAPTERS.find((x) => x.id === r.note)?.name ?? '')}`, beli: tr`Membeli ${c}`, jual: tr`${c} laku`, ajak: tr`Ajak teman: ${r.note}`, tiket: r.coin < 0 ? tr`Jalur emas Musim ${r.note}` : tr`Hadiah Tiket Musim ${r.note}` }[r.kind]
-  }
   const signed = (n: number) => `${n > 0 ? '+' : '−'}${num(Math.abs(n))}`
   return (
     <Modal title={tr`Riwayat saldo`} onClose={onClose}>
       {!rows ? <p className="empty">{tr`Memuat…`}</p> : !rows.length ? <p className="empty">{tr`Belum ada transaksi. Mulai dari misi harian.`}</p>
-        : <ul className="kas">{rows.map((r, i) => <li key={i}><div><b>{name(r)}</b><small>{when.format(new Date(r.at))}</small></div><span>{r.coin !== 0 && <em className={r.coin > 0 ? 'naik' : ''}>{signed(r.coin)}<img className="keping" src={artUrl('koin-kecil')} alt="Coin One" /></em>}{r.token !== 0 && <em className={r.token > 0 ? 'naik' : ''}>{signed(r.token)}<img className="keping" src={artUrl('token-kecil')} alt="Token One" /></em>}</span></li>)}</ul>}
+        : <ul className="kas">{rows.map((r, i) => <li key={i}><div><b>{ledgerName(r)}</b><small>{when.format(new Date(r.at))}</small></div><span>{r.coin !== 0 && <em className={r.coin > 0 ? 'naik' : ''}>{signed(r.coin)}<img className="keping" src={artUrl('koin-kecil')} alt="Coin One" /></em>}{r.token !== 0 && <em className={r.token > 0 ? 'naik' : ''}>{signed(r.token)}<img className="keping" src={artUrl('token-kecil')} alt="Token One" /></em>}</span></li>)}</ul>}
     </Modal>
   )
 }

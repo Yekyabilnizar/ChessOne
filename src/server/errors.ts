@@ -8,6 +8,7 @@ import { createHash } from 'node:crypto'
 import { readFile } from 'node:fs/promises'
 import { SourceMap } from 'node:module'
 import { basename, join } from 'node:path'
+import type { AdminError } from '../shared/admin'
 import type { Db } from './db'
 
 export const ERROR_SCHEMA = [
@@ -19,8 +20,7 @@ export const ERROR_SCHEMA = [
 export const ERROR_DAYS = 30
 const ERROR_LIMIT = 500
 
-export interface Report { source: 'web' | 'android' | 'server'; message: string; stack: string; version: string; device: string }
-export interface ErrorRow extends Report { key: string; count: number; first: string; last: string }
+export type Report = Pick<AdminError, 'source' | 'message' | 'stack' | 'version' | 'device'>
 
 /** Nilai rahasia di pengaturan server, supaya tidak pernah ikut tercatat walau muncul di pesan error. */
 const secrets = Object.entries(process.env).filter(([k, v]) => /KEY|SECRET|TOKEN|PASS|DATABASE|ACCOUNT/i.test(k) && v && v.length >= 8).map(([, v]) => v!).sort((a, b) => b.length - a.length)
@@ -96,7 +96,7 @@ export function createErrors(db: Db, webDir = 'dist/web') {
       await db.query(`insert into errors (key, source, message, stack, version, device) values ($1, $2, $3, $4, $5, $6)
         on conflict (key) do update set count = errors.count + 1, last_at = now(), stack = excluded.stack, version = excluded.version, device = excluded.device`, [key, r.source, message, lines.join('\n'), r.version, r.device])
     },
-    list: (limit = 100): Promise<ErrorRow[]> => db.query('select key, source, message, stack, version, device, count, first_at as first, last_at as last from errors order by last_at desc limit $1', [limit]) as Promise<any>,
+    list: (limit = 100): Promise<AdminError[]> => db.query('select key, source, message, stack, version, device, count, first_at as first, last_at as last from errors order by last_at desc limit $1', [limit]) as Promise<any>,
     /** Ditandai selesai. Bila masih terjadi, muncul lagi sebagai error baru. */
     remove: (key: string) => db.query('delete from errors where key = $1', [key]),
     /** Jumlah masalah baru yang belum dikabarkan, sekaligus menandainya sudah. */

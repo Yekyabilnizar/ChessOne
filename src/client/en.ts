@@ -311,6 +311,12 @@ export const EN: Record<string, string> = {
   'Saldo setelahnya': 'Balance after',
   'Pembayaran dibuka di halaman Midtrans. Coin One tidak bisa diuangkan kembali.': 'Payment opens on the Midtrans page. Coin One cannot be turned back into money.',
   'Bayar {0}': 'Pay {0}',
+  // Saldo yang diubah admin
+  'Penyesuaian dari admin': 'Adjustment by admin',
+  'Saldomu disesuaikan oleh admin ChessOne. Lihat Riwayat saldo di Shop.': 'A ChessOne admin adjusted your balance. See Balance history in the Shop.',
+  'Jumlahnya harus bilangan bulat dan tidak nol': 'The amount must be a whole number other than zero', 'Jumlahnya melewati batas sekali ubah': 'The amount is over the limit for one change', 'Alasannya harus 5 sampai 200 karakter': 'The reason must be 5 to 200 characters',
+  'Saldo pemain tidak cukup untuk dikurangi sebanyak itu': "The player's balance is too low for that", 'Midtrans belum tersambung di server ini': 'Midtrans is not connected on this server',
+  'Halaman admin': 'Admin page',
   'Pesanan tidak ditemukan': 'Order not found',
   'Layanan pembayaran sedang tidak bisa dihubungi. Coba lagi sebentar.': 'The payment service is unavailable. Try again shortly.',
   'Halaman pembayaran belum bisa dibuka. Coba lagi sebentar.': 'The payment page could not be opened. Try again shortly.',
