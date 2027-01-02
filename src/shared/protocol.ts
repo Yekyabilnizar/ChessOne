@@ -40,6 +40,12 @@ export interface TableView {
 }
 export interface Seek { id: string; mode: Mode; minutes: number; name: string; level: number }
 
+/** Jenis notifikasi yang bisa dinyalakan dan dimatikan sendiri-sendiri. */
+export const NOTIFS = ['challenge', 'cup', 'daily'] as const
+export type Notif = (typeof NOTIFS)[number]
+/** Perangkat penerima notifikasi: browser (alamat layanan push) atau aplikasi Android (token Firebase). */
+export interface DeviceForm { kind: 'web' | 'fcm'; address: string; keys: { p256dh: string; auth: string } | null; lang: 'id' | 'en'; prefs: Record<Notif, boolean> }
+
 export type ClientMsg =
   | { t: 'auth'; token: string }
   /** `minutes` 0 berarti waktu berapa pun. */
@@ -53,7 +59,7 @@ export type ClientMsg =
   | { t: 'move'; id: string; uci: string }
   | { t: 'resign' } | { t: 'draw' } | { t: 'nodraw' } | { t: 'rematch' } | { t: 'leave' }
   | { t: 'emote'; n: number }
-  /** Menantang teman atau anggota klub yang sedang online. */
+  /** Menantang teman atau anggota klub yang sedang online, atau yang menyalakan notifikasi tantangan. */
   | { t: 'challenge'; to: string; minutes: number }
   | { t: 'answer'; from: string; ok: boolean }
   /** Ludo dan Ular Tangga: mencari meja terbuka, atau membuka meja sendiri dengan kode. */
@@ -79,7 +85,7 @@ export type ServerMsg =
   | { t: 'game'; game: GameView }
   | { t: 'result'; id: string; profile: Profile; gain: Gain }
   | { t: 'emote'; n: number }
-  | { t: 'challenging'; name: string; minutes: number }
+  | { t: 'challenging'; name: string; minutes: number; /** Dia tidak sedang membuka game; notifikasi sudah dikirim ke HP-nya. */ away?: boolean }
   | { t: 'challenged'; from: string; seat: Seat; minutes: number }
   | { t: 'withdrawn'; from: string }
   /** Ada perubahan pertemanan; aplikasi memuat ulang daftarnya. */
@@ -94,14 +100,14 @@ export type ServerMsg =
 /* ---------- Komunitas ---------- */
 export type Status = 'online' | 'playing' | 'offline'
 export type Relation = 'self' | 'friend' | 'sent' | 'incoming' | 'none'
-export interface Friend extends Card { status: Status }
+export interface Friend extends Card { status: Status; /** Bisa ditantang lewat notifikasi walau tidak online. */ reach?: boolean }
 export interface Friends { code: string; friends: Friend[]; incoming: Card[]; outgoing: Card[] }
 export interface ClubRow { id: string; name: string; blurb: string; crest: string; members: number; cp: number; week: number }
 export interface Club extends ClubRow { owner: string; roster: (Friend & { week: number })[] }
 export interface Clubs { mine: string | null; top: ClubRow[] }
 export interface PlayerView {
   card: Card; stats: Profile['stats']; achievements: string[]; bestStreak: number; cpPeak: number; createdAt: string
-  history: HistoryEntry[]; status: Status; relation: Relation; club: { id: string; name: string; crest: string } | null
+  history: HistoryEntry[]; status: Status; /** Bisa ditantang lewat notifikasi walau tidak online. */ reach: boolean; relation: Relation; club: { id: string; name: string; crest: string } | null
   /** Ukiran tertingginya di Dinding Pusaka. */
   hall: { grade: number; no: number } | null
 }

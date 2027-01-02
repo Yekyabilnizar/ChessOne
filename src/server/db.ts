@@ -8,6 +8,7 @@ import { CLUB_LIMIT, type Champions, type ClubRow, type CupRow, type Engraving, 
 
 import { findMatch, type CupState } from '../shared/tourney'
 import { BANK_SCHEMA, createBank, type BankOptions } from './bank'
+import { createDevices, PUSH_SCHEMA } from './push'
 
 export interface CupRecord { id: string; code: string; owner: string; club: { id: string; name: string } | null; state: CupState; at: string }
 type Row = Record<string, any>
@@ -52,6 +53,7 @@ const SCHEMA = [
   `create table if not exists season_ranks (
      season int not null, place int not null, user_id text not null references users(id) on delete cascade, cp int not null, primary key (season, place))`,
   ...BANK_SCHEMA,
+  ...PUSH_SCHEMA,
 ]
 
 /** Postgres bila DATABASE_URL diisi; kalau tidak, PGlite (Postgres dalam proses) yang tersimpan di folder data. */
@@ -94,7 +96,7 @@ const CLUB = `select c.id, c.name, c.blurb, c.crest, c.owner, count(m.user_id)::
   from clubs c left join club_members m on m.club_id = c.id left join users u on u.id = m.user_id left join (${WEEK}) w on w.user_id = m.user_id`
 export const FRIEND_LIMIT = 200
 
-const hash = (token: string) => createHash('sha256').update(token).digest('hex')
+export const hash = (token: string) => createHash('sha256').update(token).digest('hex')
 export const OFFLINE_DAILY_LIMIT = 200
 const SEASON_RANKS = 100
 
@@ -191,6 +193,7 @@ export async function openStore(url: string | undefined, dir: string, bank: Bank
       }
     },
     bank: createBank(db, bank),
+    devices: createDevices(db),
     logout: (token: string) => db.query('delete from sessions where token_hash = $1', [hash(token)]),
     edit,
     get: async (id: string): Promise<Profile | null> => { await turn(); return (await db.query('select profile from users where id = $1', [id]))[0]?.profile ?? null },

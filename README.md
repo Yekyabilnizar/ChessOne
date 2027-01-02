@@ -29,6 +29,7 @@ Main di https://chessone.getcomput.com
 - **Market**: pemain menjual item dengan harganya sendiri; 5% dipotong saat laku.
 - **Misi harian**: enam misi yang dihitung server, berganti pukul 00.00 UTC (07.00 WIB), bersama teka-teki harian.
 - **Profil**: statistik, grafik CP, 21 pencapaian, dan riwayat pertandingan.
+- **Notifikasi**: kabar ke HP atau komputer saat teman menantang, saat giliran turnamen tiba, dan saat misi harian berganti. Tiap jenis dinyalakan dan dimatikan sendiri di Pengaturan, per perangkat. Teman yang menyalakannya bisa ditantang walau sedang tidak online.
 - **Offline**: hasil main offline disimpan di perangkat dan dikirim saat tersambung lagi.
 
 ## Level, Chess Point, dan papan
@@ -81,6 +82,11 @@ Untuk mengembangkan, jalankan `npm run dev`. Pengujian: `npm test`.
    - **Notifikasi:** isi Payment Notification URL di dashboard, Sandbox dan Production, dengan `https://chessone.getcomput.com/api/midtrans`. Status pembayaran selalu ditanyakan langsung ke Midtrans, jadi notifikasi palsu tidak memberi coin.
    - Pengembalian dana dari dashboard Midtrans tidak menarik Coin One kembali.
    - Jangan pernah menyimpan Server Key di repository.
+7. **Notifikasi.** Di browser langsung jalan: kuncinya dibuat server sekali dan disimpan di database. Workflow "Bangunkan server" mengunjungi server tiap jam supaya kabar harian dan jadwal turnamen tetap jalan di paket gratis; GitHub mematikannya bila repository tidak berubah selama 60 hari, dan bisa dinyalakan lagi di tab Actions. Di aplikasi Android, pengingat misi harian juga langsung jalan, sedangkan tantangan dan turnamen butuh Firebase (gratis):
+   - Di [Firebase Console](https://console.firebase.google.com), buat project, tambahkan aplikasi Android dengan nama paket `id.chessone.app`, lalu unduh `google-services.json`.
+   - Di GitHub, buka Settings, Secrets and variables, Actions, lalu buat secret `GOOGLE_SERVICES_JSON` berisi seluruh isi berkas itu.
+   - Di Firebase, buka Project settings, Service accounts, Generate new private key. Isi `FCM_SERVICE_ACCOUNT` di Render dengan seluruh isi berkasnya. Jangan pernah menyimpannya di repository.
+   - Jalankan ulang workflow "Aplikasi Android", lalu pasang APK yang baru.
 
 APK dari workflow ditandatangani dengan kunci uji coba yang berganti tiap kali dibangun, jadi versi lama perlu dihapus sebelum memasang yang baru. Untuk Google Play, bangun versi release dengan kunci milik sendiri.
 
@@ -95,6 +101,7 @@ Server menyimpan antrean dan pertandingan yang berjalan di memori, jadi jalankan
 - `src/shared/collection.ts`: poin dan album koleksi, dihitung dari `COLLECTION` sehingga item baru ikut terhitung. Tingkat, syarat poin, dan hadiahnya ada di `KEEPS` (`economy.ts`).
 - `src/shared/season.ts`: jadwal dan tema musim. `src/shared/musim.ts`: pengaturan ulang CP dan hadiah musim. Server mengganti musim lewat `turn()` di `src/server/db.ts`, termasuk bila sedang tidur saat musimnya berganti.
 - `src/shared/selingan.ts`: aturan Ludo dan Ular Tangga. `src/server/tables.ts`: meja onlinenya; dadu dikocok server.
+- `src/server/push.ts`: isi dan pengiriman notifikasi. `src/client/kabar.ts`: izin dan pendaftaran perangkat. `public/notif.js`: bagian service worker yang menampilkannya.
 - `src/client`: tampilan (React). Gaya bidak bisa dipilih: 3D atau 2D.
 - `src/client/pusaka.ts`: gambar dan gerakan lima efek gerak Legendaris; efek bawaan ada di `fx.ts`.
 - `src/server`: akun, pertandingan online (WebSocket), dan database.

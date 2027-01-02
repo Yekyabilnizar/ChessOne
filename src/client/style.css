@@ -847,3 +847,7 @@ body::before { background: radial-gradient(80% 55% at 50% -6%, rgb(226 180 95 / 
 .musim-cp { margin: 0; display: grid; grid-template-columns: 1fr 24px 1fr; align-items: center; text-align: center; padding: 10px; box-shadow: 0 0 0 1px rgb(226 180 95 / .35); } .musim-cp dt { font-size: 14px; color: var(--soft); } .musim-cp dd { margin: 0; font: 750 28px/1.2 var(--display); font-variant-numeric: tabular-nums; } .musim-cp .icon { color: var(--gold); }
 .akhir .musim-top { height: 186px; } .akhir .musim-top .musim-crest { width: 182px; } .akhir .ikut { gap: 6px; } .akhir .ikut li { padding-block: 3px; } .akhir .ikut li:not(.r2, .r3) .art { height: 44px; }
 .akhir .musim-hasil { margin-top: -6px; } .akhir .musim-cp { padding: 6px; }
+
+/* notifikasi */
+.settings .notif { display: grid; gap: 18px; padding-top: 18px; border-top: 1px solid var(--line); } .settings .notif h3 { font-size: 18px; color: var(--ink); } .settings .notif > div { display: grid; gap: 9px; }
+.ajak { display: flex; align-items: center; gap: 12px; margin-bottom: 16px; padding: 10px 8px 10px 14px; background: rgb(221 222 224 / .05); box-shadow: var(--card); border-radius: var(--r); } .ajak > .icon { flex: none; width: 22px; height: 22px; color: var(--gold); } .ajak p { flex: 1; font-size: 15px; line-height: 1.35; color: var(--soft); } .ajak .btn { flex: none; } .cup > .ajak { margin: 0; }
