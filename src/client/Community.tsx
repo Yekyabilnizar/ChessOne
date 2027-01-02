@@ -11,7 +11,6 @@ import { connect, send } from './net'
 import { NotifAsk } from './Notif'
 import { HistoryList, Offline } from './pages'
 import { MessagesTab } from './Pesan'
-import { unread, useInbox } from './inbox'
 import { addFriend, attempt, removeFriend, useFriends } from './social'
 import { api, toast, useStore } from './store'
 import { Confirm, Emblem, Grade, Hero, Icon, Medal, Modal, Nama, Segments } from './ui'
@@ -31,10 +30,10 @@ const FACE: Record<Part, { title: string; text: string; look: string; piece: str
   peringkat: { title: tr`Peringkat`, text: tr`Pemain dengan Chess Point tertinggi di musim ini.`, look: 'puncak', piece: 'jati-bk' },
 }
 export function Community({ part, open, onRanked }: { part: Part; open: string | null; onRanked: () => void }) {
-  const { net } = useStore(), incoming = useFriends()?.incoming.length ?? 0, fresh = unread(useInbox())
+  const { net } = useStore(), incoming = useFriends()?.incoming.length ?? 0
   return (
     <div className={`page community ${open ? 'inside' : ''}`}>
-      {!open && <Hero {...FACE[part]}><Segments label={tr`Bagian komunitas`} value={part} options={[['turnamen', tr`Turnamen`], ['teman', incoming ? tr`Teman (${incoming})` : tr`Teman`], ['pesan', fresh ? tr`Pesan (${fresh})` : tr`Pesan`], ['klub', tr`Klub`], ['peringkat', tr`Peringkat`]]} onChange={(p) => { location.hash = p }} /></Hero>}
+      {!open && <Hero {...FACE[part]}><Segments label={tr`Bagian komunitas`} value={part} options={[['turnamen', tr`Turnamen`], ['teman', incoming ? tr`Teman (${incoming})` : tr`Teman`], ['pesan', tr`Pesan`], ['klub', tr`Klub`], ['peringkat', tr`Peringkat`]]} onChange={(p) => { location.hash = p }} /></Hero>}
       {net !== 'online' ? <Offline what={tr`Komunitas`} /> : part === 'turnamen' ? <CupsTab open={open} /> : part === 'teman' ? <FriendsTab /> : part === 'pesan' ? <MessagesTab open={open} /> : part === 'klub' ? <ClubsTab /> : <RanksTab onRanked={onRanked} />}
     </div>
   )

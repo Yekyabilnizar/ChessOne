@@ -5,7 +5,6 @@ export const EN: Record<string, string> = {
   // Pesan
   "Pesan": "Messages",
   "Mengobrol dengan teman dan anggota klubmu, dan baca kabar dari ChessOne.": "Chat with your friends and club members, and read news from ChessOne.",
-  "Pesan ({0})": "Messages ({0})",
   "Kirim pesan": "Send a message",
   "Pesan baru": "New messages",
   "Saat teman atau anggota klub mengirim pesan.": "When a friend or club member sends you a message.",
