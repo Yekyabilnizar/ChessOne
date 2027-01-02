@@ -10,6 +10,7 @@
     "start": "node dist/server/index.js",
     "test": "vitest run",
     "typecheck": "tsc",
+    "ekonomi": "esbuild scripts/ekonomi.ts --bundle --platform=node --format=esm --log-level=warning --outfile=dist/ekonomi.mjs && node dist/ekonomi.mjs",
     "art": "node scripts/art.mjs",
     "art:latar": "node scripts/latar.mjs",
     "android:sync": "vite build && cap sync android"

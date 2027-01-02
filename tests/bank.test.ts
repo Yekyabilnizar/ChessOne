@@ -2,7 +2,7 @@ import type { AddressInfo } from 'node:net'
 import { afterAll, beforeAll, describe, expect, it } from 'vitest'
 import { createApp } from '../src/server/app'
 import { openStore, type Store } from '../src/server/db'
-import { collectible, COLLECTION, countOf, EVENTS, eventsNow, keyOf, missionDay, moveItem, netOf, nextMissions, NO_PITY, ODDS, spin, SPIN_COST, SURE_EPIC, SURE_LEGEND } from '../src/shared/economy'
+import { collectible, COLLECTION, countOf, EVENTS, eventsNow, keyOf, missionDay, moveItem, netOf, nextMissions, NO_PITY, ODDS, shopToken, spin, SPIN_COST, SURE_EPIC, SURE_LEGEND, TOKEN_PACKS } from '../src/shared/economy'
 import { applyPuzzle, dayNumber, newProfile, owns, type GameRecord, type Profile } from '../src/shared/progress'
 
 let store: Store, app: ReturnType<typeof createApp>, base = '', n = 0
@@ -84,6 +84,15 @@ describe('Shop', () => {
     expect(buy.body.wallet.coin).toBe(30); expect(buy.body.profile.items).toEqual({ 'suit.nila': 1 })
     expect((await call('/api/shop/item', a.token, { item: 'suit.kopi', ref: ref() })).body.error).toBe('Coin One kamu belum cukup')
     expect((await call('/api/shop/item', a.token, { item: 'board.obsidian', ref: ref() })).status).toBe(400)
+    await audit(a.id)
+  })
+  it('barang Shop bisa dibayar Token One, dan menukar coin lebih dulu tidak pernah lebih murah', async () => {
+    for (const c of COLLECTION.filter((x) => x.coin)) for (const t of TOKEN_PACKS) expect(shopToken(c) * t.coin / t.token).toBeGreaterThan(c.coin!)
+    const a = await player('Duma', 100), r = ref(), buy = (item: string, by: string, id = ref()) => call('/api/shop/item', a.token, { item, by, ref: id })
+    await store.bank.buyToken(a.id, 't100', ref())
+    for (let i = 0; i < 2; i++) expect((await buy('suit.kopi', 'token', r)).body).toMatchObject({ wallet: { coin: 0, token: 360 }, profile: { items: { 'suit.kopi': 1 } } })
+    expect((await buy('suit.kopi', 'token')).body.error).toBe('Token One kamu belum cukup')
+    expect((await buy('board.obsidian', 'token')).status).toBe(400)
     await audit(a.id)
   })
 })
@@ -174,5 +183,5 @@ it('misi harian dihitung dari pertandingan online dan hanya diambil sekali', asy
   expect((await claim('lengkap')).status).toBe(400)
   await store.edit(a.id, (p) => applyPuzzle(p, missionDay()))
   for (const id of ['hadir', 'teka', 'main', 'ranked', 'menang', 'lengkap', 'menang']) expect((await claim(id)).status).toBe(200)
-  expect(await audit(a.id)).toMatchObject({ coin: 0, token: 150 })
+  expect(await audit(a.id)).toMatchObject({ coin: 0, token: 75 })
 })
