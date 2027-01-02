@@ -1,7 +1,7 @@
 import { randomInt, randomUUID } from 'node:crypto'
 import {
-  COIN_PACKS, collectible, countOf, eventsNow, HALL_FROM, KEEPS, LISTING_LIMIT, MISSION_PLIES, missionDay, MISSIONS, moveItem, netOf, NO_PITY, PRICE_MAX, PRICE_MIN, spin, SPIN_COST, TOKEN_PACKS,
-  type Deal, type ItemKey, type LedgerKind, type LedgerRow, type Listing, type MarketView, type Pity, type RouletteView, type SpinResult, type Wallet,
+  COIN_PACKS, collectible, countOf, eventsNow, HALL_FROM, INVITE, KEEPS, LISTING_LIMIT, MISSION_PLIES, missionDay, MISSIONS, moveItem, netOf, NO_PITY, PRICE_MAX, PRICE_MIN, spin, SPIN_COST, TOKEN_PACKS,
+  type Deal, type InviteRow, type InviteView, type ItemKey, type LedgerKind, type LedgerRow, type Listing, type MarketView, type Pity, type RouletteView, type SpinResult, type Wallet,
 } from '../shared/economy'
 import { gradeOf, taken } from '../shared/collection'
 import type { Profile } from '../shared/progress'
@@ -39,7 +39,20 @@ export const BANK_SCHEMA = [
      buyer text references users(id) on delete set null, created_at timestamptz not null default now(), closed_at timestamptz)`,
   `create index if not exists listings_open on listings (status, item, price)`,
   `create index if not exists listings_seller on listings (seller, status)`,
+  // Siapa mengajak siapa. Satu pemain hanya bisa diajak sekali, dan statusnya hanya berubah sekali.
+  `create table if not exists invites (
+     friend text primary key references users(id) on delete cascade, host text not null references users(id) on delete cascade, state text not null default 'jalan',
+     host_paid boolean not null default false, created_at timestamptz not null default now(), paid_at timestamptz)`,
+  `create index if not exists invites_host on invites (host, created_at desc)`,
 ]
+
+/** Kemajuan satu ajakan `i`: pertandingan online yang sah. Lawan manusia harus tercatat di server, dan bukan pengundang atau undangan lainnya. */
+const INVITE_PLAY = `select count(*)::int as games, count(distinct (g.created_at at time zone 'Asia/Jakarta')::date)::int as days from games g
+  where g.user_id = i.friend and not g.offline and g.created_at >= i.created_at and jsonb_array_length(g.record->'moves') >= ${INVITE.plies}
+    and (g.record->>'versus' = 'bot' or exists (select 1 from games o where o.id = g.id and o.user_id <> g.user_id and not o.offline and o.user_id <> i.host
+      and not exists (select 1 from invites s where s.host = i.host and s.friend = o.user_id)))`
+/** Kotak surat yang sama walau ditulis berbeda: bagian setelah tanda tambah, dan titik di Gmail, tidak membuat alamat baru. */
+const MAILBOX = (e: string) => `(case when ${e} ~ '@(gmail|googlemail)\\.com$' then replace(split_part(split_part(${e}, '@', 1), '+', 1), '.', '') || '@gmail.com' else split_part(split_part(${e}, '@', 1), '+', 1) || '@' || split_part(${e}, '@', 2) end)`
 
 export class BankError extends Error {}
 
@@ -136,6 +149,47 @@ export function createBank(db: Db, opts: BankOptions = {}) {
       }
       return deal(q, out)
     }),
+
+    /* ---------- Ajak teman ---------- */
+    /** Mencatat bahwa `friend` diajak `host`. Hanya untuk akun baru, dan pengundangnya harus sudah menyimpan akun. Mengembalikan apakah ajakannya berlaku. */
+    invite: (friend: string, host: string): Promise<boolean> => db.tx(async (q) => {
+      if (friend === host) return false
+      const who = await lock(q, friend, host)
+      const [old] = await q('select host from invites where friend = $1', [friend])
+      if (old) return old.host === host
+      if (who.get(host)!.guest) return false
+      // Pengundang harus lebih dulu mendaftar, jadi dua akun tidak bisa saling mengajak.
+      return (await q(`insert into invites (friend, host) select f.id, h.id from users f, users h
+        where f.id = $1 and h.id = $2 and f.created_at > now() - make_interval(days => $3::int) and h.created_at < f.created_at returning friend`, [friend, host, INVITE.fresh])).length > 0
+    }),
+    /** Membayar ajakan yang diterima pemain ini bila syaratnya sudah lengkap. Aman dipanggil kapan saja; hadiahnya hanya keluar sekali. */
+    async settleInvite(friend: string): Promise<{ host: string; name: string; hostPaid: boolean } | null> {
+      const [open] = await db.query(`select host from invites where friend = $1 and state = 'jalan'`, [friend])
+      if (!open) return null
+      return db.tx(async (q) => {
+        const host = open.host as string, who = await lock(q, friend, host), me = who.get(friend)!
+        const [i] = await q(`select p.games, p.days from invites i, lateral (${INVITE_PLAY}) p where i.friend = $1 and i.state = 'jalan' and i.created_at > now() - make_interval(days => $2::int)`, [friend, INVITE.within])
+        if (!i || me.guest) return null
+        const [twin] = await q(`select 1 from users a join users b on b.id <> a.id and ${MAILBOX('b.email')} = ${MAILBOX('a.email')} where a.id = $1 limit 1`, [friend])
+        if (twin) { await q(`update invites set state = 'batal' where friend = $1`, [friend]); return null }
+        if (i.games < INVITE.games || i.days < INVITE.days) return null
+        const [{ n }] = await q(`select count(*)::int as n from invites where host = $1 and host_paid and paid_at > now() - interval '30 days'`, [host]), hostPaid = n < INVITE.monthly
+        await q(`update invites set state = 'lunas', host_paid = $2, paid_at = now() where friend = $1`, [friend, hostPaid])
+        await pay(q, friend, { token: INVITE.token }, 'ajak', who.get(host)!.name)
+        if (hostPaid) await pay(q, host, { token: INVITE.token }, 'ajak', me.name)
+        return { host, name: me.name, hostPaid }
+      })
+    },
+    async invites(id: string): Promise<InviteView> {
+      const rows = (side: 'host' | 'friend') => db.query(`select u.id, u.profile->>'name' as name, i.state, i.host_paid, i.created_at < now() - make_interval(days => $2::int) as late, (f.profile->>'guest')::boolean as guest, p.games, p.days
+        from invites i join users f on f.id = i.friend join users u on u.id = i.${side === 'host' ? 'friend' : 'host'}, lateral (${INVITE_PLAY}) p where i.${side} = $1 order by i.created_at desc limit 30`, [id, INVITE.within])
+      const row = (r: Record<string, any>): InviteRow => {
+        const games = Math.min(r.games, INVITE.games), days = Math.min(r.days, INVITE.days), full = games === INVITE.games && days === INVITE.days
+        return { id: r.id, name: r.name, games, days, state: r.state !== 'jalan' ? r.state : r.late ? 'lewat' : full && r.guest ? 'simpan' : 'jalan', paid: r.host_paid }
+      }
+      const [list, mine, [{ n }]] = await Promise.all([rows('host'), rows('friend'), db.query(`select count(*)::int as n from invites where host = $1 and host_paid and paid_at > now() - interval '30 days'`, [id])])
+      return { list: list.map(row), left: Math.max(0, INVITE.monthly - n), mine: mine[0] ? row(mine[0]) : null }
+    },
 
     /* ---------- Shop ---------- */
     /** Mencatat pesanan top up. Coin baru masuk lewat settleOrder, setelah pembayarannya terbukti. */

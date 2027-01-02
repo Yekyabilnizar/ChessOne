@@ -826,3 +826,12 @@ body::before { background: radial-gradient(80% 55% at 50% -6%, rgb(226 180 95 / 
 }
 @media (max-width: 899px) and (max-height: 480px) { .sisi .menu-lobi:not(.ciut) { padding-right: 52px; } .sisi .menu-lobi:not(.ciut) .gagang { width: 42px; height: 100%; background: none; } .menu-lobi:not(.ciut) .gagang::before { display: none; } }
 @media (max-width: 899px) and (max-height: 700px) { .lobby:has(.menu-lobi:not(.ciut)) .says { display: none; } } @media (min-width: 1000px) and (max-width: 1199px) { .says { max-width: 178px; } }
+
+/* Ajak teman */
+.two aside p { color: var(--soft); font-size: 15px; } .two aside p a { color: var(--gold); }
+.ajak-kode { display: flex; align-items: center; justify-content: space-between; gap: 12px; } .ajak-kode small { color: var(--mute); }
+.ajak-aturan summary { cursor: pointer; min-height: 32px; color: var(--gold); font-weight: 600; font-size: 15px; } .ajak-aturan ul { display: grid; gap: 8px; margin: 6px 0 0; padding-left: 18px; list-style: disc; color: var(--soft); font-size: 14px; }
+.ajak-daftar { display: grid; gap: 10px; } .ajak-daftar h3 { margin: 0; font-size: 16px; } .ajak-daftar > small { color: var(--mute); }
+.ajak-daftar ul { display: grid; max-height: 260px; overflow-y: auto; } .ajak-daftar li { display: flex; align-items: center; justify-content: space-between; gap: 14px; min-height: 48px; box-shadow: 0 1px 0 var(--line); font-size: 15px; } .ajak-daftar li small { color: var(--soft); } .ajak-daftar .dapat { display: flex; align-items: center; gap: 6px; color: var(--gold); font-weight: 600; } .ajak-daftar .dapat .icon { width: 18px; height: 18px; }
+.ajak-maju { display: grid; gap: 6px; } .ajak-daftar .ajak-maju { flex: none; width: 170px; } .ajak-daftar li b { min-width: 0; overflow: hidden; text-overflow: ellipsis; } .ajak-maju small { color: var(--soft); font-size: 13px; }
+.ajak-aku { display: grid; gap: 12px; margin-bottom: 24px; } .ajak-aku header { display: flex; align-items: center; justify-content: space-between; gap: 12px; } .ajak-aku h2 { margin: 0; } .ajak-aku p { color: var(--soft); } .ajak-aku .btn { justify-self: start; }

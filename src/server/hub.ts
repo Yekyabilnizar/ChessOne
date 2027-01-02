@@ -17,7 +17,7 @@ interface Game {
   drawOffer: Color | null; over: GameView['over']; rematchBy: Color | null; botLevel: number
   cup: GameView['cup']
 }
-export interface HubOptions { botAfterMs?: number; awayMs?: number; botDelayMs?: number; beatMs?: number; table?: TableOptions; onCup?: (cup: string, game: string, winner: string | null) => Promise<void> }
+export interface HubOptions { botAfterMs?: number; awayMs?: number; botDelayMs?: number; beatMs?: number; table?: TableOptions; onCup?: (cup: string, game: string, winner: string | null) => Promise<void>; /** Dipanggil setelah hasil kedua pemain tersimpan. */ onPlayed?: (player: string) => void }
 
 const other = (c: Color): Color => (c === 'w' ? 'b' : 'w')
 const seatOf = (p: Profile): Seat => ({ name: p.name, level: levelOf(p.xp), cp: p.cp, bot: false, frame: p.frame || undefined, title: p.title || undefined, honor: honorOf(p), ...(p.fx && { fx: p.fx }) })
@@ -208,6 +208,7 @@ export function createHub(store: Store, bot: Bot, opts: HubOptions = {}) {
         if (gain) send(clients.get(p.id), { t: 'result', id: g.id, profile, gain })
       } catch (e) { console.error('Gagal menyimpan hasil:', e) }
     }
+    for (const c of ['w', 'b'] as const) if (g.players[c].id) opts.onPlayed?.(g.players[c].id!)
     if (g.cup) await opts.onCup?.(g.cup.id, g.id, winner && g.players[winner].id).catch((e) => console.error('Gagal mencatat hasil turnamen:', e))
   }
 
