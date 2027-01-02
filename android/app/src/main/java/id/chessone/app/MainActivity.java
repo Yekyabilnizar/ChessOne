@@ -10,5 +10,7 @@ public class MainActivity extends BridgeActivity {
     protected void onCreate(Bundle savedInstanceState) {
         super.onCreate(savedInstanceState);
         EdgeToEdge.enable(this);
+        // Besar huruf diatur oleh game. Tanpa ini, setelan huruf besar di HP membuat tata letaknya bergeser.
+        if (getBridge() != null) getBridge().getWebView().getSettings().setTextZoom(100);
     }
 }
