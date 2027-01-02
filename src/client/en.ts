@@ -119,7 +119,7 @@ export const EN: Record<string, string> = {
 
   /* Shop, Magic Roulette, Market, dan misi harian */
   // Lima bundel Magic Roulette
-  "Bundel lengkap. Ketiga Legendarisnya sudah milikmu.": "Bundle complete. All three Legendaries are yours.", "Lawan ikut melihatnya, dan skakmat ditutup dengan pertunjukan satu papan.": "Your opponent sees it too, and checkmate ends with a show across the whole board.", "Lanjut": "Continue",
+  "Bundel lengkap. Ketiga Legendarisnya sudah milikmu.": "Bundle complete. All three Legendaries are yours.", "Lawan ikut melihatnya, dan skakmat ditutup dengan pertunjukan singkat.": "Your opponent sees it too, and checkmate ends with a short show.", "Lanjut": "Continue",
   "Korona Gerhana": "Eclipse Corona", "Gerhana terbuka di petak tujuan, dan koronanya menyapu papan.": "An eclipse opens on the target square, and its corona sweeps the board.",
   "Papan Kawung Agung": "Grand Kawung Board", "Gading dan pernis hitam, bertatah kawung emas di tiap petak.": "Ivory and black lacquer, with gold kawung inlaid in every square.",
   "Bidak Kawung Agung": "Grand Kawung Pieces", "Badannya dililit batik kawung emas, dengan butiran emas di kakinya.": "Wrapped in gold kawung batik, with a ring of gold beads at the base.",
