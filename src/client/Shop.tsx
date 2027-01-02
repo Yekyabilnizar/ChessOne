@@ -3,6 +3,7 @@ import { locale, tr } from './lang'
 import { useEffect, useState } from 'react'
 import { COIN_PACKS, COLLECTION, collectible, keyOf, MISSIONS, shopToken, TOKEN_PACKS, type CoinPack, type LedgerRow, type TokenPack } from '../shared/economy'
 import { artUrl } from './art'
+import { LegalLink } from './Erase'
 import { After, GoodCard, GoodModal, num, Price, Purse } from './Goods'
 import { MarketPage } from './Market'
 import { Offline } from './pages'
@@ -84,6 +85,7 @@ function ShopPage() {
       <div className="tukar-row"><Price kind="koin" n={pack.coin + pack.bonus} /></div>
       <dl className="after"><div><dt>{tr`Harga`}</dt><dd><b>{rupiah(pack.price)}</b></dd></div><div><dt>{tr`Saldo setelahnya`}</dt><dd><Price kind="koin" n={coin + pack.coin + pack.bonus} /></dd></div></dl>
       <p>{tr`Pembayaran dibuka di halaman Midtrans. Coin One tidak bisa diuangkan kembali.`}</p>
+      <p className="fine">{tr`Dengan membayar, kamu menyetujui`} <LegalLink to="syarat" />{tr`. Pemain di bawah 18 tahun perlu izin orang tua.`}</p>
       <button type="button" className="btn gold wide" disabled={profile!.guest || !!busy} onClick={() => pay(pack)}>{profile!.guest ? tr`Simpan akunmu dulu` : tr`Bayar ${rupiah(pack.price)}`}</button>
     </Modal>}
     {swap && <Modal title={tr`Tukar ke Token One`} onClose={() => setSwap(null)} className="small tukar">

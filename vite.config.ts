@@ -25,7 +25,7 @@ export default defineConfig({
         ],
       },
       // Tanpa kedua pengaturan ini, versi baru baru dipakai setelah semua tab ditutup. Pemuatan ulangnya diatur src/client/fresh.ts.
-      workbox: { importScripts: ['/notif.js'], skipWaiting: true, clientsClaim: true, globPatterns: ['**/*.{js,css,html,png,webp,woff2,bin}'], runtimeCaching: [{ urlPattern: /\/assets\/(lobi|tanding)-[^/]*\.mp3$/, handler: 'CacheFirst', options: { cacheName: 'musik', expiration: { maxEntries: 2 } } }, { urlPattern: /\/assets\/(jaka|rara)\.[^/]*\.mp3$/, handler: 'CacheFirst', options: { cacheName: 'suara', expiration: { maxEntries: 120 } } }], navigateFallbackDenylist: [/^\/api\//, /^\/auth\//, /^\/ws/, /^\/healthz/] },
+      workbox: { importScripts: ['/notif.js'], skipWaiting: true, clientsClaim: true, globPatterns: ['**/*.{js,css,html,png,webp,woff2,bin}'], runtimeCaching: [{ urlPattern: /\/assets\/(lobi|tanding)-[^/]*\.mp3$/, handler: 'CacheFirst', options: { cacheName: 'musik', expiration: { maxEntries: 2 } } }, { urlPattern: /\/assets\/(jaka|rara)\.[^/]*\.mp3$/, handler: 'CacheFirst', options: { cacheName: 'suara', expiration: { maxEntries: 120 } } }], navigateFallbackDenylist: [/^\/api\//, /^\/auth\//, /^\/ws/, /^\/healthz/, /^\/(privasi|syarat|hapus-akun|privacy|terms|delete-account)\/?$/] },
     }),
     ...(demo ? [viteSingleFile()] : []),
   ],

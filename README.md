@@ -32,6 +32,7 @@ Main di https://chessone.getcomput.com
 - **Misi harian**: enam misi yang dihitung server, berganti pukul 00.00 UTC (07.00 WIB), bersama teka-teki harian.
 - **Profil**: statistik, grafik CP, 21 pencapaian, dan riwayat pertandingan.
 - **Notifikasi**: kabar ke HP atau komputer saat teman menantang, saat giliran turnamen tiba, dan saat misi harian berganti. Tiap jenis dinyalakan dan dimatikan sendiri di Pengaturan, per perangkat. Teman yang menyalakannya bisa ditantang walau sedang tidak online.
+- **Kebijakan dan hapus akun**: Kebijakan Privasi (`/privasi`), Syarat Layanan (`/syarat`), dan hapus akun (`/hapus-akun`) dalam bahasa Indonesia dan Inggris, bisa dibuka tanpa masuk. Alamat `/hapus-akun` dan `/privasi` bisa langsung diisikan di Google Play Console. Pemain menghapus akunnya sendiri lewat Pengaturan.
 - **Offline**: hasil main offline disimpan di perangkat dan dikirim saat tersambung lagi.
 
 ## Level, Chess Point, dan papan
@@ -118,6 +119,8 @@ Antrean pencarian lawan tetap di memori, dan hanya satu server yang memegang per
 - `src/shared/selingan.ts`: aturan Ludo dan Ular Tangga. `src/server/tables.ts`: meja onlinenya; dadu dikocok server.
 - `src/server/lead.ts`: penyimpanan pertandingan yang berjalan dan serah terima dari server lama ke server baru saat rilis.
 - `src/server/push.ts`: isi dan pengiriman notifikasi. `src/client/kabar.ts`: izin dan pendaftaran perangkat. `public/notif.js`: bagian service worker yang menampilkannya.
+- `src/server/erase.ts`: hapus akun. Tabel baru yang menunjuk ke `users` harus memakai `on delete cascade` atau `set null`; yang tetap disimpan hanya catatan pembayaran lunas tanpa pemilik dan tanda hadiah ajakan selama 12 bulan.
+- `src/server/legal.ts`: isi halaman kebijakan. Setiap ada data baru yang disimpan atau layanan baru yang dipakai, ubah kedua bahasanya dan tanggalnya. Teksnya belum diperiksa ahli hukum.
 - `src/client`: tampilan (React). Gaya bidak bisa dipilih: 3D atau 2D.
 - `src/client/pusaka.ts`: gambar dan gerakan lima efek gerak Legendaris; efek bawaan ada di `fx.ts`.
 - `src/server`: akun, pertandingan online (WebSocket), dan database.

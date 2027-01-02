@@ -1,4 +1,4 @@
-import { tr } from './lang'
+import { nameOf, tr } from './lang'
 import { Chess } from 'chess.js'
 import { useEffect, useMemo, useState } from 'react'
 import type { Color } from '../shared/progress'
@@ -25,7 +25,8 @@ async function find(key: string): Promise<SharedGame> {
     const w = g.color === 'w', me = s.profile?.name ?? tr`Kamu`
     return { id, mode: g.mode, white: w ? me : g.opponent.name, black: w ? g.opponent.name : me, winner: g.result === 'draw' ? null : (g.result === 'win') === w ? 'w' : 'b', reason: g.reason, moves: g.moves, at: g.at, you: g.color }
   }
-  return api<SharedGame>('GET', `/api/game?id=${encodeURIComponent(id)}&u=${encodeURIComponent(user ?? '')}`, undefined, 70000)
+  const far = await api<SharedGame>('GET', `/api/game?id=${encodeURIComponent(id)}&u=${encodeURIComponent(user ?? '')}`, undefined, 70000)
+  return { ...far, white: nameOf(far.white), black: nameOf(far.black) }
 }
 
 export function Replay({ id, onExit }: { id: string; onExit: () => void }) {

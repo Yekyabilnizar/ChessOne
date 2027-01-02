@@ -8,6 +8,7 @@ import { CLUB_LIMIT, type Champions, type ClubRow, type CupRow, type Engraving, 
 
 import { findMatch, type CupState } from '../shared/tourney'
 import { BANK_SCHEMA, createBank, type BankOptions } from './bank'
+import { ERASE_SCHEMA, eraseUser, sweepErased } from './erase'
 import { createMatches, LIVE_SCHEMA } from './lead'
 import { createDevices, PUSH_SCHEMA } from './push'
 
@@ -57,6 +58,7 @@ const SCHEMA = [
   ...BANK_SCHEMA,
   ...PUSH_SCHEMA,
   ...LIVE_SCHEMA,
+  ...ERASE_SCHEMA,
 ]
 
 /** Postgres bila DATABASE_URL diisi; kalau tidak, PGlite (Postgres dalam proses) yang tersimpan di folder data. */
@@ -219,6 +221,9 @@ export async function openStore(url: string | undefined, dir: string, bank: Bank
     devices: createDevices(db),
     logout: (token: string) => db.query('delete from sessions where token_hash = $1', [hash(token)]),
     edit,
+    /** Hapus akun selamanya, dan pembersihan catatan yang masa simpannya habis. */
+    erase: (id: string) => eraseUser(db, id),
+    sweep: () => sweepErased(db),
     get: async (id: string): Promise<Profile | null> => { await turn(); return (await db.query('select profile from users where id = $1', [id]))[0]?.profile ?? null },
     /** Mencatat satu pertandingan. Aman dipanggil ulang: id yang sama tidak dihitung dua kali. */
     settle: (userId: string, g: GameRecord, offline: boolean): Promise<Settled> => turn().then(() => db.tx(async (q) => {
@@ -373,6 +378,8 @@ export async function openStore(url: string | undefined, dir: string, bank: Bank
         order by mine desc, case c.status when 'buka' then 0 when 'jalan' then 1 else 2 end, c.created_at desc limit 60`, [me])
       return rows.map((r) => ({ id: r.id, name: r.rules.name, format: r.rules.format, minutes: r.rules.minutes, size: r.rules.size, access: r.access, status: r.status, joined: r.joined, startAt: r.rules.startAt, host: r.host, mine: r.mine, turn: !!r.state && !!findMatch(r.state as CupState, me), champion: r.champion }))
     },
+    /** Turnamen yang belum selesai, yang diikuti atau diadakan pemain ini. */
+    cupsOf: async (me: string): Promise<{ id: string; hosted: boolean; open: boolean }[]> => (await db.query(`select id, owner = $1 as hosted, status = 'buka' as open from cups where status in ('buka', 'jalan') and (owner = $1 or jsonb_exists(state->'players', $1))`, [me])) as any,
     activeCups: async (): Promise<string[]> => (await db.query(`select id from cups where status in ('buka', 'jalan')`)).map((r) => r.id),
     hosting: async (me: string): Promise<number> => (await db.query(`select count(*)::int as n from cups where owner = $1 and status in ('buka', 'jalan')`, [me]))[0].n,
     async cards(ids: string[]): Promise<Card[]> { return ids.length ? (await db.query(`select ${CARD} from users u where u.id = any($1)`, [ids])).map(card) : [] },
