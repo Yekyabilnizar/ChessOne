@@ -4,6 +4,7 @@ import { extname, join, normalize, sep } from 'node:path'
 import { WebSocketServer } from 'ws'
 import { BOT_LEVELS } from '../shared/engine'
 import { applyPuzzle, cleanName, cleanText, dayNumber, GEAR, owns, validOfflineGame, type Card, type GameRecord, type Profile } from '../shared/progress'
+import { gradeOf, honorOf } from '../shared/collection'
 import { CRESTS, type Club, type Clubs, type Friends, type PlayerView, type Relation } from '../shared/protocol'
 import { dailyPuzzle, puzzleSolved } from '../shared/puzzles'
 import { ACCESS, CUP_MINUTES, CUP_SIZES, CUP_WINDOWS, FORMATS, type Access, type CupRules, type Format } from '../shared/tourney'
@@ -192,14 +193,15 @@ export function createApp(o: AppOptions) {
       hub.nudge(id)
       return friendsOf(me)
     },
+    'GET /api/collection/hall': () => store.hall(),
     'GET /api/player': async (req, q) => {
       const t = tokenOf(req), me = t ? await store.byToken(t) : null, id = idOf(q.get('id'))
       const p = await store.get(id)
       if (!p) throw new HttpError(404, 'Pemain tidak ditemukan')
-      const [relation, club] = await Promise.all([me ? store.relation(me.id, id) : Promise.resolve<Relation>('none'), store.clubOf(id)])
+      const [relation, club, hall] = await Promise.all([me ? store.relation(me.id, id) : Promise.resolve<Relation>('none'), store.clubOf(id), store.engraving(id)])
       const view: PlayerView = {
-        card: { id, name: p.name, xp: p.xp, cp: p.cp, frame: p.frame, title: p.title }, stats: p.stats, achievements: Object.keys(p.achievements), bestStreak: p.bestStreak,
-        cpPeak: p.cpPeak, createdAt: p.createdAt, history: p.history.slice(0, 10), status: hub.status(id), relation, club,
+        card: { id, name: p.name, xp: p.xp, cp: p.cp, frame: p.frame, title: p.title, grade: gradeOf(p), honor: honorOf(p) }, stats: p.stats, achievements: Object.keys(p.achievements), bestStreak: p.bestStreak,
+        cpPeak: p.cpPeak, createdAt: p.createdAt, history: p.history.slice(0, 10), status: hub.status(id), relation, club, hall,
       }
       return view
     },
@@ -281,6 +283,7 @@ export function createApp(o: AppOptions) {
   /** Coin yang dibeli dan barang dagangan harus bisa dibuka lagi, dan akun tamu sekali pakai tidak boleh menjadi pemasok token. */
   const saved = (me: Profile) => { if (me.guest) throw new HttpError(403, 'Simpan akunmu ke email atau Google dulu di Profil') }
   bankRoute('missions/claim', (me, b) => bank.claim(me.id, String(b.id)))
+  bankRoute('collection/claim', (me, b) => bank.gift(me.id, Number(b.grade)))
   bankRoute('shop/topup', async (me, b) => {
     saved(me)
     if (!(await bank.wallet(me)).topup) throw new HttpError(503, 'Top up belum dibuka')

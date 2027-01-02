@@ -5,7 +5,7 @@ import binUrl from './bidak.bin?url'
 import { bytes } from './model'
 
 type Kind = 'wood' | 'plain' | 'marble' | 'metal'
-interface Look { kind: Kind; a: string; b?: string; rough?: number; coat?: number; /** Sepuhan di cincin, kerah, dan puncak, serta motif di badan. */ trim?: string; motif?: 1 | 2 | 3 | 4; line?: string }
+interface Look { /** `ring`: cincin emas di kaki bidak. */ kind: Kind; a: string; b?: string; rough?: number; coat?: number; /** Sepuhan di cincin, kerah, dan puncak, serta motif di badan. */ ring?: boolean; trim?: string; motif?: 1 | 2 | 3 | 4; line?: string }
 const GOLD = '#f0bd5c'
 /** Tinggi kerah dan puncak yang disepuh pada tiap bentuk, sama dengan art/pusaka.py. */
 const BANDS: Record<string, [number, number, number]> = { p: [1.43, 1.66, 9], n: [.68, .8, 9], b: [1.81, 2.06, 3.11], r: [1.77, 1.93, 2.5], q: [2.12, 2.38, 3.02], k: [2.32, 2.58, 3.31] }
@@ -26,6 +26,7 @@ const LOOKS: Record<string, Record<Color, Look>> = {
   pamor: { w: { kind: 'metal', a: '#e4e7ea', rough: .2, trim: GOLD, motif: 4, line: '#8b939c' }, b: { kind: 'metal', a: '#23262b', rough: .3, trim: GOLD, motif: 4, line: '#b9c2cb' } },
   merapi: { w: { kind: 'marble', a: '#e6dccb', b: '#a89682', rough: .2 }, b: { kind: 'marble', a: '#1c1615', b: '#c4532a', rough: .16 } },
   mutiara: { w: { kind: 'plain', a: '#f5efe8', rough: .1, coat: 1 }, b: { kind: 'metal', a: '#8a6a6c', rough: .22 } },
+  mataram: { w: { kind: 'marble', a: '#f8f4ec', b: '#d9ae5c', rough: .12, coat: 1, ring: true }, b: { kind: 'marble', a: '#141518', b: '#8a6a35', rough: .1, coat: 1, ring: true } },
 }
 
 const NOISE = `
@@ -38,6 +39,8 @@ const PATTERN: Partial<Record<Kind, string>> = {
   wood: 'float grain = fbm( vec3( vHere.x * 11., vHere.y * .7, vHere.z * 11. ) + fbm( vHere * vec3( 1.2, .5, 1.2 ) ) * 2.2 ); grain = smoothstep( .26, .66, grain + .22 * ( vnoise( vec3( vHere.x * 52., vHere.y * 1.1, vHere.z * 52. ) ) - .5 ) ); diffuseColor.rgb = mix( second, diffuseColor.rgb, grain );',
   marble: 'float vein = abs( fbm( vHere * 1.5 + 1.8 * fbm( vHere * 2.1 ) ) - .47 ); diffuseColor.rgb = mix( second, diffuseColor.rgb, smoothstep( .0, .035, vein ) );',
 }
+/** Ketinggiannya sama dengan CINCIN di art/skins.py. */
+const RING = ' float ring = max( step( .27, vHere.y ) * step( vHere.y, .53 ), step( .605, vHere.y ) * step( vHere.y, .72 ) ); diffuseColor.rgb = mix( diffuseColor.rgb, vec3( .77, .42, .09 ), ring );'
 /** Motif badan: 1 kawung, 2 bulu, 3 sisik, 4 pamor. `p` berulang tiap satu satuan; hasilnya 1 di garis emas. */
 const MOTIF = `
 uniform vec3 trim; uniform vec3 line; uniform float motif; uniform float dark; varying vec3 vBand;
@@ -67,10 +70,11 @@ function material(l: Look) {
       s.uniforms.second = { value: new THREE.Color(l.b ?? l.a) }
       if (l.trim) Object.assign(s.uniforms, { trim: { value: new THREE.Color(l.trim) }, line: { value: new THREE.Color(l.line ?? l.trim) }, motif: { value: l.motif ?? 0 }, dark: { value: l.trim === GOLD ? 0 : 1 } })
       s.vertexShader = `varying vec3 vHere;\n${l.trim ? 'attribute vec3 band; varying vec3 vBand;\n' : ''}` + s.vertexShader.replace('#include <begin_vertex>', `#include <begin_vertex>\nvHere = position;${l.trim ? ' vBand = band;' : ''}`)
-      s.fragmentShader = `varying vec3 vHere;\nuniform vec3 second;\n${NOISE}${l.trim ? MOTIF : ''}` + s.fragmentShader.replace('#include <map_fragment>', (pattern ?? '') + (l.trim ? TRIM : ''))
+      s.fragmentShader = `varying vec3 vHere;\nuniform vec3 second;\n${NOISE}${l.trim ? MOTIF : ''}` + s.fragmentShader.replace('#include <map_fragment>', (pattern ?? '') + (l.trim ? TRIM : l.ring ? RING : ''))
       if (l.trim) s.fragmentShader = s.fragmentShader.replace('#include <metalnessmap_fragment>', '#include <metalnessmap_fragment>\nmetalnessFactor = mix( max( metalnessFactor, etched ), 1. - dark, gilt );').replace('#include <roughnessmap_fragment>', '#include <roughnessmap_fragment>\nroughnessFactor = mix( roughnessFactor, .17, max( gilt, etched ) );')
+      if (l.ring) s.fragmentShader = s.fragmentShader.replace('#include <metalnessmap_fragment>', '#include <metalnessmap_fragment>\nmetalnessFactor = ring; roughnessFactor = mix( roughnessFactor, .2, ring );')
     }
-    m.customProgramCacheKey = () => l.kind + (l.trim ? '-hias' : '')
+    m.customProgramCacheKey = () => l.kind + (l.trim ? '-hias' : l.ring ? '-cincin' : '')
   }
   return m
 }

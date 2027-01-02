@@ -1,14 +1,16 @@
 import { tr } from './lang'
 import { useEffect, useState } from 'react'
-import { inSlot, countOf, keyOf } from '../shared/economy'
-import { ACHIEVEMENTS, badgeCount, FRAMES, MASCOTS, mascotOf, owns, RARITIES, rarity, SCENES, suitColor, SUITS, TIERS, titleName, type Gear } from '../shared/progress'
+import { inSlot, countOf, GIFTS, KEEPS, keyOf } from '../shared/economy'
+import { gradeOf, honorOf, ripeGrades } from '../shared/collection'
+import { ACHIEVEMENTS, badgeCount, FRAMES, MASCOTS, mascotOf, owns, RARITIES, rarity, SCENES, SUITS, TIERS, titleName, type Gear } from '../shared/progress'
 import { useStage, useWide } from './Arena'
+import { artUrl } from './art'
 import { FxDemo } from './FxDemo'
 import { GearArt } from './Goods'
 import type { Shot } from './jaka/arena'
 import { play } from './sound'
 import { setPieces, update, useStore } from './store'
-import { Bar, Icon, Medal, Segments } from './ui'
+import { Bar, Icon, Medal, Nama, Segments } from './ui'
 
 const SLOTS: [Gear, string, Shot][] = [['mascot', tr`Maskot`, 'utuh'], ['suit', tr`Jas`, 'utuh'], ['board', tr`Papan`, 'papan'], ['pieces', tr`Bidak`, 'bidak'], ['fx', tr`Efek`, 'papan'], ['scene', tr`Latar`, 'lobi'], ['frame', tr`Bingkai`, 'dekat'], ['title', tr`Gelar`, 'dekat']]
 interface Item { id: string; name: string; need: string; have: [number, number]; blurb?: string; /** Tempat mendapatkannya, dan jumlah yang dimiliki. */ go?: string; n?: number }
@@ -35,6 +37,9 @@ export function Wardrobe() {
   }
   // Barang koleksi menyusul di belakang barang yang terbuka lewat level, CP, dan pencapaian.
   for (const [id] of SLOTS) items[id].push(...inSlot(id).map((c) => ({ id: c.id, name: c.name, blurb: c.blurb, need: c.coin ? tr`Shop atau Market` : tr`Magic Roulette atau Market`, have: [0, 0] as [number, number], go: c.coin ? 'shop' : 'roulette', n: countOf(p, keyOf(c)) })))
+  // Hadiah tingkat koleksi.
+  for (const g of GIFTS) items[g.slot].push({ id: g.id, name: g.name, blurb: g.blurb, need: tr`Tingkat koleksi ${KEEPS[g.grade - 1].name}`, have: [0, 0], go: 'koleksi' })
+  const grade = gradeOf(p), ripe = ripeGrades(p).length
   const list = items[slot], cur = list.find((i) => i.id === look[slot])!, mine = owns(p, slot, look[slot]), on = worn[slot] === look[slot], rare = rarity(slot, cur.id)
   const shot = SLOTS.find((s) => s[0] === slot)![2]
   useStage({ shot, board: look.board, pieces: look.pieces, scene: look.scene, mood: cheer ? 'senang' : slot === 'suit' || slot === 'mascot' ? 'halo' : 'santai', heat: cheer ? 2 : 1, ...(wide ? { x: shot === 'bidak' ? -.1 : -.11, ...(shot === 'utuh' || shot === 'lobi' ? { far: 1.12, y: .035 } : shot === 'dekat' ? { far: 1.1 } : {}) } : { far: shot === 'dekat' ? 1.7 : shot === 'papan' ? 1.8 : 1.95, y: -.235 }) })
@@ -44,7 +49,7 @@ export function Wardrobe() {
     return () => { void import('./jaka/stage').then((s) => s.choose(mascotOf(worn).id)) }
   }, [look.mascot, worn.mascot])
   useEffect(() => {
-    const put = (id: string) => void import('./jaka/stage').then((s) => s.wear(id === 'hitam' ? null : suitColor(id)))
+    const put = (id: string) => void import('./jaka/stage').then((s) => s.wear(id))
     put(look.suit); return () => put(worn.suit)
   }, [look.suit, worn.suit])
 
@@ -54,10 +59,10 @@ export function Wardrobe() {
       <div className="slots" role="group" aria-label={tr`Perlengkapan`}>
         {SLOTS.map(([id, name]) => <button key={id} type="button" className={`slot r${rarity(id, look[id])}`} aria-pressed={slot === id} onClick={() => setSlot(id)}><span className="art"><GearArt slot={id} id={look[id]} /></span><span className="slot-text"><b>{name}</b><small>{items[id].find((i) => i.id === look[id])!.name}</small></span></button>)}
       </div>
-      {(slot === 'frame' || slot === 'title') && <div className="nameplate"><Medal cp={p.cp} frame={look.frame} /><div><b>{p.name}</b>{look.title && <span className="title">{titleName(look.title)}</span>}</div></div>}
+      {(slot === 'frame' || slot === 'title') && <div className="nameplate"><Medal cp={p.cp} frame={look.frame} /><div><b><Nama h={honorOf(p)}>{p.name}</Nama></b>{look.title && <span className="title">{titleName(look.title)}</span>}</div></div>}
       {slot === 'fx' && <div className="nameplate peraga-lemari"><FxDemo key={look.fx} id={look.fx} skin={look.board} pieces={look.pieces} /></div>}
       <section className="closet">
-        <header><h2>{SLOTS.find((s) => s[0] === slot)![1]}</h2><span>{tr`${list.filter((i) => owns(p, slot, i.id)).length} dari ${list.length} terbuka`}</span></header>
+        <header><h2>{SLOTS.find((s) => s[0] === slot)![1]}</h2><span>{tr`${list.filter((i) => owns(p, slot, i.id)).length} dari ${list.length} terbuka`}</span><a className="ke-koleksi" href="#koleksi"><img src={artUrl(`koleksi-${grade || 1}-kecil`)} alt="" />{tr`Koleksi`}{ripe > 0 && <i className="ping">{ripe}</i>}</a></header>
         {slot === 'pieces' && <Segments label={tr`Gaya bidak`} value={style} options={[['hd', tr`Bidak 3D`], ['2d', tr`Bidak 2D`]]} onChange={setPieces} />}
         <div className={`rack of-${slot}`} key={slot}>
           {list.map((i) => {

@@ -19,7 +19,11 @@ SKINS = {
     'gading':    dict(board=[(PL, '#e9e1d0', None), (MA, '#46474b', '#77746e')], w=dict(kind=MA, a='#f6eedd', b='#dccdb0', rough=.14), b=dict(kind=ME, a='#4d5157', rough=.3)),
     'merapi':    dict(board=[(GR, '#b3a698', '#8f8175'), (MA, '#2a2221', '#a8482a')], w=dict(kind=MA, a='#e6dccb', b='#a89682', rough=.2), b=dict(kind=MA, a='#1c1615', b='#c4532a', rough=.16)),
     'mutiara':   dict(board=[(MA, '#efe9e2', '#d8c8bd'), (MA, '#8c7b78', '#c9b6ae')], w=dict(kind=PL, a='#f5efe8', rough=.1, coat=1), b=dict(kind=ME, a='#8a6a6c', rough=.22)),
+    # Hadiah tingkat koleksi: pualam berurat emas, petaknya ditatah garis emas, dan kaki bidaknya bercincin emas.
+    'mataram':   dict(board=[(MA, '#e0d7c5', '#cdb88f'), (MA, '#25262a', '#5d4f35')], tatah=True, w=dict(kind=MA, a='#f8f4ec', b='#d9ae5c', rough=.12, coat=1), b=dict(kind=MA, a='#141518', b='#8a6a35', rough=.1, coat=1), cincin=True),
 }
+# Bagian bidak yang dilapisi emas, menurut tingginya.
+CINCIN = [(.27, .53), (.605, .72)]
 # Proporsi khusus petak kecil: badan dipendekkan dan kepala dilebarkan supaya jenis bidak langsung terbaca.
 # bidak: (tinggi leher, skala badan, lebar kepala)
 FIT = {'p': (1.45, .68, 1.2), 'n': (2.86, .95, 1.0), 'b': (1.80, .50, 1.3), 'r': (1.80, .85, 1.12), 'q': (2.10, .60, 1.26), 'k': (2.30, .50, 1.28)}
@@ -59,6 +63,29 @@ def board(name, out):
     light((-5, 6, 9), (0, 0, 0), 6, 230)
     camera((0, 0, 10), (0, 0, 0), ortho=8)
     render(f'{out}/{name}-board.png', 1600, 1600)
+    if SKINS[name].get('tatah'): inlay(f'{out}/{name}-board.png')
+
+
+def inlay(file):
+    """Garis emas tipis di dalam tiap petak dan permata kecil di tiap pertemuan petak."""
+    k, big = 2, Image.open(file).convert('RGB')
+    n = big.width; c = n // 8; mask = Image.new('L', (n * k, n * k)); d = ImageDraw.Draw(mask)
+    for f in range(8):
+        for r in range(8):
+            x, y, m, q = f * c * k, r * c * k, 17 * k, 13 * k
+            a, b = (x + m, y + m), (x + c * k - m, y + c * k - m)
+            pts = [(a[0] + q, a[1]), (b[0] - q, a[1]), (b[0] - q, a[1] + q), (b[0], a[1] + q), (b[0], b[1] - q), (b[0] - q, b[1] - q), (b[0] - q, b[1]), (a[0] + q, b[1]), (a[0] + q, b[1] - q), (a[0], b[1] - q), (a[0], a[1] + q), (a[0] + q, a[1] + q)]
+            d.line([*pts, pts[0]], fill=255, width=2 * k, joint='curve')
+    for f in range(1, 8):
+        for r in range(1, 8):
+            x, y, s = f * c * k, r * c * k, 9 * k
+            d.polygon([(x, y - s), (x + s, y), (x, y + s), (x - s, y)], fill=255)
+    mask = np.asarray(mask.resize((n, n), Image.LANCZOS), np.float32)[..., None] / 255
+    yy, xx = np.mgrid[0:n, 0:n]; shine = (.5 + .5 * np.sin((xx + yy) / 46))[..., None]
+    gold = np.array([150, 104, 40]) * (1 - shine) + np.array([240, 204, 130]) * shine
+    img = np.asarray(big, np.float32); under = np.roll(mask, (2, 2), (0, 1))
+    img = img * (1 - .45 * under * (1 - mask)); img = img * (1 - mask * .9) + gold * mask * .9
+    Image.fromarray(np.clip(img, 0, 255).astype(np.uint8)).save(file)
 
 
 def pieces(name, models, out):
@@ -77,9 +104,14 @@ def pieces(name, models, out):
     camera((0, -20 * math.cos(e), mid + 20 * math.sin(e)), (0, 0, mid), ortho=view)
     for color in 'wb':
         mat = material(color, **SKINS[name][color])
+        gold = material(color + 'emas', ME, '#e3ae55', rough=.2)
         for k, me in M.items():
             o = put(me, mat, turn=math.radians(12) if k == 'n' else math.radians(8))
             fit(o.data, k)
+            if SKINS[name].get('cincin'):
+                o.data.materials.append(gold)
+                for p in o.data.polygons:
+                    if any(a < p.center[2] < b for a, b in CINCIN): p.material_index = 1
             render(f'{out}/{name}-{color}{k}.png', 288, 288, True)
             bpy.data.objects.remove(o)
 

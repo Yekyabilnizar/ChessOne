@@ -12,6 +12,7 @@ LOOKS = {
     'fajar': dict(sun=9.0, az=-20, sky=.085, fog=(.42, .50, .58), glow=(.98, .84, .66), light=(1, .86, .66), power=3.6),
     'malam': dict(sun=None, az=22, sky=.05, fog=(.060, .098, .175), glow=(.24, .36, .54), light=(.55, .72, 1), power=2.2),
     'gerhana': dict(sun=None, el=10, az=17, sky=.05, fog=(.085, .062, .045), glow=(.95, .62, .26), light=(1, .74, .42), power=2.0),
+    'lentera': dict(sun=None, el=5, az=6, sky=.05, fog=(.046, .043, .052), glow=(.62, .36, .15), light=(1, .72, .44), power=1.3),
 }
 
 def noise(shape, cells, seed):
@@ -75,7 +76,7 @@ def scene(name, models, out, w, h, samples):
         sky.sky_type = next(t for t in ('MULTIPLE_SCATTERING', 'NISHITA') if t in {i.identifier for i in sky.bl_rna.properties['sky_type'].enum_items})
         sky.sun_elevation, sky.sun_rotation, sky.sun_disc = math.radians(L['sun']), math.radians(L['az']), False
         wd.links.new(sky.outputs[0], bg.inputs[0]); bg.inputs[1].default_value = L['sky']
-    elif name == 'gerhana': world((.16, .11, .08), .35)
+    elif name in ('gerhana', 'lentera'): world((.16, .11, .08), .35)
     else: world((.05, .10, .24), .35)
     sun = bpy.data.lights.new('m', 'SUN'); sun.energy, sun.color, sun.angle = L['power'], L['light'], .02
     o = bpy.data.objects.new('m', sun); el, az = math.radians(max(L['sun'] or 16, 7)), math.radians(L['az'])
@@ -90,6 +91,37 @@ def scene(name, models, out, w, h, samples):
     s.view_layers[0].material_override = white; s.cycles.samples = 8; s.cycles.use_denoising = False
     s.view_settings.view_transform, s.view_settings.look = 'Raw', 'None'; bg.inputs[1].default_value = 0
     s.render.image_settings.color_depth = '16'; render(f'{out}/{name}-jarak.png', w, h); s.render.image_settings.color_depth = '8'
+
+def lanterns(img, w, h):
+    """Lentera kertas yang dilepas dari kaki gapura: banyak dan kecil di kejauhan, sedikit dan besar di dekat."""
+    import cv2
+    rng = np.random.default_rng(21); k = 3; out = img.astype(np.float32)
+    spots = []
+    for depth, n in ((900, 330), (430, 150), (210, 56), (105, 16)):
+        for _ in range(n):
+            lift = rng.beta(1.25, 1.9) * .47; drift = rng.normal(0, .12 + lift * .75) + .05
+            x, y, s = w / 2 + drift * w, h / 2 - (lift + .012) * w * .98, 4.6 / depth * w * rng.uniform(.8, 1.2)
+            bright, tilt = rng.uniform(.72, 1), rng.uniform(-.12, .12)
+            if s + 3 < x < w - s - 3 and y > s + 3: spots.append((x, y, s, depth, bright, tilt))
+    halo = np.zeros((h, w), np.float32)
+    for x, y, s, depth, p, _ in spots:
+        cv2.circle(halo, (int(x), int(y)), max(1, int(s * .6)), float(p), -1, cv2.LINE_AA)
+    for blur, amt in ((w / 300, .55), (w / 70, .75)): out += cv2.GaussianBlur(halo, (0, 0), blur)[..., None] * np.array([1, .52, .17]) * amt
+    for x, y, s, depth, p, tilt in sorted(spots, key=lambda q: -q[3]):
+        r = int(math.ceil(s)) + 2; x0, y0 = int(x) - r, int(y) - r
+        if x0 < 0 or y0 < 0 or x0 + 2 * r >= w or y0 + 2 * r >= h: continue
+        yy, xx = (np.mgrid[0:2 * r * k, 0:2 * r * k] + .5) / k; u = (xx - (x - x0)) / s; v = (yy - (y - y0)) / s; u = u - tilt * v
+        # Badan kertas: kubah di atas, mengecil ke bawah, dengan api di dasarnya.
+        half = np.where(v < -.12, .36 * np.sqrt(np.clip(1 - ((v + .12) / .36) ** 2, 0, 1)), .36 - .11 * (v + .12) / .6)
+        body = ((np.abs(u) < half) & (v > -.48) & (v < .48)).astype(np.float32)
+        rib = 1 - .16 * (np.abs(np.sin(u / np.maximum(half, .05) * 4.7)) < .16)
+        fire = np.exp(-((v - .36) / .42) ** 2 - (u / .34) ** 2)
+        col = (np.array([.80, .33, .085]) * (.5 + .5 * np.clip(v + .6, 0, 1))[..., None] + np.array([.55, .55, .34]) * fire[..., None]) * rib[..., None] * p * 1.15
+        lip = ((np.abs(u) < half) & (v > .43) & (v < .48))[..., None]; col = np.where(lip, np.array([.32, .15, .05]), col)
+        box_ = lambda a: a.reshape(2 * r, k, 2 * r, k, -1).mean((1, 3))
+        a = box_(body); cc = box_(col * body[..., None]); part = out[y0:y0 + 2 * r, x0:x0 + 2 * r]
+        out[y0:y0 + 2 * r, x0:x0 + 2 * r] = part * (1 - a) + cc
+    return np.clip(out, 0, 1)
 
 def finish(name, out):
     """Kabut menurut jarak dan tinggi, cahaya matahari yang memendar, dan awan tipis."""
@@ -135,11 +167,17 @@ def finish(name, out):
         skyc = skyc + corona[..., None] * gold + (ring * 1.2 + bead * 1.6)[..., None] * np.array([1, .93, .78])
         skyc = skyc * (1 - np.clip((R - disc) / .0008, 0, 1)[..., None] * .985)
         img = np.where(sky[..., None], skyc, c)
+    if name == 'lentera':
+        star = np.zeros((h, w), np.float32); n = 1700 * w * h // (2560 * 1280)
+        for x, y, m in zip(rng.integers(2, w - 2, n), rng.integers(2, h // 2, n), rng.pareto(2.2, n)): cv2.circle(star, (int(x), int(y)), 1 if m > 2.5 else 0, float(min(1, .12 + m * .16)), -1, cv2.LINE_AA)
+        skyc = np.array([.016, .017, .026]) + np.array([.26, .135, .055]) * np.exp(-np.maximum(up, 0) / .07)[..., None] * (.45 + .55 * np.exp(-((right - sx) / .35) ** 2))[..., None] + star[..., None] * np.array([1, .94, .84])
+        img = np.where(sky[..., None], skyc, c)
     wisps = np.clip(cloud(3, 14, 9) * .5 - .15, 0, 1) * np.exp(-((up - .13) / .09) ** 2) * sky
     img = img * (1 - .55 * wisps[..., None]) + (tint * 1.1) * .55 * wisps[..., None]
     a = np.clip(a * (1 + .10 * cloud(5, 26, 4)[..., None] * (a < .97)), 0, 1)
     img = img * (1 - a) + tint * a
     img = 1 - (1 - np.clip(img, 0, 1)) * (1 - glow * ((.42 if name != 'gerhana' else .1 * (np.hypot(right - sx, up - sy) > .0305)) * np.exp(-r / .085) + (.16 if name != 'gerhana' else .1) * np.exp(-r / .3))[..., None])
+    if name == 'lentera': img = lanterns(img, w, h)
     # Fokus ada di panggung: latar sedikit kabur, lalu butiran halus supaya gradasinya tidak bergaris.
     img = cv2.GaussianBlur(img.astype(np.float32), (0, 0), w / 2560 * 1.5)
     img += rng.normal(0, .006, (h, w, 1))

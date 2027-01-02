@@ -3,7 +3,7 @@
  * Server memakainya sebagai sumber kebenaran; aplikasi memakainya saat offline.
  */
 import { Chess } from 'chess.js'
-import { collectible, COLLECTION } from './economy'
+import { collectible, COLLECTION, giftOf } from './economy'
 
 export type Color = 'w' | 'b'
 export type Mode = 'classic' | 'ranked'
@@ -53,11 +53,15 @@ export interface Profile {
   cups?: number
   /** Barang koleksi dan jumlahnya, misalnya { 'board.obsidian': 1 }. Hanya diubah server. */
   items?: Record<string, number>
+  /** Tingkat koleksi yang hadiahnya sudah diambil. Hanya diubah server. */
+  kolektor?: number[]
   createdAt: string
   history: HistoryEntry[]
 }
 /** Bagian profil yang boleh dilihat pemain lain. */
-export interface Card { id: string; name: string; xp: number; cp: number; frame?: string | null; title?: string | null }
+export interface Card { id: string; name: string; xp: number; cp: number; frame?: string | null; title?: string | null; /** Tingkat koleksi, 0 sampai 8. */ grade?: number; /** Tingkat tertinggi yang hadiahnya sudah diambil. */ honor?: number }
+/** Bagian profil yang menentukan barang apa saja yang dimiliki. */
+export type Holder = Pick<Profile, 'items' | 'kolektor' | 'xp' | 'cpPeak' | 'achievements'>
 export interface Gain {
   void?: boolean
   xp: number; cp: number
@@ -250,7 +254,7 @@ export const SUITS: Suit[] = [
   { id: 'gading', name: 'Putih Gading', level: 12, color: '#d9d3c4' },
 ]
 /** Semua jas: yang terbuka lewat level dan yang dari koleksi. */
-export const suitColor = (id?: string | null) => SUITS.find((s) => s.id === id)?.color ?? COLLECTION.find((c) => c.slot === 'suit' && c.id === id)?.color ?? SUITS[0].color
+export const suitColor = (id?: string | null) => SUITS.find((s) => s.id === id)?.color ?? COLLECTION.find((c) => c.slot === 'suit' && c.id === id)?.color ?? giftOf('suit', id ?? '')?.color ?? SUITS[0].color
 export interface Scene { id: string; name: string; level: number; blurb: string }
 /** Latar panggung di lobi, terbuka berdasarkan level. */
 export const SCENES: Scene[] = [
@@ -265,13 +269,15 @@ export const FRAMES: Frame[] = [
   { id: 'emas', name: 'Emas', badges: 8 }, { id: 'zamrud', name: 'Zamrud', badges: 12 }, { id: 'delima', name: 'Delima', badges: 16 },
 ]
 export const badgeCount = (p: Pick<Profile, 'achievements'>) => Object.keys(p.achievements).length
-export const titleName = (id?: string | null) => ACHIEVEMENTS.find((a) => a.id === id)?.name ?? null
+export const titleName = (id?: string | null) => ACHIEVEMENTS.find((a) => a.id === id)?.name ?? giftOf('title', id ?? '')?.name ?? null
 
 export const GEAR = ['mascot', 'board', 'pieces', 'fx', 'suit', 'scene', 'frame', 'title'] as const
 export type Gear = (typeof GEAR)[number]
 /** Apakah barang ini sudah menjadi milik pemain. Teks kosong berarti kembali ke bawaan. */
-export function owns(p: Profile, slot: Gear, id: string): boolean {
+export function owns(p: Holder, slot: Gear, id: string): boolean {
   if (p.items?.[`${slot}.${id}`]) return true
+  const gift = giftOf(slot, id)
+  if (gift) return !!p.kolektor?.includes(gift.grade)
   if (slot === 'mascot') return MASCOTS.some((m) => m.id === id)
   if (slot === 'board') return skinUnlocked(p, id)
   if (id === '') return true
@@ -287,7 +293,7 @@ export function owns(p: Profile, slot: Gear, id: string): boolean {
 export const RARITIES = ['Umum', 'Langka', 'Epik', 'Legendaris'] as const
 const RARE_TITLES: Record<string, number> = { debut: 0, menang1: 0, teka1: 0, online: 0, menang50: 3, empu: 3, raja: 3, teka30: 3, menang10: 2, juara: 2, level10: 2, kudamat: 2, teka7: 2 }
 export function rarity(slot: Gear, id: string): number {
-  const own = collectible(`${slot}.${id}`)
+  const own = collectible(`${slot}.${id}`) ?? giftOf(slot, id)
   if (own) return own.rare
   if (slot === 'mascot' || slot === 'fx') return 0
   if (slot === 'title') return id ? RARE_TITLES[id] ?? 1 : 0

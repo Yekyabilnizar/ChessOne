@@ -1,5 +1,6 @@
 import { tr } from './lang'
 import { useEffect, useRef, type CSSProperties, type ReactNode } from 'react'
+import { KEEPS } from '../shared/economy'
 import { TIERS, tierIndex } from '../shared/progress'
 import { artUrl, hdPiece } from './art'
 
@@ -100,6 +101,10 @@ export const Rank = ({ tier, live = false }: { tier: number; live?: boolean }) =
   const src = artUrl(`pangkat-${tier}`)
   return <span className="lambang"><img src={src} alt="" draggable={false} />{live && tier > 2 && <><i className="sapu" style={{ '--bentuk': `url("${src}")` } as CSSProperties} />{GLINTS[tier].map(([x, y], i) => <i key={i} className="kerlip" style={{ left: `${x}%`, top: `${y}%`, '--i': i } as CSSProperties} />)}</>}</span>
 }
+/** Lambang tingkat koleksi, 1 sampai 8. */
+export const Grade = ({ n }: { n?: number }) => n ? <img className="grade" src={artUrl(`koleksi-${n}-kecil`)} alt={tr`Tingkat koleksi ${KEEPS[n - 1].name}`} title={tr`Tingkat koleksi ${KEEPS[n - 1].name}`} /> : null
+/** Nama pemain dengan keistimewaan koleksinya: emas, berkilau, lalu bermahkota. */
+export const Nama = ({ h = 0, children }: { h?: number; children: string }) => h < 4 ? <>{children}</> : <span className={`nama-emas ${h >= 6 ? 'kilau' : ''}`}>{h >= 8 && <Icon n="crown" />}<i>{children}</i></span>
 export const Bar = ({ v, className = '' }: { v: number; className?: string }) => <span className={`bar ${className}`}><i style={{ width: `${Math.max(0, Math.min(1, v)) * 100}%` }} /></span>
 export const Segments = <T extends string | number>({ value, options, onChange, label }: { value: T; options: [T, string][]; onChange: (v: T) => void; label: string }) => (
   <div className="segments" role="group" aria-label={label}>
