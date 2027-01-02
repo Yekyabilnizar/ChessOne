@@ -1,5 +1,6 @@
 /** Memuat model maskot (dibangun oleh art/jaka.py) menjadi satu grup three.js berkerangka. */
 import * as THREE from 'three'
+import type { Motif } from '../../shared/economy'
 import binUrl from './jaka.bin?url'
 import browsUrl from './brows.webp'
 import eyesUrl from './eyes.webp'
@@ -48,7 +49,7 @@ export interface Model {
   /** Seluruh badan dengan kaki dan sepatu, atau cukup bagian di atas meja. */
   full: (on: boolean) => void
   /** Warna jas; null berarti hitam bawaan. */
-  suit: (color: string | null) => void
+  suit: (color: string | null, motif?: Motif) => void
 }
 
 export async function bytes(url: string) {
@@ -96,10 +97,25 @@ function flesh(m: THREE.MeshPhysicalMaterial) {
 }
 
 /** Mewarnai kain jas saja; kerah satin, dasi, dan kemeja tetap. */
-function dyed(m: THREE.MeshPhysicalMaterial, dye: { value: THREE.Vector4 }) {
+/** Benang emas pada kain jas, memakai posisi kain sebelum bergerak supaya motifnya tidak meluncur. 1: larik, 2: kawung. */
+const THREAD = `
+uniform float motif; varying vec3 vCloth, vClothN;
+float thread() {
+  if ( motif < .5 ) return 0.;
+  vec2 p = abs( vClothN.x ) > .72 ? vCloth.zy : vCloth.xy;
+  if ( motif < 1.5 ) { float d = abs( fract( p.x / .021 ) - .5 ) * .021; return ( 1. - smoothstep( .0006, .0013, d ) ) * .9; }
+  vec2 q = abs( fract( p / .046 ) - .5 ) * .046; q = vec2( q.x + q.y, q.x - q.y ) * .7071;
+  float t = q.x / .0325, w = .0094 * pow( max( sin( 3.1416 * clamp( t, 0., 1. ) ), 0. ), .75 ), d = abs( q.y ) - w;
+  float leaf = ( 1. - smoothstep( .0, .0009, abs( d ) - .0007 ) ) * step( t, 1. ), vein = ( 1. - smoothstep( .0004, .0011, abs( q.y ) ) ) * step( .28, t ) * step( t, .72 );
+  return max( leaf, vein );
+}
+`
+function dyed(m: THREE.MeshPhysicalMaterial, dye: { value: THREE.Vector4 }, motif: { value: number }) {
   m.onBeforeCompile = (s) => {
-    s.uniforms.dye = dye
-    s.fragmentShader = 'uniform vec4 dye;\n' + s.fragmentShader.replace('#include <map_fragment>', '#include <map_fragment>\ndiffuseColor.rgb = mix( diffuseColor.rgb, dye.rgb, dye.a * texture2D( roughnessMap, vRoughnessMapUv ).b );')
+    s.uniforms.dye = dye; s.uniforms.motif = motif
+    s.vertexShader = 'varying vec3 vCloth, vClothN;\n' + s.vertexShader.replace('#include <begin_vertex>', '#include <begin_vertex>\nvCloth = position; vClothN = normal;')
+    s.fragmentShader = `uniform vec4 dye;\n${THREAD}` + s.fragmentShader.replace('#include <map_fragment>', '#include <map_fragment>\ndiffuseColor.rgb = mix( diffuseColor.rgb, dye.rgb, dye.a * texture2D( roughnessMap, vRoughnessMapUv ).b );\nfloat gilt = thread() * texture2D( roughnessMap, vRoughnessMapUv ).b;\ndiffuseColor.rgb = mix( diffuseColor.rgb, vec3( .83, .52, .16 ), gilt );')
+      .replace('#include <metalnessmap_fragment>', '#include <metalnessmap_fragment>\nmetalnessFactor = mix( metalnessFactor, .7, gilt ); roughnessFactor = mix( roughnessFactor, .34, gilt );')
   }
   return m
 }
@@ -125,11 +141,11 @@ export async function loadModel(who: Mascot): Promise<Model> {
   const head = JSON.parse(new TextDecoder().decode(new Uint8Array(buf, 4, len))) as Head
   const u16 = ([o, n]: Span) => new Uint16Array(buf, at + o, n), i16 = ([o, n]: Span) => new Int16Array(buf, at + o, n), u8 = ([o, n]: Span) => new Uint8Array(buf, at + o, n)
 
-  const dye = { value: new THREE.Vector4(0, 0, 0, 0) }
+  const dye = { value: new THREE.Vector4(0, 0, 0, 0) }, motif = { value: 0 }
   const materials: Record<string, THREE.Material> = {
     skin: flesh(new THREE.MeshPhysicalMaterial({ map: skin, vertexColors: true, color: rara ? '#f6e6dc' : '#f2e1d8', roughness: rara ? .46 : .5, bumpMap: skin, bumpScale: rara ? .5 : 1.1, specularIntensity: .55 })),
     // Peta setelan: hijau = kekasaran (kerah satin lebih licin), biru = kain jas yang warnanya bisa diganti.
-    suit: dyed(new THREE.MeshPhysicalMaterial({ map: suit, vertexColors: true, roughness: 1, roughnessMap: suitMap, side: THREE.DoubleSide, sheen: .5, sheenRoughness: .55, sheenColor: new THREE.Color('#59616c') }), dye),
+    suit: dyed(new THREE.MeshPhysicalMaterial({ map: suit, vertexColors: true, roughness: 1, roughnessMap: suitMap, side: THREE.DoubleSide, sheen: .5, sheenRoughness: .55, sheenColor: new THREE.Color('#59616c') }), dye, motif),
     shoes: new THREE.MeshPhysicalMaterial({ map: shoes, vertexColors: true, roughness: .34, bumpMap: shoes, bumpScale: 1.5, clearcoat: .5, clearcoatRoughness: .25 }),
     brows: new THREE.MeshStandardMaterial({ map: brows, color: rara ? '#2a1c15' : '#1d1512', roughness: 1, envMapIntensity: .2, transparent: true, depthWrite: false, polygonOffset: true, polygonOffsetFactor: -2 }),
     lashes: new THREE.MeshStandardMaterial({ map: lashes, color: '#120c0a', roughness: 1, envMapIntensity: 0, opacity: .85, transparent: true, depthWrite: false, side: THREE.DoubleSide }),
@@ -223,7 +239,7 @@ export async function loadModel(who: Mascot): Promise<Model> {
   return {
     who, fit: FIT[who],
     full: (on) => { part('suit').geometry.setDrawRange(0, on ? Infinity : upper); part('shoes').visible = on },
-    suit: (color) => { const c = new THREE.Color(color ?? '#000'); dye.value.set(c.r, c.g, c.b, color ? 1 : 0) },
+    suit: (color, kind) => { motif.value = kind ? { larik: 1, kawung: 2 }[kind] : 0; const c = new THREE.Color(color ?? '#000'); dye.value.set(c.r, c.g, c.b, color ? 1 : 0) },
     light: () => { hair.geometry.setDrawRange(0, hair.geometry.index!.count / 2); hair.castShadow = false },
     root, bone, rest, eyes: pivots,
     morph: (name, value) => { for (const m of meshes) { const i = m.morphTargetDictionary?.[name]; if (i !== undefined) m.morphTargetInfluences![i] = value } },

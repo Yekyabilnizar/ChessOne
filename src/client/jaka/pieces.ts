@@ -5,7 +5,7 @@ import binUrl from './bidak.bin?url'
 import { bytes } from './model'
 
 type Kind = 'wood' | 'plain' | 'marble' | 'metal'
-interface Look { kind: Kind; a: string; b?: string; rough?: number; coat?: number }
+interface Look { kind: Kind; a: string; b?: string; rough?: number; coat?: number; /** Cincin emas di kaki bidak. */ ring?: boolean }
 const LOOKS: Record<string, Record<Color, Look>> = {
   jati: { w: { kind: 'wood', a: '#efcf9c', b: '#cf9c5c' }, b: { kind: 'wood', a: '#43271b', b: '#1b0e09' } },
   pandan: { w: { kind: 'plain', a: '#f3ead2', rough: .34, coat: .3 }, b: { kind: 'plain', a: '#1b1c1d', rough: .3, coat: .4 } },
@@ -19,6 +19,7 @@ const LOOKS: Record<string, Record<Color, Look>> = {
   obsidian: { w: { kind: 'metal', a: '#f0c987', rough: .17 }, b: { kind: 'marble', a: '#0d0e10', b: '#c8953f', rough: .1, coat: 1 } },
   merapi: { w: { kind: 'marble', a: '#e6dccb', b: '#a89682', rough: .2 }, b: { kind: 'marble', a: '#1c1615', b: '#c4532a', rough: .16 } },
   mutiara: { w: { kind: 'plain', a: '#f5efe8', rough: .1, coat: 1 }, b: { kind: 'metal', a: '#8a6a6c', rough: .22 } },
+  mataram: { w: { kind: 'marble', a: '#f8f4ec', b: '#d9ae5c', rough: .12, coat: 1, ring: true }, b: { kind: 'marble', a: '#141518', b: '#8a6a35', rough: .1, coat: 1, ring: true } },
 }
 
 const NOISE = `
@@ -31,6 +32,8 @@ const PATTERN: Partial<Record<Kind, string>> = {
   wood: 'float grain = fbm( vec3( vHere.x * 11., vHere.y * .7, vHere.z * 11. ) + fbm( vHere * vec3( 1.2, .5, 1.2 ) ) * 2.2 ); grain = smoothstep( .26, .66, grain + .22 * ( vnoise( vec3( vHere.x * 52., vHere.y * 1.1, vHere.z * 52. ) ) - .5 ) ); diffuseColor.rgb = mix( second, diffuseColor.rgb, grain );',
   marble: 'float vein = abs( fbm( vHere * 1.5 + 1.8 * fbm( vHere * 2.1 ) ) - .47 ); diffuseColor.rgb = mix( second, diffuseColor.rgb, smoothstep( .0, .035, vein ) );',
 }
+/** Ketinggiannya sama dengan CINCIN di art/skins.py. */
+const RING = ' float ring = max( step( .27, vHere.y ) * step( vHere.y, .53 ), step( .605, vHere.y ) * step( vHere.y, .72 ) ); diffuseColor.rgb = mix( diffuseColor.rgb, vec3( .77, .42, .09 ), ring );'
 function material(l: Look) {
   const m = new THREE.MeshPhysicalMaterial({ color: l.a, roughness: l.rough ?? .28, metalness: l.kind === 'metal' ? 1 : 0, clearcoat: l.kind === 'metal' ? 0 : l.coat ?? .6, clearcoatRoughness: .1, envMapIntensity: l.kind === 'metal' ? 1.7 : 1 })
   const pattern = PATTERN[l.kind]
@@ -38,9 +41,10 @@ function material(l: Look) {
     m.onBeforeCompile = (s) => {
       s.uniforms.second = { value: new THREE.Color(l.b) }
       s.vertexShader = 'varying vec3 vHere;\n' + s.vertexShader.replace('#include <begin_vertex>', '#include <begin_vertex>\nvHere = position;')
-      s.fragmentShader = `varying vec3 vHere;\nuniform vec3 second;\n${NOISE}` + s.fragmentShader.replace('#include <map_fragment>', pattern)
+      s.fragmentShader = `varying vec3 vHere;\nuniform vec3 second;\n${NOISE}` + s.fragmentShader.replace('#include <map_fragment>', pattern + (l.ring ? RING : ''))
+      if (l.ring) s.fragmentShader = s.fragmentShader.replace('#include <metalnessmap_fragment>', '#include <metalnessmap_fragment>\nmetalnessFactor = ring; roughnessFactor = mix( roughnessFactor, .2, ring );')
     }
-    m.customProgramCacheKey = () => l.kind
+    m.customProgramCacheKey = () => l.kind + (l.ring ? '-cincin' : '')
   }
   return m
 }

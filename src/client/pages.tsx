@@ -1,13 +1,15 @@
 import { locale, tr } from './lang'
 import { useState } from 'react'
 import { ACHIEVEMENTS, cleanName, CP_RULES, games, levelProgress, rarity, TIERS, tierIndex, titleName, type HistoryEntry, type Tally } from '../shared/progress'
+import { gradeOf } from '../shared/collection'
+import { KEEPS } from '../shared/economy'
 import { useStage, useWide } from './Arena'
 import { serverUrl } from './env'
 import { SettingsButton } from './Settings'
 import { REASONS } from './Result'
 import { EmailLogin } from './Email'
 import { loginGoogle, logout, probe, setOf, update, useStore } from './store'
-import { Bar, Confirm, Emblem, GoogleG, Icon, Medal, Modal, Rank, Segments } from './ui'
+import { Bar, Confirm, Emblem, GoogleG, Grade, Icon, Medal, Modal, Rank, Segments } from './ui'
 
 /** Riwayat yang bisa dibuka untuk diputar ulang. */
 export function HistoryList({ list, user, onOpen }: { list: HistoryEntry[]; user: string; onOpen?: () => void }) {
@@ -63,7 +65,7 @@ type Tab = 'ringkasan' | 'pencapaian' | 'riwayat'
 /** Kartu pemain: Jaka di panggung dengan papan nama, lalu tingkat, angka penting, dan pencapaian. */
 export function ProfilePage() {
   const { profile, google, email, net, pending } = useStore(), wide = useWide()
-  const p = profile!
+  const p = profile!, grade = gradeOf(p)
   const [tab, setTab] = useState<Tab>('ringkasan'), [edit, setEdit] = useState(false), [name, setName] = useState(p.name), [bye, setBye] = useState(false), [mail, setMail] = useState(false)
   const lv = levelProgress(p.xp), won = Object.keys(p.achievements).length, ok = cleanName(name), tier = tierIndex(p.cp), next = TIERS[tier + 1]
   const sum = (['win', 'draw', 'loss'] as const).map((k) => p.stats.classic[k] + p.stats.ranked[k]), all = { win: sum[0], draw: sum[1], loss: sum[2] }
@@ -77,6 +79,7 @@ export function ProfilePage() {
           <h1>{p.name}<button type="button" className="round" aria-label={tr`Ganti nama`} onClick={() => { setName(p.name); setEdit(true) }}><Icon n="edit" /></button></h1>
           <span className="who-level"><i>{tr`Level ${lv.level}`}</i><Bar v={lv.ratio} /><small>{tr`${lv.need - lv.into} XP lagi`}</small></span>
         </div>
+        <a className="kol-kecil" href="#koleksi">{grade ? <><Grade n={grade} />{tr`Koleksi: ${KEEPS[grade - 1].name}`}</> : tr`Mulai koleksi`}</a>
         <a className="btn slim" href="#lemari"><Icon n="hanger" />{tr`Ubah penampilan`}</a>
       </header>
       <section className="dossier">

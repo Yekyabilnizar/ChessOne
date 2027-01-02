@@ -22,6 +22,7 @@ Main di https://chessone.getcomput.com
 - **Lemari**: maskot, jas, papan, set bidak, latar lobi, bingkai profil, dan gelar, dengan empat tingkat kelangkaan. Semuanya langsung dicoba di panggung 3D.
 - **Coin One dan Token One**: Coin One hanya dari top up, untuk membeli item di Shop dan memutar Magic Roulette. Token One dari misi harian atau ditukar dari Coin One, untuk jual beli item antarpemain di Market. Coin bisa menjadi token, tidak sebaliknya, dan keduanya tidak bisa diuangkan.
 - **Magic Roulette**: wadah event gacha dengan peluang yang ditampilkan dan jaminan Epik serta Legendaris. Event baru cukup ditambahkan ke `EVENTS`.
+- **Koleksi**: setiap item di Lemari memberi poin sesuai kelangkaannya. Delapan tingkat, dari Pemula sampai Mahakolektor, masing-masing membuka hadiah khusus yang tidak dijual: gelar, bingkai, jas bermotif, papan, bidak, dan latar lobi.
 - **Market**: pemain menjual item dengan harganya sendiri; 5% dipotong saat laku.
 - **Misi harian**: enam misi yang dihitung server, berganti pukul 00.00 UTC (07.00 WIB), bersama teka-teki harian.
 - **Profil**: statistik, grafik CP, 20 pencapaian, dan riwayat pertandingan.
@@ -87,6 +88,7 @@ Server menyimpan antrean dan pertandingan yang berjalan di memori, jadi jalankan
 - `src/shared`: mesin catur, aturan XP dan CP, format pesan. Dipakai bersama oleh aplikasi dan server.
 - `src/shared/tourney.ts`: aturan turnamen. `src/shared/puzzles.json`: bank teka-teki, dibuat dan dibuktikan oleh `scripts/puzzles.ts`.
 - `src/shared/economy.ts`: item, harga, peluang, dan misi. `src/server/bank.ts`: semua perubahan saldo, tercatat di tabel `ledger`. `src/server/midtrans.ts`: pembayaran top up.
+- `src/shared/collection.ts`: poin dan album koleksi, dihitung dari `COLLECTION` sehingga item baru ikut terhitung. Tingkat, syarat poin, dan hadiahnya ada di `KEEPS` (`economy.ts`).
 - `src/shared/selingan.ts`: aturan Ludo dan Ular Tangga. `src/server/tables.ts`: meja onlinenya; dadu dikocok server.
 - `src/client`: tampilan (React). Gaya bidak bisa dipilih: 3D atau 2D.
 - `src/server`: akun, pertandingan online (WebSocket), dan database.
@@ -112,6 +114,7 @@ python art/koin.py render/model.blend render-koin
 python art/selingan.py huruf.ttf render-selingan   # papan Ludo, papan Ular Tangga, dan baki dadu; huruf.ttf = Plus Jakarta Sans tebal
 node scripts/koin.mjs render-koin   # Coin One dan Token One
 node scripts/selingan.mjs render-selingan
+node scripts/koleksi.mjs            # lambang tingkat koleksi dan bingkai hadiahnya
 ```
 
 Jaka dan Rara dibangun dari data manusia MakeHuman berlisensi CC0 (bebas dipakai, juga untuk komersial), yang diambil dari paket npm `ara3d-data`:

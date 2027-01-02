@@ -1,5 +1,5 @@
 import { BOT_LEVELS } from '../shared/engine'
-import { COLLECTION, EVENTS, MISSIONS } from '../shared/economy'
+import { COLLECTION, EVENTS, GIFTS, KEEPS, MISSIONS } from '../shared/economy'
 import { ACHIEVEMENTS, FRAMES, MASCOTS, RARITIES, SCENES, SUITS, TIERS } from '../shared/progress'
 import { CUP_WINDOWS, FORMATS } from '../shared/tourney'
 import { EN, EN_RARITIES } from './en'
@@ -37,7 +37,7 @@ export function fromServer(text: string): string {
 // Nama barang, tingkat, dan pencapaian ada di kode bersama yang juga dipakai server; di aplikasi cukup diganti di tempatnya.
 if (lang === 'en') {
   const put = (list: readonly { name: string; blurb?: string }[]) => { for (const x of list as { name: string; blurb?: string }[]) { x.name = tr(x.name); if (x.blurb) x.blurb = tr(x.blurb) } }
-  put(TIERS); put(TIERS.map((t) => t.skin)); put(ACHIEVEMENTS); put(MASCOTS); put(SUITS); put(SCENES); put(FRAMES); put(BOT_LEVELS); put(Object.values(FORMATS)); put(COLLECTION); put(EVENTS); put(MISSIONS)
+  put(TIERS); put(TIERS.map((t) => t.skin)); put(ACHIEVEMENTS); put(MASCOTS); put(SUITS); put(SCENES); put(FRAMES); put(BOT_LEVELS); put(Object.values(FORMATS)); put(COLLECTION); put(EVENTS); put(MISSIONS); put(KEEPS); put(KEEPS.flatMap((k) => k.gifts)); put(GIFTS)
   EN_RARITIES.forEach((n, i) => { (RARITIES as unknown as string[])[i] = n })
   for (const w of CUP_WINDOWS as unknown as [number, string][]) w[1] = tr(w[1])
 }

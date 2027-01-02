@@ -1,6 +1,7 @@
 import { createHash, randomBytes, randomInt, randomUUID } from 'node:crypto'
 import { mkdirSync } from 'node:fs'
 import { applyGame, newProfile, type Card, type GameRecord, type Gain, type Profile } from '../shared/progress'
+import { gradeOf } from '../shared/collection'
 import { CLUB_LIMIT, type ClubRow, type CupRow, type Ranks, type Relation, type SharedGame } from '../shared/protocol'
 
 import { findMatch, type CupState } from '../shared/tourney'
@@ -78,8 +79,9 @@ async function connect(url: string | undefined, dir: string): Promise<Db> {
   }
 }
 
-const CARD = `u.id, u.cp, u.xp, u.profile->>'name' as name, u.profile->>'frame' as frame, u.profile->>'title' as title`
-const card = (r: Row): Card => ({ id: r.id, name: r.name, cp: r.cp, xp: r.xp, frame: r.frame, title: r.title })
+const CARD = `u.id, u.cp, u.xp, u.profile->>'name' as name, u.profile->>'frame' as frame, u.profile->>'title' as title,
+  u.profile->'items' as items, u.profile->'kolektor' as kolektor, u.profile->'achievements' as achievements, (u.profile->>'cpPeak')::int as peak`
+const card = (r: Row): Card => ({ id: r.id, name: r.name, cp: r.cp, xp: r.xp, frame: r.frame, title: r.title, grade: gradeOf({ items: r.items ?? undefined, kolektor: r.kolektor ?? undefined, achievements: r.achievements ?? {}, xp: r.xp, cpPeak: r.peak ?? 0 }) })
 /** Poin pekan ini: menang 3, seri 1, hanya dari pertandingan online melawan pemain. Pekan mulai Senin, waktu Jakarta. */
 const WEEK = `select user_id, sum(case record->>'result' when 'win' then 3 when 'draw' then 1 else 0 end)::int as points from games
   where not offline and record->>'versus' = 'player' and created_at >= date_trunc('week', now() at time zone 'Asia/Jakarta') at time zone 'Asia/Jakarta' group by user_id`

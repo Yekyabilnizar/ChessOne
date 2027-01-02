@@ -1,7 +1,7 @@
 import { tr } from './lang'
-import { Fragment, useEffect, useState, type CSSProperties } from 'react'
+import { Fragment, useEffect, useRef, useState, type CSSProperties } from 'react'
 import { BOT_LEVELS } from '../shared/engine'
-import { cleanName, CP_RULES, levelOf, mascotOf, suitColor, TIERS, tierIndex, type Color, type Mode } from '../shared/progress'
+import { cleanName, CP_RULES, levelOf, mascotOf, TIERS, tierIndex, type Color, type Mode } from '../shared/progress'
 import { CLASSIC_MINUTES, RANKED_MINUTES } from '../shared/protocol'
 import { artUrl } from './art'
 import { native, serverUrl } from './env'
@@ -26,16 +26,19 @@ import { hush } from './voice'
 import { finishGoogle, getState, loginGoogle, loginGuest, toast, useStore } from './store'
 import { Big, GoogleG, Icon, Medal, Modal, Rank, Segments } from './ui'
 import { Wardrobe } from './Wardrobe'
+import { CollectionPage } from './Collection'
+import { gradeOf } from '../shared/collection'
+import { KEEPS } from '../shared/economy'
 import { useWalletSync } from './purse'
 import { ShopTab, STALLS, type Stall } from './Shop'
 
 const TABS = [['main', tr`Lobi`, 'crown'], ['tekateki', tr`Teka-teki`, 'puzzle'], ['komunitas', tr`Komunitas`, 'users'], ['shop', 'Shop', 'shop'], ['lemari', tr`Lemari`, 'hanger'], ['profil', tr`Profil`, 'user']] as const
 type Tab = (typeof TABS)[number][0]
-interface Route { tab: Tab; part: Part; stall: Stall; open: string | null; replay: string | null }
+interface Route { tab: Tab; /** Halaman Koleksi, bagian dari Lemari. */ album: boolean; part: Part; stall: Stall; open: string | null; replay: string | null }
 /** Alamat seperti #lemari, #teman, #turnamen=KODE, dan #putar=ID.PEMAIN. */
 const routeNow = (): Route => {
   const [key, value] = location.hash.slice(1).split('='), part = PARTS.find((p) => p === key), stall = STALLS.find((s) => s === key)
-  return { tab: part ? 'komunitas' : stall ? 'shop' : TABS.find((t) => t[0] === key)?.[0] ?? 'main', part: part ?? 'turnamen', stall: stall ?? 'shop', open: part === 'turnamen' && value ? value : null, replay: key === 'putar' && value ? value : null }
+  return { album: key === 'koleksi', tab: part ? 'komunitas' : stall ? 'shop' : key === 'koleksi' ? 'lemari' : TABS.find((t) => t[0] === key)?.[0] ?? 'main', part: part ?? 'turnamen', stall: stall ?? 'shop', open: part === 'turnamen' && value ? value : null, replay: key === 'putar' && value ? value : null }
 }
 const SEEK_MINUTES: [number, string][] = [[0, tr`Bebas`], ...CLASSIC_MINUTES.map((m): [number, string] => [m, tr`${m} menit`])]
 const MINUTES: [number, string][] = CLASSIC_MINUTES.map((m) => [m, tr`${m} menit`])
@@ -187,7 +190,7 @@ export function App() {
         if (code) { void import('@capacitor/browser').then(({ Browser }) => Browser.close()).catch(() => {}); void finishGoogle(code) }
       })
     })
-    const tap = (e: MouseEvent) => { if ((e.target as Element).closest?.('.btn, nav a, a.tile, .segments button, .niche, .go, .menu-lobi button, .ways button, .levels button, .slot, .item, .good, .pack, .sl-doors button, .gerai a')) play('tap') }
+    const tap = (e: MouseEvent) => { if ((e.target as Element).closest?.('.btn, nav a, a.tile, .segments button, .niche, .go, .menu-lobi button, .ways button, .levels button, .slot, .item, .good, .pack, .tingkat, .kartu, .sl-doors button, .gerai a')) play('tap') }
     addEventListener('click', tap)
     const quiet = initMusic()
     return () => { quiet(); removeEventListener('hashchange', on); removeEventListener('click', tap) }
@@ -199,7 +202,7 @@ export function App() {
   useEffect(() => { if (!seated || !token || net !== 'online') return; setSeated(null); connect(); send({ t: 'sit', code: seated }); setTimeout(() => sessionStorage.removeItem(SEATED), 4000) }, [seated, token, net])
   // Maskot dan jasnya mengikuti pilihan di Lemari.
   useEffect(() => { void import('./jaka/stage').then((x) => x.choose(mascotOf(profile).id)) }, [profile?.mascot])
-  useEffect(() => { const id = profile?.suit; void import('./jaka/stage').then((x) => x.wear(id && id !== 'hitam' ? suitColor(id) : null)) }, [profile?.suit])
+  useEffect(() => { const id = profile?.suit; void import('./jaka/stage').then((x) => x.wear(id)) }, [profile?.suit])
   useEffect(() => { if (lobby.game || table) { setSheet(null); setFun(null); setLocal(null); setSide(null) } }, [lobby.game?.id, table])
 
   // Keluar dari room tidak menutupnya: kodenya tetap berlaku dan bisa dibuka lagi dari lobi.
@@ -212,6 +215,15 @@ export function App() {
   useEffect(() => playScene(fighting ? 'tanding' : 'lobi'), [fighting])
   useEffect(syncMusic, [music])
   useEffect(() => { if (!sound || !voice) hush() }, [sound, voice])
+
+  // Kabar naik tingkat koleksi. Di Magic Roulette ditunda sampai rodanya berhenti, supaya hasilnya tidak bocor.
+  const grade = profile ? gradeOf(profile) : 0, before = useRef({ id: '', grade: 0 })
+  useEffect(() => {
+    const b = before.current, id = profile?.id ?? ''
+    before.current = { id, grade }
+    if (!id || b.id !== id || grade <= b.grade) return
+    setTimeout(() => toast(tr`Tingkat koleksimu naik: ${KEEPS[grade - 1].name}. Ambil hadiahnya di Koleksi.`), location.hash === '#roulette' ? 7500 : 1200)
+  }, [profile?.id, grade])
 
   const startLocal = (setup: LocalSetup, resume: ReturnType<typeof savedGame> = null) => { setSheet(null); scrollTo(0, 0); setLocal({ setup, resume, key: Date.now() }) }
   let view
@@ -240,13 +252,13 @@ export function App() {
         {tab === 'tekateki' && <PuzzlePage />}
         {tab === 'komunitas' && <Community part={route.part} open={route.open} onRanked={() => setSheet('ranked')} />}
         {tab === 'shop' && <ShopTab stall={route.stall} />}
-        {tab === 'lemari' && <Wardrobe />}
+        {tab === 'lemari' && (route.album ? <CollectionPage /> : <Wardrobe />)}
         {tab === 'profil' && <ProfilePage />}
       </main>
     </>
   )
   // Panggung tetap terpasang di antara lobi, garasi, dan profil; halaman lain dan pertandingan tidak memakainya.
-  const staged = !(route.replay && !lobby.game) && !(profile && (fighting || inRoom)) && (!profile || tab === 'main' || tab === 'lemari' || tab === 'profil')
+  const staged = !(route.replay && !lobby.game) && !(profile && (fighting || inRoom)) && (!profile || tab === 'main' || (tab === 'lemari' && !route.album) || tab === 'profil')
   return (
     <>
       {staged && <Arena />}

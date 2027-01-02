@@ -14,7 +14,7 @@ for (const [name, mood, t, frame, size] of only ? [] : [['santai', 'santai', 3, 
   const url = await page.evaluate(async (a) => (await window.shot(...a)).toDataURL('image/png'), [mood, t, frame, size * 2])
   await sharp(Buffer.from(url.split(',')[1], 'base64')).resize(size).webp({ quality: 86, alphaQuality: 90, effort: 6 }).toFile(`public/art/${who}-${name}.webp`)
 }
-for (const scene of only ? [only] : ['senja', 'fajar', 'malam', 'gerhana']) {
+for (const scene of only ? [only] : ['senja', 'fajar', 'malam', 'gerhana', 'lentera']) {
   const url = await page.evaluate(async (a) => (await window.shot(...a)).toDataURL('image/png'), ['santai', 3, 'panggung', 1920, { shot: 'lobi', board: 'jati', pieces: 'jati', scene }, 1080])
   await sharp(Buffer.from(url.split(',')[1], 'base64')).resize(1600).webp({ quality: 76, effort: 6 }).toFile(`public/art/lobi-${who === 'jaka' ? '' : who + '-'}${scene}.webp`)
 }

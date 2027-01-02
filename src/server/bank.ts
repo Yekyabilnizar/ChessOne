@@ -1,8 +1,9 @@
 import { randomInt, randomUUID } from 'node:crypto'
 import {
-  COIN_PACKS, collectible, countOf, EVENTS, eventNow, LISTING_LIMIT, MISSION_PLIES, missionDay, MISSIONS, moveItem, netOf, NO_PITY, PRICE_MAX, PRICE_MIN, spin, SPIN_COST, TOKEN_PACKS,
+  COIN_PACKS, collectible, countOf, EVENTS, eventNow, KEEPS, LISTING_LIMIT, MISSION_PLIES, missionDay, MISSIONS, moveItem, netOf, NO_PITY, PRICE_MAX, PRICE_MIN, spin, SPIN_COST, TOKEN_PACKS,
   type Deal, type ItemKey, type LedgerKind, type LedgerRow, type Listing, type MarketView, type Pity, type RouletteView, type SpinResult, type Wallet,
 } from '../shared/economy'
+import { gradeOf, taken } from '../shared/collection'
 import type { Profile } from '../shared/progress'
 import type { Db, Query } from './db'
 import type { PayStatus } from './midtrans'
@@ -115,6 +116,17 @@ export function createBank(db: Db, opts: BankOptions = {}) {
       if (at.n < m.need) throw new BankError('Misi ini belum selesai')
       if ((await q('insert into claims (user_id, day, mission) values ($1, $2, $3) on conflict do nothing returning day', [id, w.day, m.id])).length) await pay(q, id, { token: m.token }, 'misi', m.id)
       return deal(q, p)
+    }),
+
+    /** Mengambil hadiah satu tingkat koleksi. Setelah diambil, hadiahnya tetap milik pemain walau poinnya turun. */
+    gift: (id: string, grade: number): Promise<Deal> => db.tx(async (q) => {
+      const p = (await lock(q, id)).get(id)!
+      if (!KEEPS[grade - 1]) throw new BankError('Tingkat koleksi ini tidak ada')
+      if (taken(p, grade)) return deal(q, p)
+      if (gradeOf(p) < grade) throw new BankError('Poin koleksimu belum cukup')
+      const out: Profile = { ...p, kolektor: [...(p.kolektor ?? []), grade] }
+      await q('update users set profile = $2 where id = $1', [id, JSON.stringify(out)])
+      return deal(q, out)
     }),
 
     /* ---------- Shop ---------- */

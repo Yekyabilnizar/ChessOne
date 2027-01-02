@@ -54,6 +54,31 @@ export function moveItem(p: Profile, key: string, by: number): Profile {
   return out
 }
 
+/* ---------- Tingkat koleksi ---------- */
+/** Hadiah tingkat koleksi: hanya dari tingkatnya, tidak bisa dibeli atau dijual. Cara menghitung poinnya ada di collection.ts. */
+export interface Gift { slot: Gear; id: string; name: string; blurb: string; rare: number; /** Warna dan motif jas. */ color?: string; motif?: Motif }
+/** Tenunan benang emas pada jas: garis tipis atau batik kawung. */
+export type Motif = 'larik' | 'kawung'
+export interface Keep { name: string; /** Poin koleksi yang dibutuhkan. */ need: number; gifts: Gift[] }
+/** Delapan tingkat koleksi, dari bawah. Hadiah utama tiap tingkat ditulis paling depan. */
+export const KEEPS: Keep[] = [
+  { name: 'Pemula', need: 20, gifts: [{ slot: 'title', id: 'pencinta', name: 'Pencinta Pusaka', blurb: 'Gelar untuk awal sebuah koleksi.', rare: 1 }] },
+  { name: 'Penikmat', need: 80, gifts: [{ slot: 'frame', id: 'anyam', name: 'Bingkai Anyaman Emas', blurb: 'Dua utas emas yang saling menyilang.', rare: 2 }] },
+  { name: 'Pengumpul', need: 200, gifts: [{ slot: 'suit', id: 'larik', name: 'Jas Larik Emas', blurb: 'Wol hitam dengan garis benang emas yang tipis.', rare: 2, color: '#15161a', motif: 'larik' }] },
+  { name: 'Kolektor', need: 450, gifts: [{ slot: 'frame', id: 'pendar', name: 'Bingkai Pendar Emas', blurb: 'Cahaya berjalan mengelilingi cincin emasnya.', rare: 2 }, { slot: 'title', id: 'kolektor', name: 'Kolektor', blurb: 'Gelar untuk pemilik koleksi yang serius.', rare: 2 }] },
+  { name: 'Kurator', need: 900, gifts: [{ slot: 'suit', id: 'prada', name: 'Jas Prada Kawung', blurb: 'Batik kawung prada emas di atas sutra hitam.', rare: 3, color: '#121216', motif: 'kawung' }] },
+  { name: 'Juru Pusaka', need: 1800, gifts: [{ slot: 'board', id: 'mataram', name: 'Papan Pualam Mataram', blurb: 'Pualam berurat emas, tiap petaknya ditatah garis emas.', rare: 3 }] },
+  { name: 'Empu Pusaka', need: 3000, gifts: [{ slot: 'pieces', id: 'mataram', name: 'Bidak Pualam Mataram', blurb: 'Pualam putih dan hitam dengan cincin emas di kakinya.', rare: 3 }] },
+  { name: 'Mahakolektor', need: 4500, gifts: [
+    { slot: 'scene', id: 'lentera', name: 'Malam Seribu Lentera', blurb: 'Seribu lentera naik dari balik gapura, hanya untuk pemilik tingkat tertinggi.', rare: 3 },
+    { slot: 'frame', id: 'mahkota', name: 'Bingkai Mahkota', blurb: 'Cincin emas bermahkota dengan cahaya yang berputar.', rare: 3 },
+    { slot: 'title', id: 'mahakolektor', name: 'Mahakolektor', blurb: 'Gelar tertinggi untuk seorang kolektor.', rare: 3 },
+  ] },
+]
+/** Semua hadiah beserta nomor tingkatnya, mulai dari 1. */
+export const GIFTS = KEEPS.flatMap((k, i) => k.gifts.map((g) => ({ ...g, grade: i + 1 })))
+export const giftOf = (slot: string, id: string) => GIFTS.find((g) => g.slot === slot && g.id === id)
+
 /* ---------- Shop ---------- */
 export interface CoinPack { id: string; coin: number; bonus: number; /** Rupiah. */ price: number }
 /** Paket top up. `bonus` sudah di luar `coin`. */

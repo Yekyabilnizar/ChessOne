@@ -5,7 +5,8 @@ import { loadModel, type Model } from './model'
 import { buildArena, type Arena, type Rig } from './arena'
 import { Motion } from './motion'
 import { hushed } from './hush'
-import type { Mascot } from '../../shared/progress'
+import { suitColor, type Mascot } from '../../shared/progress'
+import { giftOf, type Motif } from '../../shared/economy'
 
 /** Bingkai kamera: titik tengah dan tinggi bidang (meter). `panggung` diatur oleh arena.ts. */
 const FRAMES = { wajah: { y: .735, h: .37 }, dada: { y: .628, h: .66 } } as const
@@ -29,7 +30,7 @@ async function bring(): Promise<void> {
   if (want !== who) return bring()
   if (m === model) return
   if (model) scene.remove(model.root)
-  model = m; scene.add(m.root); m.suit(suit); if (level > 0) m.light()
+  model = m; scene.add(m.root); m.suit(suit, motif); if (level > 0) m.light()
   for (const v of views) dirty.add(v.canvas)
   measure()
 }
@@ -154,8 +155,9 @@ function loop(now: number) {
 }
 
 /** Jas yang sedang dipakai Jaka di semua tampilan. */
-let suit: string | null = null
-export function wear(color: string | null) { suit = color; model?.suit(color) }
+let suit: string | null = null, motif: Motif | undefined
+/** Jas maskot; kosong berarti warna aslinya. */
+export function wear(id?: string | null) { suit = id && id !== 'hitam' ? suitColor(id) : null; motif = giftOf('suit', id ?? '')?.motif; model?.suit(suit, motif) }
 
 /** Memasang satu tampilan. Mengembalikan fungsi untuk melepasnya. */
 export async function mount(view: View) {

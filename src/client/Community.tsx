@@ -1,6 +1,7 @@
 import { locale, tr } from './lang'
 import { useEffect, useState } from 'react'
 import { ACHIEVEMENTS, levelOf, TIERS, tierIndex, titleName, type Card } from '../shared/progress'
+import { KEEPS } from '../shared/economy'
 import { CLASSIC_MINUTES, CLUB_LIMIT, CRESTS, type Club, type ClubRow, type Clubs, type PlayerView, type Ranks, type Status } from '../shared/protocol'
 import { CupsTab } from './Cups'
 import { artUrl } from './art'
@@ -9,7 +10,7 @@ import { connect, send } from './net'
 import { HistoryList, Offline } from './pages'
 import { addFriend, attempt, removeFriend, useFriends } from './social'
 import { api, toast, useStore } from './store'
-import { Confirm, Emblem, Hero, Icon, Medal, Modal, Segments } from './ui'
+import { Confirm, Emblem, Grade, Hero, Icon, Medal, Modal, Segments } from './ui'
 
 const STATUS: Record<Status, string> = { online: 'Online', playing: tr`Sedang bertanding`, offline: tr`Tidak online` }
 export const PARTS = ['turnamen', 'teman', 'klub', 'peringkat'] as const
@@ -38,7 +39,7 @@ export const Person = ({ c, status, children }: { c: Card; status?: Status; chil
   <li>
     <button type="button" className="person" onClick={() => showPlayer(c.id)}>
       <span className={`with-dot ${status ?? ''}`}><Medal cp={c.cp} frame={c.frame} /></span>
-      <span className="person-text"><b>{c.name}</b><small>{status ? STATUS[status] : titleName(c.title) ?? tr`Level ${levelOf(c.xp)}, ${TIERS[tierIndex(c.cp)].name}`}</small></span>
+      <span className="person-text"><b>{c.name}<Grade n={c.grade} /></b><small>{status ? STATUS[status] : titleName(c.title) ?? tr`Level ${levelOf(c.xp)}, ${TIERS[tierIndex(c.cp)].name}`}</small></span>
     </button>
     {children}
   </li>
@@ -169,7 +170,7 @@ export function PlayerLayer() {
   return <>
     {id && !v && <Modal title={tr`Membuka profil…`} onClose={close} className="small"><p>{tr`Sebentar.`}</p></Modal>}
     {id && v && <Modal title={v.card.name} onClose={close} className="player">
-      <div className="player-top"><span className={`with-dot ${v.status}`}><Medal cp={v.card.cp} frame={v.card.frame} /></span><div>{v.card.title && <span className="title">{titleName(v.card.title)}</span>}<p>{tr`Level ${levelOf(v.card.xp)}, tingkat ${TIERS[tierIndex(v.card.cp)].name}`}</p><small>{tr`${STATUS[v.status]}. Bergabung ${since.format(new Date(v.createdAt))}.`}</small></div></div>
+      <div className="player-top"><span className={`with-dot ${v.status}`}><Medal cp={v.card.cp} frame={v.card.frame} /></span><div>{v.card.title && <span className="title">{titleName(v.card.title)}</span>}{!!v.card.grade && <span className="kol-kecil"><Grade n={v.card.grade} />{KEEPS[v.card.grade - 1].name}</span>}<p>{tr`Level ${levelOf(v.card.xp)}, tingkat ${TIERS[tierIndex(v.card.cp)].name}`}</p><small>{tr`${STATUS[v.status]}. Bergabung ${since.format(new Date(v.createdAt))}.`}</small></div></div>
       {v.relation !== 'self' && net === 'online' && <div className="row">
         {v.relation === 'none' && <button type="button" className="btn gold" onClick={() => void addFriend({ id: v.card.id })}><Icon n="plus" />{tr`Tambah teman`}</button>}
         {v.relation === 'sent' && <button type="button" className="btn plain" onClick={() => void removeFriend(v.card.id)}>{tr`Batalkan permintaan`}</button>}
