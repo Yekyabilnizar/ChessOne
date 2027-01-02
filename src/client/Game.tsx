@@ -321,7 +321,7 @@ export function OnlineGame({ onExit, onRequeue }: { onExit: () => void; onRequeu
         <Act icon="flag" onClick={() => setAsk(true)}>{tr`Menyerah`}</Act>
       </>}>
       {ask && !g.over && <Confirm title={tr`Menyerah?`} text={g.mode === 'ranked' ? tr`Kamu akan kalah dan kehilangan Chess Point.` : tr`Pertandingan ini akan tercatat sebagai kekalahan.`} yes={tr`Menyerah`} onNo={() => setAsk(false)} onYes={() => { setAsk(false); send({ t: 'resign' }) }} />}
-      {g.over && card && <ResultCard over={{ result, winner: g.over.winner, reason: g.over.reason, mode: g.mode, gain, replay: gain && !gain.void ? `${g.id}.${profile!.id}` : null }} onClose={() => setCard(false)} onHome={() => { leaveGame(); onExit() }}
+      {g.over && card && <ResultCard over={{ result, winner: g.over.winner, reason: g.over.reason, mode: g.mode, gain, replay: gain && !gain.void ? `${g.id}.${profile!.id}` : null }} onClose={() => setCard(false)} foe={foe.bot ? undefined : { game: g.id, name: foe.name }} onHome={() => { leaveGame(); onExit() }}
         again={g.cup ? { label: tr`Ke turnamen`, run: () => { const c = g.cup!.id; leaveGame(); onExit(); location.hash = `turnamen=${c}` } } : g.rematch.possible ? { label: rematchLabel, disabled: g.rematch.offeredBy === you, run: () => send({ t: 'rematch' }) } : { label: g.mode === 'ranked' ? tr`Cari lawan lagi` : tr`Cari lawan baru`, run: () => { leaveGame(); cancelLobby(); onRequeue() } }} />}
     </Layout>
   )

@@ -29,6 +29,6 @@ export interface AdminLedgerRow extends LedgerRow { /** Alasan, bila perubahanny
 export type OrderStatus = 'menunggu' | 'lunas' | 'batal'
 /** `user` dan `name` kosong bila akunnya sudah dihapus. */
 export interface AdminOrder { id: string; user: string | null; name: string | null; coin: number; price: number; status: OrderStatus; /** Uang asli; false untuk percobaan. */ live: boolean; at: string; paidAt: string | null }
-/** saldo: saldo diubah. pesanan: pesanan diperiksa ke Midtrans dan ternyata lunas. email: alamat lengkapnya dibuka. */
-export type AdminAction = 'saldo' | 'pesanan' | 'email'
+/** saldo: saldo diubah. pesanan: pesanan diperiksa ke Midtrans dan ternyata lunas. email: alamat lengkapnya dibuka. tinjau: keputusan atas laporan atau dugaan bantuan mesin. */
+export type AdminAction = 'saldo' | 'pesanan' | 'email' | 'tinjau'
 export interface AdminLogRow { id: number; action: AdminAction; admin: string | null; user: string | null; name: string | null; coin: number; token: number; reason: string; at: string }

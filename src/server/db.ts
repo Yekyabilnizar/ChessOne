@@ -9,6 +9,7 @@ import { CLUB_LIMIT, type Champions, type ClubRow, type CupRow, type Engraving, 
 import { findMatch, type CupState } from '../shared/tourney'
 import { ADMIN_SCHEMA, createDesk } from './admin'
 import { BANK_SCHEMA, createBank, type BankOptions } from './bank'
+import { createFair, FAIR_SCHEMA } from './fair'
 import { createMatches, LIVE_SCHEMA } from './lead'
 import { createDevices, PUSH_SCHEMA } from './push'
 
@@ -59,6 +60,7 @@ const SCHEMA = [
   ...PUSH_SCHEMA,
   ...LIVE_SCHEMA,
   ...ADMIN_SCHEMA,
+  ...FAIR_SCHEMA,
 ]
 
 /** Postgres bila DATABASE_URL diisi; kalau tidak, PGlite (Postgres dalam proses) yang tersimpan di folder data. */
@@ -217,6 +219,7 @@ export async function openStore(url: string | undefined, dir: string, bank: Bank
     },
     bank: createBank(db, bank),
     desk: createDesk(db),
+    fair: createFair(db),
     /** Perintah langsung ke database; hanya dipakai pengujian. */
     sql: db.query,
     devices: createDevices(db),

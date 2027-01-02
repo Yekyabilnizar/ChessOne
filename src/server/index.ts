@@ -1,6 +1,7 @@
 import { fileURLToPath } from 'node:url'
 import { createApp } from './app'
 import { openStore } from './db'
+import { createJudge } from './inspector'
 import { createPush, readFcm } from './push'
 
 const env = process.env
@@ -18,7 +19,7 @@ const google = env.GOOGLE_CLIENT_ID && env.GOOGLE_CLIENT_SECRET ? { clientId: en
 const fcm = readFcm(env.FCM_SERVICE_ACCOUNT)
 const push = await createPush(store.devices, { subject: publicUrl, fcm })
 
-const app = createApp({ store, push, admins, naps: !!env.RENDER, google, midtrans, emailUrl: env.EMAIL_AUTH_URL, publicUrl, trustProxy: !!env.RENDER || env.TRUST_PROXY === '1', webDir: fileURLToPath(new URL('../web', import.meta.url)) })
+const app = createApp({ store, push, admins, judge: createJudge, naps: !!env.RENDER, google, midtrans, emailUrl: env.EMAIL_AUTH_URL, publicUrl, trustProxy: !!env.RENDER || env.TRUST_PROXY === '1', webDir: fileURLToPath(new URL('../web', import.meta.url)) })
 app.server.listen(port, () => {
   console.log(`ChessOne berjalan di ${publicUrl}`)
   if (!google) console.log('Login Google nonaktif: isi GOOGLE_CLIENT_ID dan GOOGLE_CLIENT_SECRET untuk menyalakannya.')

@@ -32,6 +32,7 @@ Main di https://chessone.getcomput.com
 - **Misi harian**: enam misi yang dihitung server, berganti pukul 00.00 UTC (07.00 WIB), bersama teka-teki harian.
 - **Profil**: statistik, grafik CP, 21 pencapaian, dan riwayat pertandingan.
 - **Notifikasi**: kabar ke HP atau komputer saat teman menantang, saat giliran turnamen tiba, dan saat misi harian berganti. Tiap jenis dinyalakan dan dimatikan sendiri di Pengaturan, per perangkat. Teman yang menyalakannya bisa ditantang walau sedang tidak online.
+- **Lapor pemain**: lawan bisa dilaporkan dari hasil pertandingan, putar ulang, atau profilnya. Pertandingan online yang sudah selesai juga diperiksa Stockfish di server, dan akun yang polanya mirip mesin ditandai untuk ditinjau di halaman admin. Tidak ada hukuman otomatis.
 - **Halaman admin**: pengelola melihat pemain, top up, dan saldo, mengoreksi saldo beserta alasannya, dan memeriksa pesanan ke Midtrans. Lihat bagian Memasang di internet.
 - **Offline**: hasil main offline disimpan di perangkat dan dikirim saat tersambung lagi.
 
@@ -121,6 +122,9 @@ Antrean pencarian lawan tetap di memori, dan hanya satu server yang memegang per
 - `src/shared/selingan.ts`: aturan Ludo dan Ular Tangga. `src/server/tables.ts`: meja onlinenya; dadu dikocok server.
 - `src/server/lead.ts`: penyimpanan pertandingan yang berjalan dan serah terima dari server lama ke server baru saat rilis.
 - `src/server/push.ts`: isi dan pengiriman notifikasi. `src/client/kabar.ts`: izin dan pendaftaran perangkat. `public/notif.js`: bagian service worker yang menampilkannya.
+- `src/shared/fair.ts`: cara menilai bantuan mesin dan ambangnya. `src/server/fair.ts`: laporan, hasil pemeriksaan, dan keputusan admin; laporan dan hasil pemeriksaan dihapus setelah 180 hari. `src/server/inspector.ts`: antrean pemeriksaan, yang beristirahat di antara posisi dan hampir berhenti selama ada pertandingan.
+  - Ambangnya dicoba pada 100 pertandingan manusia dari Lichess (rating sekitar 900 sampai 2000) dan 16 pertandingan Stockfish. Dalam simulasi 20 pertandingan per akun, 0,1% pemain manusia ikut tertandai, sekitar 1% untuk yang ratingnya 1800 ke atas, dan hampir semua yang selalu menyalin Stockfish. Yang hanya sesekali menyalin bisa lolos.
+  - Stockfish dipakai lewat paket `stockfish.js` (GPL-3.0) di proses terpisah di server, dan tidak ikut di aplikasi pemain.
 - `src/client`: tampilan (React). Gaya bidak bisa dipilih: 3D atau 2D.
 - `src/client/pusaka.ts`: gambar dan gerakan lima efek gerak Legendaris; efek bawaan ada di `fx.ts`.
 - `src/server`: akun, pertandingan online (WebSocket), dan database.

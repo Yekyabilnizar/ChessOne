@@ -11,6 +11,7 @@ import { dailyPuzzle, puzzleSolved } from '../shared/puzzles'
 import { ACCESS, CUP_MINUTES, CUP_SIZES, CUP_WINDOWS, FORMATS, type Access, type CupRules, type Format } from '../shared/tourney'
 import { eventsNow, INVITE, type OrderView } from '../shared/economy'
 import { PLAYER_SORTS, type AdminSummary, type OrderStatus } from '../shared/admin'
+import { REPORT_NOTE, REPORT_REASONS, VERDICTS } from '../shared/fair'
 import { BankError, type Order } from './bank'
 import { createBot } from './bot'
 import { createCups, CupError } from './cups'
@@ -18,6 +19,7 @@ import { hash, type Store } from './db'
 import { cleanEmail, createEmail, EmailError } from './email'
 import { createGoogle, type GoogleConfig } from './google'
 import { createHub, type HubOptions } from './hub'
+import { createInspector, type Judge } from './inspector'
 import { createMidtrans, PayError, type MidtransConfig, type PayStatus } from './midtrans'
 import { parseDevice, type Push } from './push'
 
@@ -27,7 +29,7 @@ const MIME: Record<string, string> = {
 }
 const APP_SCHEME = 'chessone://auth'
 
-export interface AppOptions { store: Store; webDir: string; publicUrl: string; google: GoogleConfig | null; midtrans?: MidtransConfig | null; /** Alamat layanan pengirim kode email. */ emailUrl?: string; /** Email akun yang boleh membuka halaman admin. */ admins?: string[]; trustProxy?: boolean; hub?: HubOptions; push?: Push | null; /** Hosting yang tertidur saat sepi: server membuka alamatnya sendiri selama ada jadwal turnamen yang dekat. */ naps?: boolean }
+export interface AppOptions { store: Store; webDir: string; publicUrl: string; google: GoogleConfig | null; midtrans?: MidtransConfig | null; /** Alamat layanan pengirim kode email. */ emailUrl?: string; /** Email akun yang boleh membuka halaman admin. */ admins?: string[]; trustProxy?: boolean; hub?: HubOptions; push?: Push | null; /** Mesin yang memeriksa bantuan mesin; tanpa ini pertandingan hanya diantrekan. */ judge?: () => Judge; /** Hosting yang tertidur saat sepi: server membuka alamatnya sendiri selama ada jadwal turnamen yang dekat. */ naps?: boolean }
 
 class HttpError extends Error { constructor(readonly status: number, message: string) { super(message) } }
 
@@ -39,7 +41,8 @@ export function createApp(o: AppOptions) {
   const till = o.midtrans ? createMidtrans(o.midtrans, `${publicUrl}/api/midtrans`) : null
   const bot = createBot()
   const cups = createCups(store, () => hub, o.push ?? undefined)
-  const hub = createHub(store, bot, { ...o.hub, onCup: cups.done, call: o.push ?? undefined, onPlayed: (id) => void reward(id) })
+  const hub = createHub(store, bot, { ...o.hub, onCup: cups.done, call: o.push ?? undefined, onPlayed: (id) => { inspector?.add(); void reward(id) } })
+  const inspector = o.judge ? createInspector(store, { judge: o.judge, leading: hub.leading, busy: hub.busy }) : null
   /** Membayar hadiah ajak teman bila syaratnya baru saja lengkap, lalu mengabari keduanya. */
   const reward = async (id: string) => {
     try {
@@ -52,6 +55,7 @@ export function createApp(o: AppOptions) {
   const watch = setInterval(() => {
     if (hub.leading()) void cups.tick().catch((e) => console.error('Turnamen gagal diperiksa:', e))
     void store.turn().catch((e) => console.error('Musim gagal diganti:', e))
+    inspector?.tick()
   }, 20000)
   const bell = setInterval(() => void o.push?.tick().catch((e) => console.error('Notifikasi harian gagal:', e)), 60e3)
   // Dibangunkan tiap jam oleh .github/workflows/bangunkan.yml, lalu tetap bangun bila ada jadwal sebelum kunjungan berikutnya.
@@ -291,6 +295,21 @@ export function createApp(o: AppOptions) {
     },
   }
 
+  /** Melaporkan lawan di satu pertandingan, atau pemain dari profilnya. Yang dilaporkan tidak diberi tahu. */
+  routes['POST /api/report'] = async (req) => {
+    const me = await auth(req)
+    limit(`report:${me.id}`, 10, 3600e3)
+    const b = await body(req), reason = REPORT_REASONS.find((r) => r === b.reason), note = cleanText(b.note ?? '', 0, REPORT_NOTE), game = b.game === undefined ? null : idOf(b.game)
+    if (!reason) throw new HttpError(400, 'Pilih alasan laporannya')
+    if (note === null) throw new HttpError(400, 'Catatan paling banyak 200 karakter')
+    const target = game ? await store.fair.foe(game, me.id) : idOf(b.id)
+    if (!target || !(await store.get(target))) throw new HttpError(404, 'Pemain tidak ditemukan')
+    if (target === me.id) throw new HttpError(400, 'Kamu tidak bisa melaporkan dirimu sendiri')
+    await store.fair.report({ by: me.id, target, game, reason, note })
+    inspector?.add()
+    return {}
+  }
+
   /* Notifikasi HP. Tiap perangkat mendaftar sendiri beserta pilihannya. */
   const ringer = () => { if (!o.push) throw new HttpError(503, 'Notifikasi belum tersedia di server ini'); return o.push }
   routes['GET /api/push'] = async () => { const { key, fcm } = ringer(); return { key, fcm } }
@@ -433,6 +452,14 @@ export function createApp(o: AppOptions) {
   adminRoute('GET ledger', (_me, q) => store.desk.ledger(idOf(q.get('id')), pageOf(q)))
   adminRoute('GET orders', (_me, q) => store.desk.orders({ user: q.get('id') ? idOf(q.get('id')) : '', status: (['menunggu', 'lunas', 'batal'] as OrderStatus[]).find((s) => s === q.get('status')) ?? '' }, pageOf(q)))
   adminRoute('GET log', (_me, q) => store.desk.log(pageOf(q)))
+  adminRoute('GET fair', (_me, q) => store.fair.cases(VERDICTS.find((v) => v === q.get('verdict')) ?? null, pageOf(q)))
+  adminRoute('POST fair', async (me, _q, b) => {
+    const verdict = VERDICTS.find((v) => v === b.verdict), note = cleanText(b.note ?? '', 0, REPORT_NOTE)
+    if (!verdict) throw new HttpError(400, 'Data tidak terbaca')
+    if (note === null) throw new HttpError(400, 'Catatan paling banyak 200 karakter')
+    if (!(await store.fair.decide(me.id, idOf(b.id), verdict, note))) throw new HttpError(404, 'Pemain tidak ditemukan')
+    return {}
+  })
   adminRoute('POST email', async (me, _q, b) => ({ email: await store.desk.email(me.id, idOf(b.id)) }))
   adminRoute('POST adjust', async (me, _q, b) => {
     const id = idOf(b.id)
@@ -535,7 +562,7 @@ export function createApp(o: AppOptions) {
     cups,
     async close() {
       clearInterval(watch); clearInterval(bell); clearInterval(stay)
-      await hub.stop()
+      await Promise.all([hub.stop(), inspector?.stop()])
       for (const c of wss.clients) c.terminate()
       await new Promise((r) => { server.close(r); server.closeAllConnections() })
       await bot.close()
