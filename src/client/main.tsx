@@ -6,6 +6,7 @@ import { keepFresh } from './fresh'
 import { Guard, startReports } from './Lapor'
 import { hashOf } from '../shared/tautan'
 import { startStore } from './store'
+import { watchUpdate } from './versi'
 import './style.css'
 import './kelas.css'
 
@@ -16,4 +17,5 @@ if (shared) history.replaceState(null, '', `/${shared}`)
 
 startStore()
 if (!native && !import.meta.env.VITE_OFFLINE) keepFresh()
+watchUpdate()
 createRoot(document.getElementById('root')!).render(<Guard><App /></Guard>)

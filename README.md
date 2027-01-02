@@ -122,6 +122,8 @@ APK ditandatangani dengan satu kunci tetap dan nomor versinya naik tiap kali dib
 - Buka `scripts/kunci-android.html` di Chrome atau Edge di komputer, lalu ikuti tiga langkahnya: buat kunci, simpan cadangan, dan isi secret `ANDROID_SIGNING_KEY` di GitHub. Kunci dibuat di komputer itu dan tidak dikirim ke mana pun.
 - Simpan cadangannya di dua tempat pribadi. Tanpa kunci ini, aplikasi yang sudah terpasang tidak bisa diperbarui lagi. Jangan pernah menyimpannya di repository.
 - Selama secret itu kosong, APK memakai kunci uji coba yang berganti tiap kali dibangun, jadi versi lama perlu dihapus dulu. Pemain yang memakai APK seperti itu perlu menghapusnya sekali lagi saat pindah ke kunci tetap; akun tamu harus disimpan ke email sebelumnya.
+- Aplikasi memeriksa `versi.json` di halaman Releases saat dibuka. Bila ada versi baru, pemain diberi tahu dan bisa memperbaruinya dari dalam aplikasi atau dari Pengaturan (`src/client/versi.ts` dan `UpdatePlugin.java`). Untuk Google Play, hapus dulu izin `REQUEST_INSTALL_PACKAGES` dan `UPDATE_PACKAGES_WITHOUT_USER_ACTION` serta plugin itu, karena Play memperbarui sendiri.
+- APK baru hanya dibangun bila aplikasinya berubah, bukan saat hanya server yang berubah.
 - Workflow menolak menerbitkan APK bila kuncinya berbeda dari APK yang sudah terbit (`scripts/cek-apk.sh`). Nomor versi memakai nomor urut workflow, jadi jangan mengganti nama berkas `android.yml`.
 
 Pertandingan catur serta meja Ludo dan Ular Tangga yang sedang berjalan disimpan di database setiap kali berubah, jadi bisa dilanjutkan setelah rilis atau server dimulai ulang:

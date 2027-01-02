@@ -26,6 +26,7 @@ import { useCups, useFriendSync, useFriends } from './social'
 import { initMusic, playScene, syncMusic } from './music'
 import { play } from './sound'
 import { LangPicker } from './Settings'
+import { UpdateNote } from './Update'
 import { listenNotif, refreshNotif } from './kabar'
 import { hush } from './voice'
 import { finishGoogle, getState, loginGoogle, loginGuest, toast, useStore } from './store'
@@ -38,6 +39,7 @@ import { gradeOf, ripeGrades } from '../shared/collection'
 import { KEEPS } from '../shared/economy'
 import { unread, useInbox, useInboxSync } from './inbox'
 import { useWalletSync } from './purse'
+import { unreadUpdate, useUpdate } from './versi'
 import { ShopTab, STALLS, type Stall } from './Shop'
 
 /** Dimuat terpisah, karena hanya dibuka pengelola. */
@@ -175,7 +177,7 @@ export function App() {
   const { profile, token, net, music, sound, voice, toast: note } = useStore()
   const lobby = useLobby()
   const [route, setRoute] = useState(routeNow), { tab } = route
-  const friends = useFriends(), cups = useCups(), fresh = unread(useInbox()), incoming = friends?.incoming.length ?? 0
+  const friends = useFriends(), cups = useCups(), fresh = unread(useInbox()) + unreadUpdate(useUpdate()), incoming = friends?.incoming.length ?? 0
   // Kabar di menu utama: permintaan teman dan turnamen terbuka, teka-teki hari ini, dan hadiah koleksi.
   const openCups = cups?.filter((c) => c.status !== 'selesai').length ?? 0, online = friends?.friends.filter((f) => f.status !== 'offline').length ?? 0
   const pings: Record<string, [number, string]> = {
@@ -298,6 +300,7 @@ export function App() {
       {profile && !lobby.game && !local && sheet === 'ranked' && <RankedSheet onClose={() => setSheet(null)} />}
       {profile && !fighting && fun && <SelinganSheet kind={fun} onClose={() => setFun(null)} onLocal={(setup, resume) => { setFun(null); scrollTo(0, 0); setSide({ setup, resume }) }} />}
       {profile && tab === 'main' && !route.erase && !fighting && !inRoom && !route.replay && !sheet && !fun && !lobby.queue && !lobby.invite && !lobby.dare && <SeasonEnd />}
+      {!route.erase && !fighting && !inRoom && !route.replay && !sheet && !fun && !lobby.queue && !lobby.invite && !lobby.dare && (!profile || tab === 'main') && <UpdateNote />}
       {getState().token && !lobby.game && !table && <><Waiting /><TableWait /><Invite /></>}
       {profile && !lobby.game && !table && <PlayerLayer />}
       {note && <div className="toast" role="status" popover="manual" ref={(e) => { if (e && !e.matches(':popover-open')) e.showPopover() }}>{note}</div>}

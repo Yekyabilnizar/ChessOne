@@ -1,0 +1,48 @@
+# Menguji pembaruan dari dalam aplikasi di emulator Android: bila rusak, pemain yang sudah memasangnya tidak bisa diperbaiki dari jauh.
+name: Uji pembaruan Android
+on:
+  pull_request:
+    paths: [android/**, src/client/versi.ts, src/client/Update.tsx, scripts/uji-pembaruan.mjs, capacitor.config.ts, .github/workflows/uji-android.yml]
+  workflow_dispatch:
+permissions: { contents: read }
+concurrency: { group: 'uji-android-${{ github.ref }}', cancel-in-progress: true }
+jobs:
+  pembaruan:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    env: { ANDROID_UPDATE_URL: 'http://127.0.0.1:8099', ANDROID_KEYSTORE_PASSWORD: kunci-uji, IMAGE: 'system-images;android-34;default;x86_64' }
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-node@v7
+        with: { node-version: 24, cache: npm }
+      - uses: actions/setup-java@v6
+        with: { distribution: temurin, java-version: 21, cache: gradle }
+      - run: npm ci
+      - run: npm run android:sync
+      # Kunci uji dibuat di sini dan dibuang; kunci asli tidak pernah dipakai di pull request.
+      - name: Bangun versi 101 sampai 103, dan 104 dengan kunci lain
+        run: |
+          mkdir uji
+          for k in satu lain; do keytool -genkeypair -keystore "uji/$k.p12" -storetype PKCS12 -storepass "$ANDROID_KEYSTORE_PASSWORD" -alias chessone -dname CN=ChessOne -keyalg RSA -keysize 2048 -validity 9999; done
+          for v in 101 102 103 104; do
+            k=satu; [ "$v" = 104 ] && k=lain
+            (cd android && ANDROID_KEYSTORE="$GITHUB_WORKSPACE/uji/$k.p12" ANDROID_BUILD=$v ./gradlew -q assembleRelease)
+            cp android/app/build/outputs/apk/release/app-release.apk "uji/$v.apk"
+          done
+      - name: Nyalakan emulator
+        run: |
+          echo 'KERNEL=="kvm", GROUP="kvm", MODE="0666", OPTIONS+="static_node=kvm"' | sudo tee /etc/udev/rules.d/99-kvm.rules && sudo udevadm control --reload-rules && sudo udevadm trigger --name-match=kvm
+          # avdmanager dan emulator bisa memakai folder bawaan yang berbeda.
+          export ANDROID_AVD_HOME="$RUNNER_TEMP/avd"; mkdir -p "$ANDROID_AVD_HOME"
+          bin="$ANDROID_HOME/cmdline-tools/latest/bin"
+          yes | "$bin/sdkmanager" emulator platform-tools "$IMAGE" > /dev/null
+          echo no | "$bin/avdmanager" create avd -n uji -k "$IMAGE" -d pixel
+          # Panggung 3D mematikan emulator dengan -gpu swiftshader_indirect.
+          nohup "$ANDROID_HOME/emulator/emulator" -avd uji -no-window -no-audio -no-boot-anim -no-snapshot -gpu guest -memory 4096 > uji/emulator.log 2>&1 &
+          timeout 300 "$ANDROID_HOME/platform-tools/adb" wait-for-device shell 'while [ "$(getprop sys.boot_completed)" != 1 ]; do sleep 2; done' || { cat uji/emulator.log; exit 1; }
+      - run: PATH="$ANDROID_HOME/platform-tools:$PATH" node scripts/uji-pembaruan.mjs uji
+      - if: failure()
+        run: tail -20 uji/emulator.log
+      - if: always()
+        uses: actions/upload-artifact@v7
+        with: { name: uji-android, path: 'uji/*.[pl][no]g', if-no-files-found: ignore }
