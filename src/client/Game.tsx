@@ -1,6 +1,7 @@
 import { lang, tr } from './lang'
 import { Chess, type Move } from 'chess.js'
 import { useCallback, useEffect, useMemo, useRef, useState, type CSSProperties, type ReactNode } from 'react'
+import { linkTo } from '../shared/tautan'
 import { BOT_LEVELS } from '../shared/engine'
 import { KEEPS } from '../shared/economy'
 import { levelOf, mascotOf, naturalEnd, tierIndex, titleName, uciToMove, type Color, type EndReason, type Gain, type Mode, type Result } from '../shared/progress'
@@ -100,6 +101,11 @@ function Layout(p: LayoutProps) {
   const n = ply ?? p.moves.length
   const shown = useMemo(() => (ply === null ? { chess: p.chess, moves: p.moves } : replay(p.moves.slice(0, ply).map((m) => m.lan))), [ply, p.chess, p.moves])
   const go = (v: number) => setPly(v >= p.moves.length ? null : Math.max(0, v))
+  // Jam berdetak lima kali per detik. Papan dan daftar langkah menerima nilai yang tetap sama, jadi tidak ikut dihitung ulang.
+  const act = useRef(p.onMove); act.current = p.onMove
+  const onMove = useCallback((uci: string) => act.current(uci), [])
+  const fx = useMemo(() => ({ [p.top.color]: p.top.fx, [p.bottom.color]: p.bottom.fx }), [p.top.color, p.top.fx, p.bottom.fx])
+  const rows = useMemo(() => p.moves.map((m, i) => <li key={i}>{i % 2 === 0 && <i>{i / 2 + 1}</i>}<button type="button" aria-current={n === i + 1} onClick={() => go(i + 1)}>{m.san}</button></li>), [p.moves, n])
   const turn = p.over || p.bare ? null : p.chess.turn()
   // Jaka melirik petak langkah terakhir. Di layar lebar papan ada di kirinya, di HP ada di atasnya.
   const to = p.moves.at(-1)?.to, flip = p.bottom.color === 'b' ? -1 : 1
@@ -115,7 +121,7 @@ function Layout(p: LayoutProps) {
         <button type="button" className="round" aria-label={sound ? tr`Matikan suara` : tr`Nyalakan suara`} onClick={toggleSound}><Icon n={sound ? 'sound' : 'mute'} /></button>
       </header>
       <Side at="foe-seat" s={p.top} moves={p.moves} turn={turn === p.top.color} skin={p.pieces} />
-      <div className="table"><Board chess={shown.chess} moves={shown.moves} skin={p.skin} pieces={p.pieces} fx={{ [p.top.color]: p.top.fx, [p.bottom.color]: p.bottom.fx }} flip={p.bottom.color === 'b'} movable={ply === null ? p.movable : null} hint={ply === null ? p.hint : null} onMove={p.onMove} /></div>
+      <div className="table"><Board chess={shown.chess} moves={shown.moves} skin={p.skin} pieces={p.pieces} fx={fx} flip={p.bottom.color === 'b'} movable={ply === null ? p.movable : null} hint={ply === null ? p.hint : null} onMove={onMove} /></div>
       <Side at="my-seat" s={p.bottom} moves={p.moves} turn={turn === p.bottom.color} skin={p.pieces} />
       <div className="coach"><p aria-live="polite">{p.say}</p><Jaka mood={p.mood} say={p.say} quiet={!p.bare} look={look} /></div>
       <aside className="panel">
@@ -124,7 +130,7 @@ function Layout(p: LayoutProps) {
           <div className="sheet-head" aria-hidden><b /><span><i />{tr`Putih`}</span><span className="b"><i />{tr`Hitam`}</span></div>
           <ol ref={list}>
             {p.moves.length === 0 && <li className="none">{tr`Langkah akan tercatat di sini`}</li>}
-            {p.moves.map((m, i) => <li key={i}>{i % 2 === 0 && <i>{i / 2 + 1}</i>}<button type="button" aria-current={n === i + 1} onClick={() => go(i + 1)}>{m.san}</button></li>)}
+            {rows}
           </ol>
           <div className="nav"><button type="button" aria-label={tr`Langkah sebelumnya`} disabled={n === 0} onClick={() => go(n - 1)}><Icon n="left" /></button><button type="button" aria-label={tr`Langkah berikutnya`} disabled={ply === null} onClick={() => go(n + 1)}><Icon n="right" /></button></div>
         </div>}
@@ -139,7 +145,8 @@ function Layout(p: LayoutProps) {
     </main>
   )
 }
-export const Act = ({ icon, children, onClick, disabled }: { icon: string; children: ReactNode; onClick: () => void; disabled?: boolean }) => <button type="button" onClick={onClick} disabled={disabled}><Icon n={icon} /><span>{children}</span></button>
+/** Tombol aksi di bawah papan: ikon saja, namanya untuk pembaca layar. `n` angka kecil di samping ikon. */
+export const Act = ({ icon, label, n, onClick, disabled }: { icon: string; label: string; n?: number; onClick: () => void; disabled?: boolean }) => <button type="button" aria-label={label} title={label} onClick={onClick} disabled={disabled}><Icon n={icon} />{n !== undefined && <i>{n}</i>}</button>
 
 /* ---------- Main offline ---------- */
 export interface LocalSetup { kind: 'bot' | 'duo'; level: number; color: Color }
@@ -232,10 +239,10 @@ export function LocalGame({ setup, resume, onExit, onAgain }: { setup: LocalSetu
   return (
     <Layout look="classic" title={bot ? tr`Classic lawan komputer` : tr`Dua pemain`} chess={chess} moves={moves} skin={me.board} pieces={setOf(me)} bottom={mine} top={foe} movable={myTurn ? chess.turn() : null} hint={hint}
       onMove={push} mood={mood} say={say} over={!!over} onExit={onExit}
-      actions={over ? <Act icon="cup" onClick={() => setCard(true)}>{tr`Lihat hasil`}</Act> : <>
-        {!strict && <Act icon="undo" onClick={undo} disabled={!myTurn || ucis.length < (bot ? 2 : 1)}>{tr`Ulangi`}</Act>}
-        {bot && !strict && <Act icon="bulb" onClick={help} disabled={!myTurn || hints < 1}>{tr`Petunjuk ${hints}`}</Act>}
-        <Act icon="flag" onClick={() => setAsk(true)} disabled={ucis.length < 1}>{tr`Menyerah`}</Act>
+      actions={over ? <Act icon="cup" onClick={() => setCard(true)} label={tr`Lihat hasil`} /> : <>
+        {!strict && <Act icon="undo" onClick={undo} disabled={!myTurn || ucis.length < (bot ? 2 : 1)} label={tr`Ulangi`} />}
+        {bot && !strict && <Act icon="bulb" onClick={help} disabled={!myTurn || hints < 1} label={tr`Petunjuk ${hints}`} n={hints} />}
+        <Act icon="flag" onClick={() => setAsk(true)} disabled={ucis.length < 1} label={tr`Menyerah`} />
       </>}>
       {ask && <Confirm title={tr`Menyerah?`} text={bot ? tr`Pertandingan ini akan tercatat sebagai kekalahan.` : tr`${chess.turn() === 'w' ? tr`Putih` : tr`Hitam`} menyerah dan lawannya menang.`} yes={tr`Menyerah`} onNo={() => setAsk(false)} onYes={() => { setAsk(false); finish(bot ? other(you) : other(chess.turn()), 'resign', ucis) }} />}
       {over && card && <ResultCard over={over} onClose={() => setCard(false)} onHome={onExit} again={{ label: tr`Main lagi`, run: onAgain }} />}
@@ -250,7 +257,7 @@ export function RoomPage({ onLeave }: { onLeave: () => void }) {
   const { profile } = useStore(), { room, wait, link } = useLobby(), me = profile!, at = room ?? wait!, mins = at.minutes * 60000
   const copy = (text: string, ok: string) => navigator.clipboard.writeText(text).then(() => toast(ok), () => toast(tr`Tidak bisa menyalin. Salin kodenya manual.`))
   const share = () => {
-    const url = `${serverUrl}/#gabung=${at.code}`, text = tr`Main catur ${at.minutes} menit denganku di ChessOne. Kode: ${at.code}`
+    const url = linkTo(serverUrl, 'gabung', at.code), text = tr`Main catur ${at.minutes} menit denganku di ChessOne. Kode: ${at.code}`
     if (navigator.share && (native || matchMedia('(pointer: coarse)').matches)) navigator.share({ title: 'ChessOne', text, url }).catch(() => {})
     else void copy(`${text} ${url}`, tr`Undangan disalin. Tempel di chat temanmu.`)
   }
@@ -260,7 +267,7 @@ export function RoomPage({ onLeave }: { onLeave: () => void }) {
       bottom={{ color: 'w', name: me.name, sub: tr`Level ${levelOf(me.xp)}`, avatar: <Medal cp={me.cp} frame={me.frame} />, clock: mins }}
       top={{ color: 'b', name: room ? tr`Menunggu teman` : wait!.name, sub: room ? tr`Kursi ini kosong` : tr`Sedang tidak online`, avatar: <Icon n="user" />, clock: mins }}
       below={room && <section className="invite"><h2>{tr`Undang temanmu`}</h2><output>{room.code}</output><button type="button" className="btn gold wide" onClick={share}><Icon n="share" />{tr`Bagikan undangan`}</button><p>{tr`Temanmu cukup membuka tautannya, atau memasukkan kode ini di Classic, Undang teman.`}</p></section>}
-      actions={<>{room && <Act icon="copy" onClick={() => void copy(room.code, tr`Kode disalin`)}>{tr`Salin kode`}</Act>}<Act icon="close" onClick={cancelLobby}>{room ? tr`Tutup room` : tr`Batalkan`}</Act></>} />
+      actions={<>{room && <Act icon="copy" onClick={() => void copy(room.code, tr`Kode disalin`)} label={tr`Salin kode`} />}<Act icon="close" onClick={cancelLobby} label={room ? tr`Tutup room` : tr`Batalkan`} /></>} />
   )
 }
 
@@ -315,13 +322,13 @@ export function OnlineGame({ onExit, onRequeue }: { onExit: () => void; onRequeu
         {g.drawOffer === other(you) && !g.over && <div className="offer"><span>{tr`${foe.name} menawarkan seri`}</span><button type="button" onClick={() => send({ t: 'draw' })}>{tr`Terima`}</button><button type="button" onClick={() => send({ t: 'nodraw' })}>{tr`Tolak`}</button></div>}
         {talk && <div className="talk">{EMOTES.map((e, i) => <button key={e} type="button" onClick={() => { send({ t: 'emote', n: i }); setTalk(false); toast(tr`Terkirim: ${tr(e)}`) }}>{tr(e)}</button>)}</div>}
       </>}
-      actions={g.over ? <Act icon="cup" onClick={() => setCard(true)}>{tr`Lihat hasil`}</Act> : <>
-        {!foe.bot && <Act icon="chat" onClick={() => setTalk(!talk)}>{tr`Sapa`}</Act>}
-        {!foe.bot && <Act icon="shake" onClick={() => send({ t: 'draw' })} disabled={g.drawOffer === you || g.moves.length < 2}>{g.drawOffer === you ? tr`Ditawarkan` : tr`Seri`}</Act>}
-        <Act icon="flag" onClick={() => setAsk(true)}>{tr`Menyerah`}</Act>
+      actions={g.over ? <Act icon="cup" onClick={() => setCard(true)} label={tr`Lihat hasil`} /> : <>
+        {!foe.bot && <Act icon="chat" onClick={() => setTalk(!talk)} label={tr`Sapa`} />}
+        {!foe.bot && <Act icon="shake" onClick={() => send({ t: 'draw' })} disabled={g.drawOffer === you || g.moves.length < 2} label={g.drawOffer === you ? tr`Ditawarkan` : tr`Seri`} />}
+        <Act icon="flag" onClick={() => setAsk(true)} label={tr`Menyerah`} />
       </>}>
       {ask && !g.over && <Confirm title={tr`Menyerah?`} text={g.mode === 'ranked' ? tr`Kamu akan kalah dan kehilangan Chess Point.` : tr`Pertandingan ini akan tercatat sebagai kekalahan.`} yes={tr`Menyerah`} onNo={() => setAsk(false)} onYes={() => { setAsk(false); send({ t: 'resign' }) }} />}
-      {g.over && card && <ResultCard over={{ result, winner: g.over.winner, reason: g.over.reason, mode: g.mode, gain, replay: gain && !gain.void ? `${g.id}.${profile!.id}` : null }} onClose={() => setCard(false)} onHome={() => { leaveGame(); onExit() }}
+      {g.over && card && <ResultCard over={{ result, winner: g.over.winner, reason: g.over.reason, mode: g.mode, gain, replay: gain && !gain.void ? `${g.id}.${profile!.id}` : null }} onClose={() => setCard(false)} foe={foe.bot ? undefined : { game: g.id, name: foe.name }} onHome={() => { leaveGame(); onExit() }}
         again={g.cup ? { label: tr`Ke turnamen`, run: () => { const c = g.cup!.id; leaveGame(); onExit(); location.hash = `turnamen=${c}` } } : g.rematch.possible ? { label: rematchLabel, disabled: g.rematch.offeredBy === you, run: () => send({ t: 'rematch' }) } : { label: g.mode === 'ranked' ? tr`Cari lawan lagi` : tr`Cari lawan baru`, run: () => { leaveGame(); cancelLobby(); onRequeue() } }} />}
     </Layout>
   )

@@ -1,0 +1,14 @@
+# Memeriksa cadangan harian database. Bila berhenti, pekerjaan ini gagal dan GitHub mengirim email ke pemilik repository.
+# Cadangannya sendiri dibuat server dan disimpan di penyimpanan privat, tidak pernah di GitHub.
+name: Periksa cadangan
+on:
+  schedule: [{ cron: '23 5 * * *' }]
+  workflow_dispatch:
+permissions: {}
+jobs:
+  periksa:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - run: curl -fsS --retry 4 --retry-all-errors --retry-delay 30 --max-time 90 "$SERVER/healthz/cadangan"
+        env: { SERVER: "${{ vars.SERVER_URL || 'https://chessone.getcomput.com' }}" }

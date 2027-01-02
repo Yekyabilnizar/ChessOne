@@ -4,6 +4,7 @@ import { ACHIEVEMENTS, levelProgress, TIERS, type EndReason } from '../shared/pr
 import { MiniBoard } from './Board'
 import type { Over } from './Game'
 import { Jaka } from './Jaka'
+import { ReportButton } from './Report'
 import { RankUp } from './RankUp'
 import { update, useStore } from './store'
 import { Bar, Emblem, Icon, Modal, Rank } from './ui'
@@ -13,7 +14,7 @@ export const REASONS: Record<EndReason, string> = {
   agreement: tr`sepakat seri`, repetition: tr`posisi berulang tiga kali`, fifty: tr`aturan 50 langkah`, material: tr`bidak tidak cukup untuk skakmat`,
 }
 
-type Props = { over: Over; onClose: () => void; onHome: () => void; again: { label: string; run: () => void; disabled?: boolean } }
+type Props = { over: Over; onClose: () => void; onHome: () => void; again: { label: string; run: () => void; disabled?: boolean }; /** Lawan online yang bisa dilaporkan. */ foe?: { game: string; name: string } }
 /** Pertandingan yang transisi naik tingkatnya sudah ditonton, supaya membuka hasil lagi tidak mengulangnya. */
 const seen = new Set<string>()
 /** Hasil pertandingan. Bila naik tingkat, pergantian lambangnya tampil lebih dulu. */
@@ -22,7 +23,7 @@ export function ResultCard(props: Props) {
   if (gain && !gain.void && gain.tierAfter > gain.tierBefore && !seen.has(id)) return <RankUp from={gain.tierBefore} to={gain.tierAfter} onDone={() => { seen.add(id); done(1) }} />
   return <Card {...props} />
 }
-function Card({ over, onClose, onHome, again }: Props) {
+function Card({ over, onClose, onHome, again, foe }: Props) {
   const p = useStore().profile!
   const { gain, result } = over
   const after = levelProgress(p.xp), before = levelProgress(p.xp - (gain?.xp ?? 0))
@@ -48,6 +49,7 @@ function Card({ over, onClose, onHome, again }: Props) {
       </>}
       {over.replay && <button type="button" className="btn ghost wide" onClick={() => { onHome(); location.hash = `putar=${over.replay}` }}><Icon n="chart" />{tr`Putar ulang dan analisis`}</button>}
       <div className="row"><button type="button" className="btn plain" onClick={onHome}><Icon n="home" />{tr`Beranda`}</button><button type="button" className="btn gold" disabled={again.disabled} onClick={again.run}>{again.label}</button></div>
+      {foe && <ReportButton who={{ game: foe.game }} name={foe.name} />}
     </Modal>
   )
 }

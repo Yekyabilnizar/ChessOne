@@ -12,7 +12,7 @@ import { attempt } from './social'
 import { showPlayer } from './Community'
 import type { Engraving } from '../shared/protocol'
 import { api, update, useStore } from './store'
-import { Bar, Grade, Icon, Medal, Modal, Nama, Segments } from './ui'
+import { Bar, Grade, Icon, Info, Medal, Modal, Nama, Segments } from './ui'
 
 const KIND: Partial<Record<Gear, string>> = { ...KINDS, title: tr`Gelar` }
 
@@ -24,9 +24,9 @@ export function CollectionPage() {
     <div className="page koleksi">
       <header className="hero kol-top">
         <div>
-          <a className="back" href="#lemari"><Icon n="left" />{tr`Lemari`}</a>
+          <a className="back" href="#lemari" aria-label={tr`Lemari`} title={tr`Lemari`}><Icon n="left" /></a>
           <h1>{grade ? KEEPS[grade - 1].name : tr`Koleksi`}</h1>
-          <p>{grade ? tr`Tingkat koleksi ${grade} dari ${KEEPS.length}` : tr`Kumpulkan item, naikkan tingkatnya, dan buka hadiah khusus di tiap tingkat.`}</p>
+          {grade > 0 && <p>{tr`Tingkat koleksi ${grade} dari ${KEEPS.length}`}</p>}
           <div className="kol-points"><b>{num(points)}</b><small>{tr`poin koleksi`}</small></div>
           <Bar v={next ? (points - from) / (next.need - from) : 1} className="big" />
           <small>{next ? tr`${num(next.need - points)} poin lagi ke ${next.name}` : tr`Tingkat tertinggi`}</small>
@@ -36,7 +36,7 @@ export function CollectionPage() {
       </header>
 
       <section>
-        <header className="bar-head"><h2>{tr`Hadiah tiap tingkat`}</h2><p>{tr`Hanya bisa didapat dari koleksi, dan tetap milikmu walau poinmu turun.`}</p></header>
+        <header className="bar-head"><h2>{tr`Hadiah tiap tingkat`}</h2><Info>{tr`Hanya bisa didapat dari koleksi, dan tetap milikmu walau poinmu turun.`}</Info></header>
         <ol className="tangga">{KEEPS.map((k, i) => {
           const g = i + 1, main = k.gifts[0], got = taken(p, g), ready = !got && grade >= g
           return (
@@ -54,7 +54,7 @@ export function CollectionPage() {
       <Album />
 
       <section>
-        <header className="bar-head"><h2>{tr`Poin tiap item`}</h2><p>{tr`Makin langka itemnya, makin besar poinnya.`}</p></header>
+        <header className="bar-head"><h2>{tr`Poin tiap item`}</h2><Info>{tr`Makin langka itemnya, makin besar poinnya.`}</Info></header>
         <table className="poin"><thead><tr><th scope="col"><span className="sr">{tr`Asal item`}</span></th>{RARITIES.map((r, i) => <th key={r} scope="col" className={`r${i}`}>{r}</th>)}</tr></thead>
           <tbody>{([['pusaka', tr`Shop, Roulette, Market`], ['main', tr`Dari bermain`]] as const).map(([k, name]) => <tr key={k}><th scope="row">{name}</th>{COLLECT_POINTS[k].map((n, i) => <td key={i}>{num(n)}</td>)}</tr>)}</tbody></table>
         <p className="fine">{tr`Setiap salinan dihitung, jadi item kembar dari roulette tetap menambah poin. Item yang kamu jual di Market membawa pergi poinnya.`}</p>
@@ -88,7 +88,7 @@ function Hall() {
   useEffect(() => { if (net !== 'online') return; let off = false; void attempt(() => api<Engraving[]>('GET', '/api/collection/hall')).then((d) => { if (d && !off) setList(d) }); return () => { off = true } }, [net, got])
   return (
     <section>
-      <header className="bar-head"><h2>{tr`Dinding Pusaka`}</h2><p>{tr`Nama di sini terukir selamanya, sesuai urutan siapa yang lebih dulu sampai.`}</p></header>
+      <header className="bar-head"><h2>{tr`Dinding Pusaka`}</h2><Info>{tr`Nama di sini terukir selamanya, sesuai urutan siapa yang lebih dulu sampai.`}</Info></header>
       {net !== 'online' ? <Offline what={tr`Dinding Pusaka`} /> : <ol className="dinding">{[8, 7, 6].map((g) => { const own = list?.filter((e) => e.engraved === g) ?? []; return (
         <li key={g} className={`g${g}`}><header><Grade n={g} /><b>{KEEPS[g - 1].name}</b></header>
           {own.length ? <ol>{own.map((e) => <li key={e.no}><button type="button" className={e.id === profile!.id ? 'aku' : ''} onClick={() => showPlayer(e.id)}><i>{e.no}</i><Medal cp={e.cp} frame={e.frame} /><Nama h={e.honor}>{e.name}</Nama></button></li>)}</ol>

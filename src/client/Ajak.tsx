@@ -1,5 +1,6 @@
 /** Ajak teman: tautan ajakan, kemajuan teman yang diajak, dan syarat untuk pemain yang diajak. Semua hitungannya dari server. */
 import { useEffect, useState, useSyncExternalStore } from 'react'
+import { linkTo } from '../shared/tautan'
 import { INVITE, type InviteRow, type InviteView } from '../shared/economy'
 import { native, serverUrl } from './env'
 import { num, Price } from './Goods'
@@ -72,7 +73,7 @@ export function InvitedBy({ r }: { r: InviteRow }) {
 export function InviteTile({ code, v }: { code: string; v: InviteView | null }) {
   const guest = useStore().profile?.guest
   const share = () => {
-    const url = `${serverUrl}/#ajak=${code}`
+    const url = linkTo(serverUrl, 'ajak', code)
     const text = guest ? tr`Main catur bareng aku di ChessOne: ${url}` : tr`Main catur bareng aku di ChessOne. Daftar lewat tautan ini, lalu kita sama-sama bisa dapat ${INVITE.token} Token One: ${url}`
     if (navigator.share && (native || matchMedia('(pointer: coarse)').matches)) navigator.share({ text }).catch(() => {})
     else navigator.clipboard.writeText(text).then(() => toast(tr`Ajakan disalin`), () => toast(tr`Kode temanmu ${code}`))

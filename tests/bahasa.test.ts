@@ -38,7 +38,7 @@ it('setiap tulisan di aplikasi punya terjemahan Inggris', () => {
 })
 it('pesan galat server punya terjemahan Inggris', () => {
   const missing: string[] = []
-  for (const f of ['app', 'bank', 'cups', 'email', 'hub', 'tables', 'midtrans']) for (const m of readFileSync(`src/server/${f}.ts`, 'utf8').matchAll(/(?:HttpError\(\d+, |CupError\(|BankError\(|PayError\(|BankError\(coin < 0 \? |t: 'wallet', text: |EmailError\(\d+, |t: 'error', text: )(?:'([^']+)'|`([^`]+)`)/g)) {
+  for (const f of ['app', 'bank', 'cups', 'email', 'hub', 'tables', 'midtrans', 'admin']) for (const m of readFileSync(`src/server/${f}.ts`, 'utf8').matchAll(/(?:HttpError\(\d+, |CupError\(|BankError\(|PayError\(|BankError\(coin < 0 \? |t: 'wallet', text: |EmailError\(\d+, |t: 'error', text: )(?:'([^']+)'|`([^`]+)`)/g)) {
     let n = 0; const key = (m[1] ?? m[2]).replace(/\$\{[^}]*\}/g, () => `{${n++}}`)
     if (!(key in EN)) missing.push(key)
   }

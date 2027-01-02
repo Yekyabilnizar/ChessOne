@@ -1,6 +1,6 @@
 import { tr } from './lang'
 import { Chess, type Move, type Square } from 'chess.js'
-import { useEffect, useLayoutEffect, useMemo, useRef, useState, type CSSProperties, type PointerEvent } from 'react'
+import { memo, useEffect, useLayoutEffect, useMemo, useRef, useState, type CSSProperties, type PointerEvent } from 'react'
 import type { Color } from '../shared/progress'
 import { boardUrl, hdPiece, pieceUri } from './art'
 import { moveFx } from './fx'
@@ -51,7 +51,8 @@ interface Props {
   onMove: (uci: string) => void
 }
 
-export function Board({ chess, moves, skin, pieces = skin, start, flip = false, fx, movable, hint, stars, onMove }: Props) {
+/** Hanya digambar ulang saat isinya berubah, bukan pada setiap detak jam pertandingan. */
+export const Board = memo(function Board({ chess, moves, skin, pieces = skin, start, flip = false, fx, movable, hint, stars, onMove }: Props) {
   const ref = useRef<HTMLDivElement>(null)
   const [sel, setSel] = useState<string | null>(null)
   const [promo, setPromo] = useState<{ from: string; to: string } | null>(null)
@@ -169,7 +170,7 @@ export function Board({ chess, moves, skin, pieces = skin, start, flip = false, 
       </div>
     </div>
   )
-}
+})
 
 /** Potongan posisi apa pun, hanya untuk dilihat. */
 export function Still({ fen, skin, pieces = skin, flip }: { fen: string; skin: string; pieces?: string; flip?: boolean }) {
