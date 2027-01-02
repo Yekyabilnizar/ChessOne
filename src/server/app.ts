@@ -5,19 +5,21 @@ import { WebSocketServer } from 'ws'
 import { BOT_LEVELS } from '../shared/engine'
 import { applyPuzzle, cleanName, cleanText, dayNumber, GEAR, owns, validOfflineGame, type Card, type GameRecord, type Profile } from '../shared/progress'
 import { gradeOf, honorOf } from '../shared/collection'
-import { CRESTS, type Club, type Clubs, type Friends, type PlayerView, type Relation } from '../shared/protocol'
+import { CHAT_MAX, CRESTS, SYSTEM, type ChatView, type Club, type Clubs, type Friends, type Inbox, type PlayerView, type Relation } from '../shared/protocol'
 import { applyLesson, lessonOf, lessonSolved } from '../shared/lessons'
 import { dailyPuzzle, puzzleSolved } from '../shared/puzzles'
 import { ACCESS, CUP_MINUTES, CUP_SIZES, CUP_WINDOWS, FORMATS, type Access, type CupRules, type Format } from '../shared/tourney'
 import { eventsNow, INVITE, type OrderView } from '../shared/economy'
 import { BankError, type Order } from './bank'
 import { createBot } from './bot'
+import { cleanChat } from './chat'
 import { createCups, CupError } from './cups'
 import { hash, type Store } from './db'
 import { cleanEmail, createEmail, EmailError } from './email'
 import { createGoogle, type GoogleConfig } from './google'
 import { createHub, type HubOptions } from './hub'
 import { createMidtrans, PayError, type MidtransConfig, type PayStatus } from './midtrans'
+import { NEWS } from './news'
 import { parseDevice, type Push } from './push'
 
 const MIME: Record<string, string> = {
@@ -39,19 +41,28 @@ export function createApp(o: AppOptions) {
   const bot = createBot()
   const cups = createCups(store, () => hub, o.push ?? undefined)
   const hub = createHub(store, bot, { ...o.hub, onCup: cups.done, call: o.push ?? undefined, onPlayed: (id) => void reward(id) })
+  /** Kabar sistem: disimpan di Pesan, lalu ditampilkan langsung bila pemainnya sedang membuka game. */
+  const notify = async (id: string, kind: 'wallet' | 'social', text: string, url: string) => {
+    try { await store.chats.notify(id, text, url) } catch (e) { console.error('Kabar gagal disimpan:', e) }
+    hub.tell(id, { t: kind, text })
+  }
+  void store.chats.publish(NEWS).catch((e) => console.error('Kabar pembaruan gagal diterbitkan:', e))
   /** Membayar hadiah ajak teman bila syaratnya baru saja lengkap, lalu mengabari keduanya. */
   const reward = async (id: string) => {
     try {
       const r = await store.bank.settleInvite(id)
       if (!r) return
-      hub.tell(id, { t: 'wallet', text: `Syarat ajakan selesai. ${INVITE.token} Token One masuk ke saldomu.` })
-      if (r.hostPaid) hub.tell(r.host, { t: 'wallet', text: `${r.name} menyelesaikan syarat ajakanmu. ${INVITE.token} Token One masuk ke saldomu.` })
+      await notify(id, 'wallet', `Syarat ajakan selesai. ${INVITE.token} Token One masuk ke saldomu.`, '#teman')
+      if (r.hostPaid) await notify(r.host, 'wallet', `${r.name} menyelesaikan syarat ajakanmu. ${INVITE.token} Token One masuk ke saldomu.`, '#teman')
     } catch (e) { console.error('Hadiah ajak teman gagal diperiksa:', e) }
   }
   const watch = setInterval(() => {
     if (hub.leading()) void cups.tick().catch((e) => console.error('Turnamen gagal diperiksa:', e))
     void store.turn().catch((e) => console.error('Musim gagal diganti:', e))
   }, 20000)
+  const tidy = () => void store.chats.sweep().catch((e) => console.error('Pesan lama gagal dibersihkan:', e))
+  tidy()
+  const broom = setInterval(tidy, 6 * 3600e3)
   const bell = setInterval(() => void o.push?.tick().catch((e) => console.error('Notifikasi harian gagal:', e)), 60e3)
   // Dibangunkan tiap jam oleh .github/workflows/bangunkan.yml, lalu tetap bangun bila ada jadwal sebelum kunjungan berikutnya.
   const stay = o.naps ? setInterval(() => void cups.soon(100 * 60e3).then((yes) => (yes ? fetch(`${publicUrl}/healthz`, { signal: AbortSignal.timeout(20000) }) : null)).catch((e) => console.error('Gagal menjaga server tetap bangun:', e)), 10 * 60e3) : undefined
@@ -103,6 +114,10 @@ export function createApp(o: AppOptions) {
   const friendsOf = async (me: Profile): Promise<Friends> => {
     const [code, f] = await Promise.all([store.code(me.id), store.friends(me.id)])
     return { code, ...f, friends: f.friends.map(withStatus(await reachable(f.friends.map((c) => c.id)))) }
+  }
+  /** Mengabari yang diajak berteman; menekan tombolnya berkali-kali tidak mengirim kabar lagi. */
+  const befriended = async (id: string, now: Relation, before: Relation, name: string) => {
+    if (now !== before) await notify(id, 'social', now === 'friend' ? `${name} sekarang temanmu` : `${name} ingin berteman`, '#teman')
   }
   const viewClub = async (id: string, me: string): Promise<Club> => {
     const c = await store.club(id)
@@ -215,11 +230,12 @@ export function createApp(o: AppOptions) {
       const id = b.code !== undefined ? await store.byCode(String(b.code).trim().toUpperCase()) : idOf(b.id)
       if (!id || !(await store.get(id))) throw new HttpError(404, 'Pemain tidak ditemukan. Periksa lagi kodenya.')
       if (id === me.id) throw new HttpError(400, 'Itu kodemu sendiri. Bagikan ke temanmu.')
-      const out = await store.addFriend(me.id, id)
+      const before = await store.relation(me.id, id), out = await store.addFriend(me.id, id)
       if (out === 'full') throw new HttpError(400, 'Daftar temanmu sudah penuh')
+      if (out === 'blocked') throw new HttpError(403, 'Pemain ini tidak bisa ditambahkan')
       // Pemain baru yang memasukkan kode temannya sendiri, misalnya di aplikasi Android, juga dihitung diajak.
       if (b.code !== undefined) await store.bank.invite(me.id, id)
-      hub.nudge(id, out === 'friend' ? `${me.name} sekarang temanmu` : `${me.name} ingin berteman`)
+      await befriended(id, out, before, me.name)
       return friendsOf(me)
     },
     'GET /api/invites': async (req) => { const me = await auth(req); await reward(me.id); return store.bank.invites(me.id) },
@@ -231,7 +247,7 @@ export function createApp(o: AppOptions) {
       if (!host) throw new HttpError(404, 'Pemain tidak ditemukan. Periksa lagi kodenya.')
       if (host.id === me.id) throw new HttpError(400, 'Itu kodemu sendiri. Bagikan ke temanmu.')
       const counted = await store.bank.invite(me.id, host.id), before = await store.relation(me.id, host.id)
-      if (before === 'none' || before === 'incoming') { const out = await store.addFriend(me.id, host.id); if (out !== 'full') hub.nudge(host.id, out === 'friend' ? `${me.name} sekarang temanmu` : `${me.name} ingin berteman`) }
+      if (before === 'none' || before === 'incoming') { const out = await store.addFriend(me.id, host.id); if (out === 'sent' || out === 'friend') await befriended(host.id, out, before, me.name) }
       return { counted, name: host.name }
     },
     'POST /api/friends/remove': async (req) => {
@@ -246,10 +262,10 @@ export function createApp(o: AppOptions) {
       const t = tokenOf(req), me = t ? await store.byToken(t) : null, id = idOf(q.get('id'))
       const p = await store.get(id)
       if (!p) throw new HttpError(404, 'Pemain tidak ditemukan')
-      const [relation, club, hall] = await Promise.all([me ? store.relation(me.id, id) : Promise.resolve<Relation>('none'), store.clubOf(id), store.engraving(id)])
+      const [relation, club, hall, chat] = await Promise.all([me ? store.relation(me.id, id) : Promise.resolve<Relation>('none'), store.clubOf(id), store.engraving(id), !!me && me.id !== id && store.mayChallenge(me.id, id)])
       const view: PlayerView = {
         card: { id, name: p.name, xp: p.xp, cp: p.cp, frame: p.frame, title: p.title, grade: gradeOf(p), honor: honorOf(p) }, stats: p.stats, achievements: Object.keys(p.achievements), bestStreak: p.bestStreak,
-        cpPeak: p.cpPeak, createdAt: p.createdAt, history: p.history.slice(0, 10), status: hub.status(id), reach: relation === 'friend' && (await reachable([id])).has(id), relation, club, hall,
+        cpPeak: p.cpPeak, createdAt: p.createdAt, history: p.history.slice(0, 10), status: hub.status(id), reach: relation === 'friend' && (await reachable([id])).has(id), relation, club, hall, chat,
       }
       return view
     },
@@ -288,6 +304,45 @@ export function createApp(o: AppOptions) {
       if (!(await store.kick(me.id, idOf((await body(req)).id)))) throw new HttpError(403, 'Hanya ketua yang bisa mengeluarkan anggota')
       return viewClub((await store.clubOf(me.id))!.id, me.id)
     },
+  }
+
+  /* Pesan antarpemain dan kabar sistem. */
+  const { chats } = store
+  routes['GET /api/inbox'] = async (req) => {
+    const me = await auth(req)
+    const [list, news, blocked] = await Promise.all([chats.list(me.id), chats.notices(me.id), chats.blocked(me.id)])
+    return { chats: list.map((c) => ({ ...c, card: { ...c.card, status: hub.status(c.card.id) } })), notices: news.list, unread: news.unread, blocked } satisfies Inbox
+  }
+  routes['GET /api/chat'] = async (req, q) => {
+    const me = await auth(req), id = idOf(q.get('id')), before = Number(q.get('before') ?? 0), [card] = await store.cards([id])
+    if (!card || id === me.id) throw new HttpError(404, 'Pemain tidak ditemukan')
+    const [page, open, block] = await Promise.all([chats.lines(me.id, id, Number.isSafeInteger(before) && before > 0 ? before : undefined), store.mayChallenge(me.id, id), chats.blocks(me.id, id)])
+    return { card: { ...card, status: hub.status(id) }, ...page, open, blocked: block.mine } satisfies ChatView
+  }
+  routes['POST /api/chat'] = async (req) => {
+    const me = await auth(req)
+    limit(`chat:${me.id}`, 30, 60e3)
+    const b = await body(req), to = idOf(b.to), text = cleanChat(b.text, CHAT_MAX)
+    if (!text) throw new HttpError(400, `Pesan harus 1 sampai ${CHAT_MAX} karakter`)
+    if (to === me.id || !(await store.mayChallenge(me.id, to))) throw new HttpError(403, 'Kamu hanya bisa berkirim pesan dengan teman atau anggota klubmu')
+    const line = await chats.send(me.id, to, text)
+    hub.tell(to, { t: 'chat', from: me.id, name: me.name, text: [...text].slice(0, 80).join('') })
+    void o.push?.chat(to, me, text).catch((e) => console.error('Notifikasi pesan gagal:', e))
+    return line
+  }
+  routes['POST /api/chat/seen'] = async (req) => {
+    const me = await auth(req), b = await body(req)
+    if (b.id === SYSTEM) await chats.seenNotices(me.id)
+    else { const upTo = Number(b.upTo); if (!Number.isSafeInteger(upTo)) throw new HttpError(400, 'Data tidak terbaca'); await chats.seen(me.id, idOf(b.id), upTo) }
+    return {}
+  }
+  routes['POST /api/chat/block'] = async (req) => {
+    const me = await auth(req), b = await body(req), id = idOf(b.id)
+    limit(`block:${me.id}`, 30, 600e3)
+    if (id === me.id || !(await store.get(id))) throw new HttpError(404, 'Pemain tidak ditemukan')
+    await chats.block(me.id, id, b.on === true)
+    hub.nudge(me.id); hub.nudge(id)
+    return {}
   }
 
   /* Notifikasi HP. Tiap perangkat mendaftar sendiri beserta pilihannya. */
@@ -385,7 +440,7 @@ export function createApp(o: AppOptions) {
   routes['POST /api/midtrans'] = async (req) => {
     const { order_id: id } = await body(req)
     const x = till && typeof id === 'string' && /^[0-9a-f-]{36}$/.test(id) ? await bank.findOrder(id) : null
-    if (x && (await checkOrder(x)).fresh) hub.tell(x.user, { t: 'wallet', text: `Pembayaran diterima. ${x.coin} Coin One masuk ke saldomu.` })
+    if (x && (await checkOrder(x)).fresh) await notify(x.user, 'wallet', `Pembayaran diterima. ${x.coin} Coin One masuk ke saldomu.`, '#shop')
     return { ok: true }
   }
   bankRoute('shop/token', (me, b, ref) => bank.buyToken(me.id, String(b.pack), ref()))
@@ -396,7 +451,7 @@ export function createApp(o: AppOptions) {
   bankRoute('market/buy', async (me, b, ref) => {
     saved(me)
     const { sold, ...deal } = await bank.buy(me.id, idOf(b.id), Number(b.price), ref())
-    hub.tell(sold.to, { t: 'wallet', text: `Itemmu di Market laku. Kamu menerima ${sold.net} Token One.` })
+    await notify(sold.to, 'wallet', `Itemmu di Market laku. Kamu menerima ${sold.net} Token One.`, '#market')
     return deal
   })
 
@@ -481,7 +536,7 @@ export function createApp(o: AppOptions) {
     server,
     cups,
     async close() {
-      clearInterval(watch); clearInterval(bell); clearInterval(stay)
+      clearInterval(watch); clearInterval(bell); clearInterval(broom); clearInterval(stay)
       await hub.stop()
       for (const c of wss.clients) c.terminate()
       await new Promise((r) => { server.close(r); server.closeAllConnections() })

@@ -15,6 +15,7 @@ Main di https://chessone.getcomput.com
 - **Cari lawan**: dipasangkan otomatis dengan pemain yang sedang mencari; pencarian juga tampil di lobi pemain lain.
 - **Turnamen custom**: siapa pun bisa mengadakan turnamen gugur, liga, atau Swiss untuk 3 sampai 32 pemain, dengan waktu, batas ronde, jadwal, dan undangan sendiri. Undian, papan, dan klasemen berjalan otomatis. Halamannya menunjukkan langkahmu berikutnya, peta jalur menuju juara, dan cara mainnya.
 - **Teman dan klub**: tambah teman lewat kode, lihat siapa yang online, tantang langsung, dan bandingkan poin pekanan antaranggota klub.
+- **Pesan**: teman dan anggota satu klub bisa saling berkirim pesan, dengan tombol blokir. Kabar sistem (pembaruan, hadiah, penjualan di Market, permintaan berteman, turnamen) muncul di percakapan ChessOne. Pesan disimpan 180 hari dan kabar akun 90 hari.
 - **Ajak teman**: pemain baru yang datang lewat tautan atau kode teman, dan pengundangnya, masing-masing mendapat 100 Token One setelah pemain baru itu menyelesaikan 5 pertandingan online di 2 hari berbeda. Dihitung dan dibayar server; akunnya harus tersimpan, pertandingan melawan pengundang atau sesama undangannya tidak dihitung, dan pengundang dibayar paling banyak untuk 10 teman dalam 30 hari. Angkanya ada di `INVITE` (`economy.ts`).
 - **Teka-teki**: satu soal skakmat setiap hari dengan hitungan hari beruntun, dan ratusan soal latihan.
 - **Belajar catur**: 23 pelajaran interaktif bersama Jaka atau Rara, dari cara jalan bidak sampai taktik dasar, di halaman Teka-teki. Tiap pelajaran memberi 20 XP, tiap bab memberi Token One, dan semuanya selesai membuka gelar Lulusan Kelas Catur. Bisa dikerjakan offline; server memeriksa jawabannya sebelum memberi hadiah.
@@ -117,6 +118,7 @@ Antrean pencarian lawan tetap di memori, dan hanya satu server yang memegang per
 - `src/shared/season.ts`: jadwal dan tema musim. `src/shared/musim.ts`: pengaturan ulang CP dan hadiah musim. Server mengganti musim lewat `turn()` di `src/server/db.ts`, termasuk bila sedang tidur saat musimnya berganti.
 - `src/shared/selingan.ts`: aturan Ludo dan Ular Tangga. `src/server/tables.ts`: meja onlinenya; dadu dikocok server.
 - `src/server/lead.ts`: penyimpanan pertandingan yang berjalan dan serah terima dari server lama ke server baru saat rilis.
+- `src/server/news.ts`: kabar pembaruan untuk semua pemain. Tambahkan satu baris berbahasa Indonesia dan Inggris di tiap rilis yang terasa bagi pemain; terbit sekali saat server baru menyala. `src/server/chat.ts`: penyimpanan pesan, blokir, dan kabar.
 - `src/server/push.ts`: isi dan pengiriman notifikasi. `src/client/kabar.ts`: izin dan pendaftaran perangkat. `public/notif.js`: bagian service worker yang menampilkannya.
 - `src/client`: tampilan (React). Gaya bidak bisa dipilih: 3D atau 2D.
 - `src/client/pusaka.ts`: gambar dan gerakan lima efek gerak Legendaris; efek bawaan ada di `fx.ts`.

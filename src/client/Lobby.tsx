@@ -20,6 +20,7 @@ import { MiniWheel } from './Roulette'
 import { Missions, useRipe } from './Missions'
 import { usePassRipe } from './Pass'
 import { useWallet } from './purse'
+import { InboxButton } from './Pesan'
 import { MusicButton } from './MusicButton'
 import { SettingsButton } from './Settings'
 import { SeasonChip } from './Season'
@@ -84,7 +85,7 @@ export function Lobby({ onPlay, onResume, onSelingan, room, onRoom }: { /** Memb
       </a>
 
       <div className="sisi">
-        <div className="perkakas"><Purse /><div className="tools"><MusicButton /><SettingsButton /></div></div>
+        <div className="perkakas"><Purse /><div className="tools"><InboxButton /><MusicButton /><SettingsButton /></div></div>
         <nav className={`menu-lobi${!wide && shut('hp') ? ' ciut' : ''}`} aria-label={tr`Menu lobi`}>
           <div className="lipat">
           {wide && <Fold name={tr`Kegiatan`} shut={shut('kegiatan')} pings={news} live={here.length} onClick={() => fold('kegiatan')} />}

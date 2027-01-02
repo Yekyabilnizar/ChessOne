@@ -7,7 +7,7 @@ import { lang, tr } from './lang'
 import { api, getState, toast } from './store'
 
 type Prefs = Record<Notif, boolean>
-const KEY = 'chessone.notif', NONE: Prefs = { challenge: false, cup: false, daily: false }
+const KEY = 'chessone.notif', NONE: Prefs = { challenge: false, chat: false, cup: false, daily: false }
 /** Notifikasi dari server butuh Firebase di aplikasi Android; pengingat harian dijadwalkan aplikasinya sendiri. */
 const FCM = native && import.meta.env.VITE_FCM === '1'
 export const KINDS: readonly Notif[] = native && !FCM ? ['daily'] : NOTIFS
@@ -76,7 +76,7 @@ async function syncWeb() {
   await register({ kind: 'web', address: sub.endpoint, keys: { p256dh: text(sub.getKey('p256dh')), auth: text(sub.getKey('auth')) } })
 }
 
-const CHANNELS: [Notif, string][] = [['challenge', tr`Tantangan teman`], ['cup', tr`Giliran turnamen`], ['daily', tr`Misi harian baru`]]
+const CHANNELS: [Notif, string][] = [['challenge', tr`Tantangan teman`], ['chat', tr`Pesan baru`], ['cup', tr`Giliran turnamen`], ['daily', tr`Misi harian baru`]]
 /** Pengingat dijadwalkan untuk dua pekan dan diperpanjang tiap aplikasi dibuka, jadi berhenti sendiri bila gamenya lama ditinggalkan. */
 const DAYS = 14
 async function syncDaily(on: boolean) {

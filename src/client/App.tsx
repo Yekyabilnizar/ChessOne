@@ -10,7 +10,7 @@ import { setPlaying } from './fresh'
 import { LocalGame, OnlineGame, RoomPage, savedGame, type LocalSetup } from './Game'
 import { Arena, useStage, useWide } from './Arena'
 import { Jaka } from './Jaka'
-import { answer, cancelLobby, connect, disconnect, search, send, useLobby } from './net'
+import { answer, cancelLobby, connect, disconnect, search, send, setQuiet, useLobby } from './net'
 import { EmailLogin } from './Email'
 import { holdInvite, InviteNote, useInviteLink } from './Ajak'
 import { Community, PARTS, PlayerLayer, type Part } from './Community'
@@ -35,6 +35,7 @@ import { PassPage } from './Pass'
 import { SeasonChip, SeasonEnd, SeasonPage, useSeasonSync } from './Season'
 import { gradeOf } from '../shared/collection'
 import { KEEPS } from '../shared/economy'
+import { unread, useInbox, useInboxSync } from './inbox'
 import { useWalletSync } from './purse'
 import { ShopTab, STALLS, type Stall } from './Shop'
 
@@ -44,7 +45,7 @@ interface Route { tab: Tab; /** Halaman Koleksi, bagian dari Lemari. */ album: b
 /** Alamat seperti #lemari, #teman, #turnamen=KODE, #belajar=garpu, dan #putar=ID.PEMAIN. */
 const routeNow = (): Route => {
   const [key, value] = location.hash.slice(1).split('='), part = PARTS.find((p) => p === key), stall = STALLS.find((s) => s === key)
-  return { album: key === 'koleksi', season: key === 'musim', pass: key === 'tiket', learn: key === 'belajar' ? value ?? '' : null, tab: key === 'belajar' ? 'tekateki' : part ? 'komunitas' : stall ? 'shop' : key === 'koleksi' ? 'lemari' : TABS.find((t) => t[0] === key)?.[0] ?? 'main', part: part ?? 'turnamen', stall: stall ?? 'shop', open: part === 'turnamen' && value ? value : null, replay: key === 'putar' && value ? value : null }
+  return { album: key === 'koleksi', season: key === 'musim', pass: key === 'tiket', learn: key === 'belajar' ? value ?? '' : null, tab: key === 'belajar' ? 'tekateki' : part ? 'komunitas' : stall ? 'shop' : key === 'koleksi' ? 'lemari' : TABS.find((t) => t[0] === key)?.[0] ?? 'main', part: part ?? 'turnamen', stall: stall ?? 'shop', open: (part === 'turnamen' || part === 'pesan') && value ? value : null, replay: key === 'putar' && value ? value : null }
 }
 const SEEK_MINUTES: [number, string][] = [[0, tr`Bebas`], ...CLASSIC_MINUTES.map((m): [number, string] => [m, tr`${m} menit`])]
 const MINUTES: [number, string][] = CLASSIC_MINUTES.map((m) => [m, tr`${m} menit`])
@@ -170,8 +171,8 @@ export function App() {
   const { profile, token, net, music, sound, voice, toast: note } = useStore()
   const lobby = useLobby()
   const [route, setRoute] = useState(routeNow), { tab } = route
-  const incoming = useFriends()?.incoming.length ?? 0
-  useFriendSync(); useWalletSync(); useSeasonSync(); useInviteLink()
+  const incoming = (useFriends()?.incoming.length ?? 0) + unread(useInbox())
+  useFriendSync(); useWalletSync(); useInboxSync(); useSeasonSync(); useInviteLink()
   const [sheet, setSheet] = useState<Mode | null>(null)
   const [invited, setInvited] = useState(() => sessionStorage.getItem(INVITED))
   const [fun, setFun] = useState<Kind | null>(null), [seated, setSeated] = useState(() => sessionStorage.getItem(SEATED))
@@ -225,6 +226,7 @@ export function App() {
   useEffect(() => setPlaying(!!lobby.game || !!local || !!side || !!lobby.table || !!lobby.wait), [!!lobby.game, !!local, !!side, !!lobby.table, !!lobby.wait]) // room milik sendiri aman dimuat ulang, server menyimpannya
 
   const fighting = !!lobby.game || !!local || !!side || table
+  useEffect(() => setQuiet(!!local || !!side), [!!local, !!side])
   useEffect(() => playScene(fighting ? 'tanding' : 'lobi'), [fighting])
   useEffect(syncMusic, [music])
   useEffect(() => { if (!sound || !voice) hush() }, [sound, voice])
@@ -253,7 +255,7 @@ export function App() {
         {[TABS.slice(0, 3), TABS.slice(3)].map((half, side) => <Fragment key={side}>
           {side === 1 && <a href="#main" className="logo"><svg className="crown" viewBox="0 0 30 18" aria-hidden><path d="m3 15-2-11 7 5 7-9 7 9 7-5-2 11ZM3 16h24v2H3Z" /></svg><span>{tr`ChessOne`}</span></a>}
           <div className="tabs-half">
-        {half.map(([id, name, icon]) => <a key={id} href={`#${id}`} aria-current={tab === id ? 'page' : undefined}><Icon n={icon} /><span>{name}</span>{id === 'komunitas' && incoming > 0 && <i className="ping" aria-label={tr`${incoming} permintaan teman`}>{incoming}</i>}</a>)}
+        {half.map(([id, name, icon]) => <a key={id} href={`#${id}`} aria-current={tab === id ? 'page' : undefined}><Icon n={icon} /><span>{name}</span>{id === 'komunitas' && incoming > 0 && <i className="ping" aria-label={tr`${incoming} kabar baru`}>{incoming}</i>}</a>)}
             {side === 1 && <>
         <a href="#profil" className="me-chip"><Medal cp={profile.cp} frame={profile.frame} /><span><b>{profile.name}</b><small>{tr`${profile.cp} CP`}</small></span></a>
         <span className={`net ${net}`}>{net === 'online' ? 'Online' : net === 'connecting' ? tr`Menyambung…` : 'Offline'}</span></>}
