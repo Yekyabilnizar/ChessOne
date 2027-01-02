@@ -1,0 +1,46 @@
+<!doctype html><meta charset="utf-8"><title>Gambar pratinjau tautan</title>
+<style>
+body { margin: 0; padding: 0; background: #08090a; }
+.kartu { position: relative; width: 1200px; height: 630px; overflow: hidden; background: #0a0b0c; color: #f4f1ea; text-align: center; font-family: 'Plus Jakarta Sans Variable', sans-serif; }
+.kartu > * { position: absolute; }
+.batik { inset: 0; background: var(--kawung) 50% 50% / 84px; opacity: .17; -webkit-mask: radial-gradient(closest-side, #0005 35%, #000); }
+.cahaya { inset: 0; background: radial-gradient(56% 74% at 50% 54%, rgb(226 180 95 / .26), transparent), linear-gradient(transparent 62%, rgb(5 6 7 / .8)); }
+.bingkai { inset: 20px; border: 0 solid; border-image: var(--ukir-garis) 40 / 60px; }
+/* Bidak dan papan dipotong di tepi bingkai. */ .isi { inset: 22px; overflow: hidden; } .isi > * { position: absolute; }
+.panji { top: 20px; left: 50%; width: 270px; height: 112px; margin-left: -135px; background: linear-gradient(#f6d793, #c8923a); clip-path: polygon(0 0, 100% 0, 91% 74%, 50% 100%, 9% 74%); }
+.panji i { position: absolute; inset: 0 3px 3px; background: radial-gradient(closest-side, #0c0d0ee8 40%, #0c0d0e99), var(--kawung) 50% 0 / 40px, #0c0d0e; clip-path: polygon(0 0, 100% 0, 91% 74%, 50% 100%, 9% 74%); }
+.panji b { position: absolute; inset: 24px 0 auto; font: 750 40px/1.1 'Plus Jakarta Sans Variable'; letter-spacing: -.025em; }
+.kiri, .kanan { width: 500px; height: 500px; bottom: 6px; filter: drop-shadow(0 24px 26px #000c); object-fit: contain; }
+.kiri { left: -72px; } .kanan { right: -72px; } .balik { transform: scaleX(-1); }
+.papan { width: 380px; height: 380px; bottom: 82px; border-radius: 10px; box-shadow: 0 0 0 3px #d6a654, 0 30px 50px #000d; }
+.papan.kiri { left: -92px; rotate: -9deg; } .papan.kanan { right: -92px; rotate: 9deg; }
+.kata { inset: 142px 335px 50px; display: grid; align-content: center; justify-items: center; gap: 22px; text-shadow: 0 4px 24px #000; }
+.kata b { font-size: 86px; font-weight: 780; line-height: 1.02; letter-spacing: -.035em; text-wrap: balance; }
+.kata i { width: 320px; height: 14px; background: linear-gradient(90deg, transparent, #e2b45f 44%, transparent 44% 56%, #e2b45f 56%, transparent) 50% / 100% 2px no-repeat; position: relative; }
+.kata i::after { content: ''; position: absolute; left: 154px; top: 1px; width: 12px; height: 12px; background: #e2b45f; rotate: 45deg; }
+.kata span { font-size: 35px; font-weight: 600; line-height: 1.25; color: #edc67f; text-wrap: balance; }
+</style>
+<body><script type="module">
+import '@fontsource-variable/plus-jakarta-sans/wght.css'
+import css from '/src/client/style.css?raw'
+// Motif kawung dan bingkai ukirnya sama dengan yang dipakai game.
+const svg = (name) => css.match(new RegExp(`--${name}: (url\\('.*?'\\));`))[1], root = document.documentElement.style
+root.setProperty('--kawung', svg('kawung')); root.setProperty('--ukir-garis', svg('ukir-on').replace('fill=%22url(%23f)%22', 'fill=%22none%22'))
+const piece = (side, n, flip) => `<img class="${side} ${flip ? 'balik' : ''}" src="/art/besar-${n}.webp">`, board = (side, n) => `<img class="${side} papan" src="/art/${n}.webp">`
+const CARDS = {
+  utama: [piece('kiri', 'majapahit-wq') + piece('kanan', 'jati-bk'), 'Ayo main catur', 'Online, offline, dan ranked'],
+  ajak: [piece('kiri', 'majapahit-wn', true) + piece('kanan', 'jati-bk'), 'Main bareng, yuk!', 'Temanmu mengajakmu main catur'],
+  gabung: [piece('kiri', 'majapahit-wk') + piece('kanan', 'jati-bk'), 'Kamu ditantang!', 'Papannya sudah siap'],
+  turnamen: [piece('kiri', 'majapahit-wq') + piece('kanan', 'majapahit-wk'), 'Turnamen catur', 'Siapa juaranya?'],
+  putar: [piece('kiri', 'majapahit-wn', true) + piece('kanan', 'majapahit-wn'), 'Putar ulang', 'Tonton langkah demi langkah'],
+  ludo: [board('kiri', 'selingan-ludo-3') + board('kanan', 'selingan-ludo-3'), 'Main Ludo, yuk!', 'Mejanya sudah siap'],
+  ular: [board('kiri', 'selingan-ular') + board('kanan', 'selingan-ular'), 'Main Ular Tangga!', 'Mejanya sudah siap'],
+}
+window.names = Object.keys(CARDS)
+window.show = async (n) => {
+  const [art, title, sub] = CARDS[n]
+  document.body.innerHTML = `<div class="kartu"><div class="batik"></div><div class="cahaya"></div><div class="isi">${art}</div><div class="bingkai"></div><div class="panji"><i></i><b>ChessOne</b></div><div class="kata"><b>${title}</b><i></i><span>${sub}</span></div></div>`
+  await document.fonts.ready; await Promise.all([...document.images].map((x) => x.decode()))
+}
+window.ready = true
+</script>

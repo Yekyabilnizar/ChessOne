@@ -1,6 +1,7 @@
 import { lang, tr } from './lang'
 import { Chess, type Move } from 'chess.js'
 import { useCallback, useEffect, useMemo, useRef, useState, type CSSProperties, type ReactNode } from 'react'
+import { linkTo } from '../shared/tautan'
 import { BOT_LEVELS } from '../shared/engine'
 import { KEEPS } from '../shared/economy'
 import { levelOf, mascotOf, naturalEnd, tierIndex, titleName, uciToMove, type Color, type EndReason, type Gain, type Mode, type Result } from '../shared/progress'
@@ -250,7 +251,7 @@ export function RoomPage({ onLeave }: { onLeave: () => void }) {
   const { profile } = useStore(), { room, wait, link } = useLobby(), me = profile!, at = room ?? wait!, mins = at.minutes * 60000
   const copy = (text: string, ok: string) => navigator.clipboard.writeText(text).then(() => toast(ok), () => toast(tr`Tidak bisa menyalin. Salin kodenya manual.`))
   const share = () => {
-    const url = `${serverUrl}/#gabung=${at.code}`, text = tr`Main catur ${at.minutes} menit denganku di ChessOne. Kode: ${at.code}`
+    const url = linkTo(serverUrl, 'gabung', at.code), text = tr`Main catur ${at.minutes} menit denganku di ChessOne. Kode: ${at.code}`
     if (navigator.share && (native || matchMedia('(pointer: coarse)').matches)) navigator.share({ title: 'ChessOne', text, url }).catch(() => {})
     else void copy(`${text} ${url}`, tr`Undangan disalin. Tempel di chat temanmu.`)
   }

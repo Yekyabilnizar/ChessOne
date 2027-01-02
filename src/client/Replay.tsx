@@ -1,6 +1,7 @@
 import { tr } from './lang'
 import { Chess } from 'chess.js'
 import { useEffect, useMemo, useState } from 'react'
+import { linkTo } from '../shared/tautan'
 import type { Color } from '../shared/progress'
 import type { SharedGame } from '../shared/protocol'
 import { Board } from './Board'
@@ -32,7 +33,7 @@ async function find(key: string): Promise<SharedGame> {
 export function Replay({ id, onExit }: { id: string; onExit: () => void }) {
   const [game, setGame] = useState<SharedGame | null>(null), [fail, setFail] = useState('')
   useEffect(() => { setGame(null); setFail(''); find(id).then(setGame, (e) => setFail(e?.status ? e.message : tr`Pertandingan ini hanya bisa dibuka saat online.`)) }, [id])
-  if (game) return <Study key={id} g={game} link={serverUrl ? `${serverUrl}/#putar=${id}` : ''} onExit={onExit} />
+  if (game) return <Study key={id} g={game} link={serverUrl ? linkTo(serverUrl, 'putar', id) : ''} onExit={onExit} />
   return <main className="page"><div className="empty"><p>{fail || tr`Membuka pertandingan…`}</p><button type="button" className="btn plain" onClick={onExit}>{tr`Kembali`}</button></div></main>
 }
 

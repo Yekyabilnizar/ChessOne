@@ -1,4 +1,5 @@
 import { createReadStream, existsSync, statSync } from 'node:fs'
+import { readFile } from 'node:fs/promises'
 import { createServer, type IncomingMessage, type ServerResponse } from 'node:http'
 import { extname, join, normalize, sep } from 'node:path'
 import { WebSocketServer } from 'ws'
@@ -8,6 +9,7 @@ import { gradeOf, honorOf } from '../shared/collection'
 import { CRESTS, type Club, type Clubs, type Friends, type PlayerView, type Relation } from '../shared/protocol'
 import { applyLesson, lessonOf, lessonSolved } from '../shared/lessons'
 import { dailyPuzzle, puzzleSolved } from '../shared/puzzles'
+import { readLink } from '../shared/tautan'
 import { ACCESS, CUP_MINUTES, CUP_SIZES, CUP_WINDOWS, FORMATS, type Access, type CupRules, type Format } from '../shared/tourney'
 import { eventsNow, INVITE, type OrderView } from '../shared/economy'
 import { PLAYER_SORTS, type AdminHealth, type AdminSummary, type OrderStatus } from '../shared/admin'
@@ -23,10 +25,11 @@ import { createGoogle, type GoogleConfig } from './google'
 import { createHub, type HubOptions } from './hub'
 import { createInspector, type Judge } from './inspector'
 import { createMidtrans, PayError, type MidtransConfig, type PayStatus } from './midtrans'
+import { dress, preview } from './pratinjau'
 import { parseDevice, type Push } from './push'
 
 const MIME: Record<string, string> = {
-  '.html': 'text/html; charset=utf-8', '.js': 'text/javascript', '.css': 'text/css', '.svg': 'image/svg+xml', '.png': 'image/png',
+  '.html': 'text/html; charset=utf-8', '.js': 'text/javascript', '.css': 'text/css', '.svg': 'image/svg+xml', '.png': 'image/png', '.jpg': 'image/jpeg',
   '.mp3': 'audio/mpeg', '.woff2': 'font/woff2', '.webmanifest': 'application/manifest+json', '.json': 'application/json', '.ico': 'image/x-icon',
 }
 const APP_SCHEME = 'chessone://auth'
@@ -518,21 +521,25 @@ export function createApp(o: AppOptions) {
   }
 
   const csp = "default-src 'self'; img-src 'self' data:; style-src 'self' 'unsafe-inline'; font-src 'self' data:; connect-src 'self' ws: wss:; worker-src 'self' blob:; frame-ancestors 'none'; base-uri 'none'; form-action 'self'"
-  function serveFile(path: string, res: ServerResponse, head: boolean) {
+  async function serveFile(path: string, req: IncomingMessage, res: ServerResponse) {
     const root = normalize(o.webDir)
     let file = normalize(join(root, path))
     if (!file.startsWith(root + sep) || !existsSync(file) || !statSync(file).isFile()) {
-      if (extname(path)) { res.writeHead(404); return res.end() }
+      if (extname(path) && !readLink(path)) { res.writeHead(404); return res.end() }
       file = join(root, 'index.html')
       if (!existsSync(file)) { res.writeHead(404); return res.end('Jalankan `npm run build` dulu.') }
     }
+    const page = file === join(root, 'index.html') ? dress(await readFile(file, 'utf8'), await preview(store, path, () => limit(`tautan:${ipOf(req)}`, 60, 60e3)), publicUrl, path) : null
     const hashed = file.includes(`${sep}assets${sep}`)
     res.writeHead(200, {
       'content-type': MIME[extname(file)] ?? 'application/octet-stream',
       'cache-control': hashed ? 'public, max-age=31536000, immutable' : 'no-cache',
       'content-security-policy': csp, 'x-content-type-options': 'nosniff', 'referrer-policy': 'no-referrer',
+      // Tautan pribadi tidak perlu muncul di mesin pencari.
+      ...(readLink(path) && { 'x-robots-tag': 'noindex' }),
     })
-    if (head) return res.end()
+    if (req.method === 'HEAD') return res.end()
+    if (page !== null) return res.end(page)
     createReadStream(file).on('error', () => res.destroy()).pipe(res)
   }
 
@@ -563,7 +570,7 @@ export function createApp(o: AppOptions) {
       if (req.method !== 'GET' && req.method !== 'HEAD') { res.writeHead(405); return res.end() }
       let path: string
       try { path = decodeURIComponent(url.pathname) } catch { res.writeHead(400); return res.end() }
-      serveFile(path === '/' ? '/index.html' : path, res, req.method === 'HEAD')
+      await serveFile(path === '/' ? '/index.html' : path, req, res)
     } catch (e) {
       const known = e instanceof HttpError || e instanceof EmailError || e instanceof CupError || e instanceof BankError || e instanceof PayError, status = e instanceof HttpError || e instanceof EmailError ? e.status : e instanceof PayError ? 503 : known ? 400 : 500
       if (!known) console.error(e)
