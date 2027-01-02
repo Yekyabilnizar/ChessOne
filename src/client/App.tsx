@@ -29,7 +29,7 @@ import { LangPicker } from './Settings'
 import { listenNotif, refreshNotif } from './kabar'
 import { hush } from './voice'
 import { finishGoogle, getState, loginGoogle, loginGuest, toast, useStore } from './store'
-import { Big, GoogleG, Icon, Medal, Modal, Rank, Segments } from './ui'
+import { Big, GoogleG, Icon, LogoMark, Medal, Modal, Rank, Segments } from './ui'
 import { Wardrobe } from './Wardrobe'
 import { CollectionPage } from './Collection'
 import { PassPage } from './Pass'
@@ -61,7 +61,7 @@ function Login({ erase }: { /** Datang untuk menghapus akun, jadi harus masuk ke
   return (
     <main className="login">
       <div className="login-box">
-        <h1 className="logo">{tr`ChessOne`}</h1>
+        <h1 className="logo"><LogoMark /><span>{tr`ChessOne`}</span></h1>
         <p>{tr`Catur klasik dan ranked, online maupun offline.`}</p>
         {erase ? <p className="note">{tr`Masuk dulu ke akun yang mau kamu hapus.`}</p> : <InviteNote />}
         {email && <EmailLogin onStep={setStep} />}
@@ -260,7 +260,7 @@ export function App() {
     <>
       <nav className="tabs">
         {[TABS.slice(0, 3), TABS.slice(3)].map((half, side) => <Fragment key={side}>
-          {side === 1 && <a href="#main" className="logo"><svg className="crown" viewBox="0 0 30 18" aria-hidden><path d="m3 15-2-11 7 5 7-9 7 9 7-5-2 11ZM3 16h24v2H3Z" /></svg><span>{tr`ChessOne`}</span></a>}
+          {side === 1 && <a href="#main" className="logo"><LogoMark /><span>{tr`ChessOne`}</span></a>}
           <div className="tabs-half">
         {half.map(([id, name, icon]) => <a key={id} href={`#${id}`} aria-current={tab === id ? 'page' : undefined}><Icon n={icon} /><span>{name}</span>{id === 'komunitas' && incoming > 0 && <i className="ping" aria-label={tr`${incoming} permintaan teman`}>{incoming}</i>}</a>)}
             {side === 1 && <>
