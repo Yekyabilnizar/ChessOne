@@ -1,5 +1,5 @@
 import { tr } from './lang'
-import { useState } from 'react'
+import { useEffect, useState } from 'react'
 import { collectible, KEEPS, type Gift } from '../shared/economy'
 import { album, COLLECT_POINTS, collectPoints, copies, gradeAt, ripeGrades, taken, type Entry } from '../shared/collection'
 import { owns, RARITIES, type Gear } from '../shared/progress'
@@ -8,8 +8,11 @@ import { GearArt, KINDS, num } from './Goods'
 import { Offline } from './pages'
 import { trade } from './purse'
 import { play } from './sound'
-import { update, useStore } from './store'
-import { Bar, Grade, Icon, Modal, Segments } from './ui'
+import { attempt } from './social'
+import { showPlayer } from './Community'
+import type { Engraving } from '../shared/protocol'
+import { api, update, useStore } from './store'
+import { Bar, Grade, Icon, Medal, Modal, Nama, Segments } from './ui'
 
 const KIND: Partial<Record<Gear, string>> = { ...KINDS, title: tr`Gelar` }
 
@@ -40,13 +43,14 @@ export function CollectionPage() {
             <li key={k.name}><button type="button" className={`tingkat r${main.rare} ${got ? 'got' : ready ? 'ready' : 'jauh'}`} onClick={() => setOpen(g)}>
               <span className="tingkat-top"><Grade n={g} /><b>{k.name}</b><small>{tr`${num(k.need)} poin`}</small></span>
               <span className={`art of-${main.slot}`}><GiftArt g={main} /></span>
-              <span className="tingkat-text"><em>{KIND[main.slot]}</em><b>{main.name}</b>{k.gifts.length > 1 && <small>{tr`dan ${k.gifts.length - 1} hadiah lain`}</small>}</span>
+              <span className="tingkat-text"><em>{KIND[main.slot]}</em><b>{main.name}</b>{k.gifts.length + (k.perks?.length ?? 0) > 1 && <small>{tr`dan ${k.gifts.length - 1 + (k.perks?.length ?? 0)} hadiah lain`}</small>}</span>
               <span className="tingkat-foot">{got ? <><Icon n="check" />{tr`Sudah diambil`}</> : ready ? <><Icon n="gift" />{tr`Ambil hadiah`}</> : <><Icon n="lock" />{tr`${num(k.need - points)} poin lagi`}</>}</span>
             </button></li>
           )
         })}</ol>
       </section>
 
+      <Hall />
       <Album />
 
       <section>
@@ -70,11 +74,27 @@ function GiftModal({ grade, points, onClose }: { grade: number; points: number; 
     <Modal title={fresh ? tr`Jadi milikmu` : tr`Hadiah ${k.name}`} onClose={onClose} className={`beli hadiah-kol r${main.rare} ${fresh ? 'done' : ''}`}>
       <div className={`pajang of-${main.slot}`}><i className="rays" aria-hidden /><GiftArt g={main} /></div>
       <div className="beli-text"><em>{RARITIES[main.rare]}, {KIND[main.slot]}</em><b>{main.name}</b><p>{main.blurb}</p></div>
-      {rest.length > 0 && <ul className="ikut">{rest.map((g) => <li key={g.slot + g.id} className={`r${g.rare}`}><span className={`art of-${g.slot}`}>{g.slot === 'title' ? <Icon n="star" /> : <GiftArt g={g} />}</span><div><b>{g.name}</b><small>{KIND[g.slot]}</small></div></li>)}</ul>}
+      {rest.length + (k.perks?.length ?? 0) > 0 && <ul className="ikut">{rest.map((g) => <li key={g.slot + g.id} className={`r${g.rare}`}><span className={`art of-${g.slot}`}>{g.slot === 'title' ? <Icon n="star" /> : <GiftArt g={g} />}</span><div><b>{g.name}</b><small>{KIND[g.slot]}</small></div></li>)}{k.perks?.map((x) => <li key={x.name} className="r3"><span className="art"><Icon n={x.icon} /></span><div><b>{x.name}</b><small>{x.blurb}</small></div></li>)}</ul>}
       {got ? <div className="row"><button type="button" className="btn plain" onClick={onClose}>{tr`Tutup`}</button><button type="button" className="btn gold" disabled={worn} onClick={() => { update(Object.fromEntries(k.gifts.map((g) => [g.slot, g.id]))); play('win'); onClose() }}>{worn ? tr`Terpasang` : rest.length ? tr`Pasang semua` : tr`Pasang`}</button></div>
         : ready ? net !== 'online' ? <Offline what={tr`Mengambil hadiah`} /> : <button type="button" className="btn gold wide" disabled={busy} onClick={() => { setBusy(true); void trade('collection/claim', { grade }).then((d) => { setBusy(false); if (d) { play('win'); setFresh(true) } }) }}><Icon n="gift" />{tr`Ambil hadiah`}</button>
           : <div className="kurang-poin"><Bar v={points / k.need} className="big" /><small>{tr`${num(points)} dari ${num(k.need)} poin`}</small></div>}
     </Modal>
+  )
+}
+
+/** Dinding Pusaka: nama pemain yang mencapai tiga tingkat teratas, dengan nomor urut yang tetap. */
+function Hall() {
+  const { net, profile } = useStore(), [list, setList] = useState<Engraving[] | null>(null), got = profile!.kolektor?.length
+  useEffect(() => { if (net !== 'online') return; let off = false; void attempt(() => api<Engraving[]>('GET', '/api/collection/hall')).then((d) => { if (d && !off) setList(d) }); return () => { off = true } }, [net, got])
+  return (
+    <section>
+      <header className="bar-head"><h2>{tr`Dinding Pusaka`}</h2><p>{tr`Nama di sini terukir selamanya, sesuai urutan siapa yang lebih dulu sampai.`}</p></header>
+      {net !== 'online' ? <Offline what={tr`Dinding Pusaka`} /> : <ol className="dinding">{[8, 7, 6].map((g) => { const own = list?.filter((e) => e.engraved === g) ?? []; return (
+        <li key={g} className={`g${g}`}><header><Grade n={g} /><b>{KEEPS[g - 1].name}</b></header>
+          {own.length ? <ol>{own.map((e) => <li key={e.no}><button type="button" className={e.id === profile!.id ? 'aku' : ''} onClick={() => showPlayer(e.id)}><i>{e.no}</i><Medal cp={e.cp} frame={e.frame} /><Nama h={e.honor}>{e.name}</Nama></button></li>)}</ol>
+            : <p>{list ? tr`Nomor 1 masih kosong. Jadilah yang pertama.` : tr`Sebentar.`}</p>}
+        </li>) })}</ol>}
+    </section>
   )
 }
 

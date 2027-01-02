@@ -50,6 +50,16 @@ describe('mengambil hadiah', () => {
     const p = await store.edit(id, (x) => moveItem(x, 'pieces.merapi', -1))
     expect(p.kolektor).toEqual([1]); expect(gradeOf(p)).toBe(0); expect(ripeGrades(p)).toEqual([]); expect(owns(p, 'title', 'pencinta')).toBe(true)
   })
+  it('Dinding Pusaka memberi nomor urut yang tetap dan tidak kembar', async () => {
+    const ids = await Promise.all(['Ana', 'Bayu', 'Citra'].map(async (n) => (await store.guest(n)).profile.id))
+    for (const id of ids) await store.edit(id, (p) => moveItem(p, 'board.obsidian', 50))
+    await Promise.all(ids.map((id) => store.bank.gift(id, 6))); await store.bank.gift(ids[0], 6); await store.bank.gift(ids[0], 5)
+    const hall = await store.hall()
+    expect(hall.map((e) => [e.engraved, e.no, e.honor])).toEqual([[6, 1, 6], [6, 2, 6], [6, 3, 6]]); expect(new Set(hall.map((e) => e.id)).size).toBe(3)
+    expect(hall[0]).not.toHaveProperty('items')
+    await store.edit(ids[0], (p) => moveItem(p, 'board.obsidian', -50))
+    const [c] = await store.cards([ids[0]]); expect([c.grade, c.honor]).toEqual([0, 6]); expect((await store.engraving(ids[0]))!.grade).toBe(6)
+  })
   it('tingkatnya terlihat oleh pemain lain', async () => {
     const { profile: { id } } = await store.guest('Oki')
     await store.edit(id, (p) => full({ ...p, cp: 10 }))

@@ -1,7 +1,7 @@
 import { tr } from './lang'
 import { useEffect, useState } from 'react'
 import { dayNumber, levelProgress, puzzleStreak, TIERS, tierIndex, titleName, type Mode } from '../shared/progress'
-import { gradeOf, ripeGrades } from '../shared/collection'
+import { gradeOf, honorOf, ripeGrades } from '../shared/collection'
 import { RANKED_MINUTES } from '../shared/protocol'
 import { dailyPuzzle } from '../shared/puzzles'
 import { tapped, useStage, useWide } from './Arena'
@@ -21,7 +21,7 @@ import { MusicButton } from './MusicButton'
 import { SettingsButton } from './Settings'
 import { again } from './voice'
 import { setOf, useStore } from './store'
-import { Bar, Big, Icon, Medal, Rank } from './ui'
+import { Bar, Big, Icon, Medal, Nama, Rank } from './ui'
 
 const KEY = 'chessone.mode'
 /** Nama menu: lengkap dengan keterangan di laptop, pendek di HP. */
@@ -59,7 +59,7 @@ export function Lobby({ onPlay, onResume, onSelingan, room, onRoom }: { /** Memb
     <div className="lobby">
       <a className="banner" href="#profil">
         <Medal cp={p.cp} frame={p.frame} /><Rank tier={tier} live />
-        <span className="banner-name"><b>{p.name}</b>{p.title && <small>{titleName(p.title)}</small>}</span>
+        <span className="banner-name"><b><Nama h={honorOf(p)}>{p.name}</Nama></b>{p.title && <small>{titleName(p.title)}</small>}</span>
         <span className="who-level"><i>{tr`Level ${lv.level}`}</i><Bar v={lv.ratio} /></span>
         <span className="banner-cp"><b>{p.cp}</b><small>{TIERS[tier].name}</small></span>
         <small className="tier-line">{above ? tr`${above.cp - p.cp} CP lagi ke ${above.name}` : tr`Tingkat tertinggi`}</small>

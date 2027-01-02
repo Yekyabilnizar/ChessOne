@@ -59,7 +59,7 @@ export interface Profile {
   history: HistoryEntry[]
 }
 /** Bagian profil yang boleh dilihat pemain lain. */
-export interface Card { id: string; name: string; xp: number; cp: number; frame?: string | null; title?: string | null; /** Tingkat koleksi, 0 sampai 8. */ grade?: number }
+export interface Card { id: string; name: string; xp: number; cp: number; frame?: string | null; title?: string | null; /** Tingkat koleksi, 0 sampai 8. */ grade?: number; /** Tingkat tertinggi yang hadiahnya sudah diambil. */ honor?: number }
 /** Bagian profil yang menentukan barang apa saja yang dimiliki. */
 export type Holder = Pick<Profile, 'items' | 'kolektor' | 'xp' | 'cpPeak' | 'achievements'>
 export interface Gain {

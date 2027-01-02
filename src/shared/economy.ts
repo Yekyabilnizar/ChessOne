@@ -59,22 +59,29 @@ export function moveItem(p: Profile, key: string, by: number): Profile {
 export interface Gift { slot: Gear; id: string; name: string; blurb: string; rare: number; /** Warna dan motif jas. */ color?: string; motif?: Motif }
 /** Tenunan benang emas pada jas: garis tipis atau batik kawung. */
 export type Motif = 'larik' | 'kawung'
-export interface Keep { name: string; /** Poin koleksi yang dibutuhkan. */ need: number; gifts: Gift[] }
+export interface Keep { name: string; /** Poin koleksi yang dibutuhkan. */ need: number; gifts: Gift[]; /** Keistimewaan yang berlaku sendiri setelah hadiah tingkat ini diambil, dan terlihat oleh pemain lain. */ perks?: Perk[] }
+export interface Perk { icon: string; name: string; blurb: string }
 /** Delapan tingkat koleksi, dari bawah. Hadiah utama tiap tingkat ditulis paling depan. */
 export const KEEPS: Keep[] = [
   { name: 'Pemula', need: 100, gifts: [{ slot: 'title', id: 'pencinta', name: 'Pencinta Pusaka', blurb: 'Gelar untuk awal sebuah koleksi.', rare: 1 }] },
   { name: 'Penikmat', need: 1_000, gifts: [{ slot: 'frame', id: 'anyam', name: 'Bingkai Anyaman Emas', blurb: 'Dua utas emas yang saling menyilang.', rare: 2 }] },
   { name: 'Pengumpul', need: 3_000, gifts: [{ slot: 'suit', id: 'larik', name: 'Jas Larik Emas', blurb: 'Wol hitam dengan garis benang emas yang tipis.', rare: 2, color: '#15161a', motif: 'larik' }] },
-  { name: 'Kolektor', need: 10_000, gifts: [{ slot: 'frame', id: 'pendar', name: 'Bingkai Pendar Emas', blurb: 'Cahaya berjalan mengelilingi cincin emasnya.', rare: 2 }, { slot: 'title', id: 'kolektor', name: 'Kolektor', blurb: 'Gelar untuk pemilik koleksi yang serius.', rare: 2 }] },
-  { name: 'Kurator', need: 50_000, gifts: [{ slot: 'suit', id: 'prada', name: 'Jas Prada Kawung', blurb: 'Batik kawung prada emas di atas sutra hitam.', rare: 3, color: '#121216', motif: 'kawung' }] },
-  { name: 'Juru Pusaka', need: 150_000, gifts: [{ slot: 'board', id: 'mataram', name: 'Papan Pualam Mataram', blurb: 'Pualam berurat emas, tiap petaknya ditatah garis emas.', rare: 3 }] },
-  { name: 'Empu Pusaka', need: 500_000, gifts: [{ slot: 'pieces', id: 'mataram', name: 'Bidak Pualam Mataram', blurb: 'Pualam putih dan hitam dengan cincin emas di kakinya.', rare: 3 }] },
+  { name: 'Kolektor', need: 10_000, gifts: [{ slot: 'frame', id: 'pendar', name: 'Bingkai Pendar Emas', blurb: 'Cahaya berjalan mengelilingi cincin emasnya.', rare: 2 }, { slot: 'title', id: 'kolektor', name: 'Kolektor', blurb: 'Gelar untuk pemilik koleksi yang serius.', rare: 2 }],
+    perks: [{ icon: 'star', name: 'Nama emas', blurb: 'Namamu berwarna emas di pertandingan, peringkat, dan profil.' }] },
+  { name: 'Kurator', need: 50_000, gifts: [{ slot: 'suit', id: 'prada', name: 'Jas Prada Kawung', blurb: 'Batik kawung prada emas di atas sutra hitam.', rare: 3, color: '#121216', motif: 'kawung' }],
+    perks: [{ icon: 'bolt', name: 'Sambutan emas', blurb: 'Cahaya emas dan lambang tingkatmu tampil di depan lawan saat pertandingan online dimulai.' }] },
+  { name: 'Juru Pusaka', need: 150_000, gifts: [{ slot: 'board', id: 'mataram', name: 'Papan Pualam Mataram', blurb: 'Pualam berurat emas, tiap petaknya ditatah garis emas.', rare: 3 }],
+    perks: [{ icon: 'star', name: 'Nama berkilau', blurb: 'Kilau cahaya berjalan di sepanjang nama emasmu.' }, { icon: 'cup', name: 'Dinding Pusaka', blurb: 'Namamu terukir di Dinding Pusaka dengan nomor urut yang tidak pernah berubah.' }] },
+  { name: 'Empu Pusaka', need: 500_000, gifts: [{ slot: 'pieces', id: 'mataram', name: 'Bidak Pualam Mataram', blurb: 'Pualam putih dan hitam dengan cincin emas di kakinya.', rare: 3 }],
+    perks: [{ icon: 'bolt', name: 'Sambutan agung', blurb: 'Lentera emas beterbangan di belakang namamu saat pertandingan online dimulai.' }] },
   { name: 'Mahakolektor', need: 1_000_000, gifts: [
     { slot: 'scene', id: 'lentera', name: 'Malam Seribu Lentera', blurb: 'Seribu lentera naik dari balik gapura, hanya untuk pemilik tingkat tertinggi.', rare: 3 },
     { slot: 'frame', id: 'mahkota', name: 'Bingkai Mahkota', blurb: 'Cincin emas bermahkota dengan cahaya yang berputar.', rare: 3 },
     { slot: 'title', id: 'mahakolektor', name: 'Mahakolektor', blurb: 'Gelar tertinggi untuk seorang kolektor.', rare: 3 },
-  ] },
+  ], perks: [{ icon: 'crown', name: 'Nama bermahkota', blurb: 'Mahkota emas berdiri di depan namamu di mana pun ia tampil.' }] },
 ]
+/** Mulai tingkat ini nama pemain terukir di Dinding Pusaka. */
+export const HALL_FROM = 6
 /** Semua hadiah beserta nomor tingkatnya, mulai dari 1. */
 export const GIFTS = KEEPS.flatMap((k, i) => k.gifts.map((g) => ({ ...g, grade: i + 1 })))
 export const giftOf = (slot: string, id: string) => GIFTS.find((g) => g.slot === slot && g.id === id)

@@ -22,7 +22,7 @@ Main di https://chessone.getcomput.com
 - **Lemari**: maskot, jas, papan, set bidak, latar lobi, bingkai profil, dan gelar, dengan empat tingkat kelangkaan. Semuanya langsung dicoba di panggung 3D.
 - **Coin One dan Token One**: Coin One hanya dari top up, untuk membeli item di Shop dan memutar Magic Roulette. Token One dari misi harian atau ditukar dari Coin One, untuk jual beli item antarpemain di Market. Coin bisa menjadi token, tidak sebaliknya, dan keduanya tidak bisa diuangkan.
 - **Magic Roulette**: wadah event gacha dengan peluang yang ditampilkan dan jaminan Epik serta Legendaris. Event baru cukup ditambahkan ke `EVENTS`.
-- **Koleksi**: setiap item di Lemari memberi poin sesuai kelangkaannya, termasuk salinannya. Delapan tingkat, dari Pemula sampai Mahakolektor, masing-masing membuka hadiah khusus yang tidak dijual: gelar, bingkai, jas bermotif, papan, bidak, dan latar lobi.
+- **Koleksi**: setiap item di Lemari memberi poin sesuai kelangkaannya, termasuk salinannya. Delapan tingkat, dari Pemula sampai Mahakolektor, masing-masing membuka hadiah khusus yang tidak dijual: gelar, bingkai, jas bermotif, papan, bidak, dan latar lobi. Mulai Kolektor ada keistimewaan yang terlihat oleh lawan: nama emas, sambutan di awal pertandingan online, dan nomor urut di Dinding Pusaka.
 - **Market**: pemain menjual item dengan harganya sendiri; 5% dipotong saat laku.
 - **Misi harian**: enam misi yang dihitung server, berganti pukul 00.00 UTC (07.00 WIB), bersama teka-teki harian.
 - **Profil**: statistik, grafik CP, 20 pencapaian, dan riwayat pertandingan.

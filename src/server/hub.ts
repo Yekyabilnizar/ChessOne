@@ -1,3 +1,4 @@
+import { honorOf } from '../shared/collection'
 import { randomInt, randomUUID } from 'node:crypto'
 import { Chess } from 'chess.js'
 import type { WebSocket } from 'ws'
@@ -19,7 +20,7 @@ interface Game {
 export interface HubOptions { botAfterMs?: number; awayMs?: number; botDelayMs?: number; beatMs?: number; table?: TableOptions; onCup?: (cup: string, game: string, winner: string | null) => Promise<void> }
 
 const other = (c: Color): Color => (c === 'w' ? 'b' : 'w')
-const seatOf = (p: Profile): Seat => ({ name: p.name, level: levelOf(p.xp), cp: p.cp, bot: false })
+const seatOf = (p: Profile): Seat => ({ name: p.name, level: levelOf(p.xp), cp: p.cp, bot: false, frame: p.frame || undefined, title: p.title || undefined, honor: honorOf(p) })
 const botLevelFor = (cp: number) => (cp < 100 ? 1 : cp < 300 ? 2 : cp < 700 ? 3 : cp < 1200 ? 4 : 5)
 
 /** Lawan yang waktunya masih ada tetapi bidaknya tidak mungkin mematkan tidak bisa menang karena waktu. */

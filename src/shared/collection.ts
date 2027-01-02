@@ -29,6 +29,8 @@ export const gradeAt = (points: number) => KEEPS.filter((k) => points >= k.need)
 export const gradeOf = (p: Holder) => gradeAt(collectPoints(p))
 /** Hadiah tingkat ini sudah diambil. */
 export const taken = (p: Holder, grade: number) => !!p.kolektor?.includes(grade)
+/** Tingkat tertinggi yang hadiahnya sudah diambil. Menentukan keistimewaan pemain, dan tidak turun walau itemnya dijual. */
+export const honorOf = (p: Pick<Holder, 'kolektor'>) => Math.max(0, ...(p.kolektor ?? []))
 /** Tingkat yang hadiahnya siap diambil. */
 export function ripeGrades(p: Holder): number[] { const now = gradeOf(p); return KEEPS.map((_, i) => i + 1).filter((g) => g <= now && !taken(p, g)) }
 

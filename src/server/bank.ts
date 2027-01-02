@@ -1,6 +1,6 @@
 import { randomInt, randomUUID } from 'node:crypto'
 import {
-  COIN_PACKS, collectible, countOf, EVENTS, eventNow, KEEPS, LISTING_LIMIT, MISSION_PLIES, missionDay, MISSIONS, moveItem, netOf, NO_PITY, PRICE_MAX, PRICE_MIN, spin, SPIN_COST, TOKEN_PACKS,
+  COIN_PACKS, collectible, countOf, EVENTS, eventNow, HALL_FROM, KEEPS, LISTING_LIMIT, MISSION_PLIES, missionDay, MISSIONS, moveItem, netOf, NO_PITY, PRICE_MAX, PRICE_MIN, spin, SPIN_COST, TOKEN_PACKS,
   type Deal, type ItemKey, type LedgerKind, type LedgerRow, type Listing, type MarketView, type Pity, type RouletteView, type SpinResult, type Wallet,
 } from '../shared/economy'
 import { gradeOf, taken } from '../shared/collection'
@@ -31,6 +31,9 @@ export const BANK_SCHEMA = [
   `create index if not exists spins_user on spins (user_id, event, id desc)`,
   `create table if not exists pity (
      user_id text not null references users(id) on delete cascade, event text not null, epic int not null, legend int not null, total int not null, primary key (user_id, event))`,
+  // Dinding Pusaka: nomor urut pemain yang mencapai tingkat koleksi teratas.
+  `create table if not exists engravings (
+     grade int not null, no int not null, user_id text not null references users(id) on delete cascade, at timestamptz not null default now(), primary key (grade, no), unique (grade, user_id))`,
   `create table if not exists listings (
      id text primary key, seller text not null references users(id) on delete cascade, item text not null, price int not null, status text not null default 'buka',
      buyer text references users(id) on delete set null, created_at timestamptz not null default now(), closed_at timestamptz)`,
@@ -126,6 +129,11 @@ export function createBank(db: Db, opts: BankOptions = {}) {
       if (gradeOf(p) < grade) throw new BankError('Poin koleksimu belum cukup')
       const out: Profile = { ...p, kolektor: [...(p.kolektor ?? []), grade] }
       await q('update users set profile = $2 where id = $1', [id, JSON.stringify(out)])
+      if (grade >= HALL_FROM) {
+        // Satu antrean untuk semua pemain, supaya tidak ada dua orang dengan nomor yang sama.
+        await q('select pg_advisory_xact_lock(7108)')
+        await q('insert into engravings (grade, no, user_id) select $1::int, coalesce(max(no), 0) + 1, $2 from engravings where grade = $1::int', [grade, id])
+      }
       return deal(q, out)
     }),
 

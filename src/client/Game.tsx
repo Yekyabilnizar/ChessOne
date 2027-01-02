@@ -2,7 +2,8 @@ import { lang, tr } from './lang'
 import { Chess, type Move } from 'chess.js'
 import { useCallback, useEffect, useMemo, useRef, useState, type CSSProperties, type ReactNode } from 'react'
 import { BOT_LEVELS } from '../shared/engine'
-import { levelOf, mascotOf, naturalEnd, tierIndex, uciToMove, type Color, type EndReason, type Gain, type Mode, type Result } from '../shared/progress'
+import { KEEPS } from '../shared/economy'
+import { levelOf, mascotOf, naturalEnd, tierIndex, titleName, uciToMove, type Color, type EndReason, type Gain, type Mode, type Result } from '../shared/progress'
 import { EMOTES } from '../shared/protocol'
 import { artUrl, pieceUri } from './art'
 import { Board } from './Board'
@@ -16,7 +17,7 @@ import { getState, recordOffline, setOf, toast, toggleSound, useStore } from './
 import { hush } from './voice'
 import { think } from './think'
 import { landing } from './fx'
-import { Big, bigTier, Confirm, Icon, Medal, Rank } from './ui'
+import { Big, bigTier, Confirm, Grade, Icon, Medal, Nama, Rank } from './ui'
 
 const other = (c: Color): Color => (c === 'w' ? 'b' : 'w')
 const bigFor = (cp: number, c: Color) => (c === 'w' ? bigTier(cp) : 'jati-bk')
@@ -44,7 +45,7 @@ export function useMoveSound(moves: Move[]) {
   }, [moves])
 }
 
-interface SideInfo { /** Bidak besar di layar pembuka. */ big?: string; /** Tingkat, bila pembukanya memakai lambang. */ rank?: number; color: Color; name: string; sub: string; avatar: ReactNode; clock?: number; busy?: boolean }
+interface SideInfo { /** Bidak besar di layar pembuka. */ big?: string; /** Tingkat, bila pembukanya memakai lambang. */ rank?: number; color: Color; name: string; /** Gelar dan keistimewaan koleksi, terlihat oleh kedua pemain. */ title?: string; honor?: number; sub: string; avatar: ReactNode; clock?: number; busy?: boolean }
 function Side({ s, moves, turn, skin, at }: { at: 'foe-seat' | 'my-seat'; s: SideInfo; moves: Move[]; turn: boolean; skin: string }) {
   const taken = moves.filter((m) => m.color === s.color && m.captured).map((m) => m.captured!).sort((a, b) => WORTH[a] - WORTH[b])
   const total = (c: Color) => moves.reduce((n, m) => n + (m.color === c ? (m.captured ? WORTH[m.captured] : 0) + (m.promotion ? WORTH[m.promotion] - 1 : 0) : 0), 0)
@@ -52,10 +53,21 @@ function Side({ s, moves, turn, skin, at }: { at: 'foe-seat' | 'my-seat'; s: Sid
   return (
     <div className={`side ${at} ${turn ? 'turn' : ''}`}>
       <span className="face">{s.avatar}</span>
-      <div className="who"><b>{s.name}</b><small>{s.sub}</small></div>
+      <div className="who"><b><Nama h={s.honor}>{s.name}</Nama></b><small>{s.title ? `${s.sub}, ${s.title}` : s.sub}</small></div>
       <div className="taken">{taken.map((t, i) => <img key={i} alt="" src={pieceUri(t, other(s.color), skin)} />)}{lead > 0 && <em>+{lead}</em>}</div>
       {s.clock !== undefined && <time className={s.clock < 30000 ? 'low' : ''}>{fmt(s.clock)}</time>}
       {s.busy && <span className="dots" aria-label={tr`sedang berpikir`}><i /><i /><i /></span>}
+    </div>
+  )
+}
+/** Satu pemain di layar pembuka. Mulai Kurator ada sambutan emas, mulai Empu Pusaka ditambah lentera. */
+const Entrance = ({ s }: { s: SideInfo }) => {
+  const h = s.honor ?? 0
+  return (
+    <div className={h >= 5 ? `sambut ${h >= 7 ? 'agung' : ''}` : ''}>
+      {h >= 5 && <span className="cahaya"><i />{h >= 7 && Array.from({ length: 14 }, (_, i) => <em key={i} style={{ '--i': i, '--j': (i * 5) % 14 } as CSSProperties} />)}</span>}
+      {s.rank === undefined ? <Big n={s.big!} /> : <Rank tier={s.rank} live />}
+      <b><Nama h={h}>{s.name}</Nama></b>{h >= 5 && <span className="gelar"><Grade n={h} />{s.title ?? KEEPS[h - 1].name}</span>}<small>{s.sub}</small>
     </div>
   )
 }
@@ -119,9 +131,9 @@ function Layout(p: LayoutProps) {
         <div className="actions">{p.actions}</div>
       </aside>
       {intro && p.top.big && p.bottom.big && <div className="versus" aria-hidden>
-        <div>{p.bottom.rank === undefined ? <Big n={p.bottom.big} /> : <Rank tier={p.bottom.rank} live />}<b>{p.bottom.name}</b><small>{p.bottom.sub}</small></div>
+        <Entrance s={p.bottom} />
         <strong>{tr`VS`}</strong>
-        <div>{p.top.rank === undefined ? <Big n={p.top.big} /> : <Rank tier={p.top.rank} live />}<b>{p.top.name}</b><small>{p.top.sub}</small></div>
+        <Entrance s={p.top} />
       </div>}
       {p.children}
     </main>
@@ -292,7 +304,7 @@ export function OnlineGame({ onExit, onRequeue }: { onExit: () => void; onRequeu
     : g.opponentAway ? tr`Lawanmu terputus. Tunggu sebentar, kamu menang bila dia tidak kembali.`
     : chess.inCheck() && turn === you ? tr`Rajamu diskak!` : turn === you ? tr`Giliranmu. Lihat dulu ancamannya.` : tr`Lawan sedang berpikir…`
   const mood: Mood = link !== 'on' ? 'kaget' : result ? (result === 'loss' ? 'sedih' : 'senang') : chess.inCheck() ? 'kaget' : turn === you ? 'santai' : 'pikir'
-  const seat = (s: typeof me, c: Color): SideInfo => ({ big: bigFor(s.cp, c), rank: g.mode === 'ranked' && !s.bot ? tierIndex(s.cp) : undefined, color: c, name: s.name, sub: s.bot ? tr`Bot tingkat ${s.level}` : tr`Level ${s.level}${g.mode === 'ranked' ? `, ${s.cp} CP` : ''}`, avatar: s.bot ? <Jaka frame="wajah" mood={mood === 'sedih' ? 'senang' : 'santai'} /> : <Medal cp={s.cp} />, clock: clock(c) })
+  const seat = (s: typeof me, c: Color): SideInfo => ({ big: bigFor(s.cp, c), rank: g.mode === 'ranked' && !s.bot ? tierIndex(s.cp) : undefined, color: c, name: s.name, title: titleName(s.title) ?? undefined, honor: s.honor, sub: s.bot ? tr`Bot tingkat ${s.level}` : tr`Level ${s.level}${g.mode === 'ranked' ? `, ${s.cp} CP` : ''}`, avatar: s.bot ? <Jaka frame="wajah" mood={mood === 'sedih' ? 'senang' : 'santai'} /> : <Medal cp={s.cp} frame={s.frame} />, clock: clock(c) })
   const exit = () => (g.over ? (leaveGame(), onExit()) : setAsk(true))
   const rematchLabel = g.rematch.offeredBy === you ? tr`Menunggu lawan…` : g.rematch.offeredBy ? tr`Terima tanding ulang` : tr`Tanding ulang`
   return (

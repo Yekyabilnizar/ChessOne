@@ -1,7 +1,7 @@
 import { locale, tr } from './lang'
 import { useState } from 'react'
 import { ACHIEVEMENTS, cleanName, CP_RULES, games, levelProgress, rarity, TIERS, tierIndex, titleName, type HistoryEntry, type Tally } from '../shared/progress'
-import { gradeOf } from '../shared/collection'
+import { gradeOf, honorOf } from '../shared/collection'
 import { KEEPS } from '../shared/economy'
 import { useStage, useWide } from './Arena'
 import { serverUrl } from './env'
@@ -9,7 +9,7 @@ import { SettingsButton } from './Settings'
 import { REASONS } from './Result'
 import { EmailLogin } from './Email'
 import { loginGoogle, logout, probe, setOf, update, useStore } from './store'
-import { Bar, Confirm, Emblem, GoogleG, Grade, Icon, Medal, Modal, Rank, Segments } from './ui'
+import { Bar, Confirm, Emblem, GoogleG, Grade, Icon, Medal, Modal, Nama, Rank, Segments } from './ui'
 
 /** Riwayat yang bisa dibuka untuk diputar ulang. */
 export function HistoryList({ list, user, onOpen }: { list: HistoryEntry[]; user: string; onOpen?: () => void }) {
@@ -76,7 +76,7 @@ export function ProfilePage() {
         <Medal cp={p.cp} frame={p.frame} />
         <div>
           {p.title && <span className="title">{titleName(p.title)}</span>}
-          <h1>{p.name}<button type="button" className="round" aria-label={tr`Ganti nama`} onClick={() => { setName(p.name); setEdit(true) }}><Icon n="edit" /></button></h1>
+          <h1><Nama h={honorOf(p)}>{p.name}</Nama><button type="button" className="round" aria-label={tr`Ganti nama`} onClick={() => { setName(p.name); setEdit(true) }}><Icon n="edit" /></button></h1>
           <span className="who-level"><i>{tr`Level ${lv.level}`}</i><Bar v={lv.ratio} /><small>{tr`${lv.need - lv.into} XP lagi`}</small></span>
           <a className="kol-kecil" href="#koleksi">{grade ? <><Grade n={grade} />{tr`Koleksi: ${KEEPS[grade - 1].name}`}</> : tr`Mulai koleksi`}</a>
         </div>

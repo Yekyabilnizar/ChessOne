@@ -10,7 +10,7 @@ import { connect, send } from './net'
 import { HistoryList, Offline } from './pages'
 import { addFriend, attempt, removeFriend, useFriends } from './social'
 import { api, toast, useStore } from './store'
-import { Confirm, Emblem, Grade, Hero, Icon, Medal, Modal, Segments } from './ui'
+import { Confirm, Emblem, Grade, Hero, Icon, Medal, Modal, Nama, Segments } from './ui'
 
 const STATUS: Record<Status, string> = { online: 'Online', playing: tr`Sedang bertanding`, offline: tr`Tidak online` }
 export const PARTS = ['turnamen', 'teman', 'klub', 'peringkat'] as const
@@ -39,7 +39,7 @@ export const Person = ({ c, status, children }: { c: Card; status?: Status; chil
   <li>
     <button type="button" className="person" onClick={() => showPlayer(c.id)}>
       <span className={`with-dot ${status ?? ''}`}><Medal cp={c.cp} frame={c.frame} /></span>
-      <span className="person-text"><b>{c.name}<Grade n={c.grade} /></b><small>{status ? STATUS[status] : titleName(c.title) ?? tr`Level ${levelOf(c.xp)}, ${TIERS[tierIndex(c.cp)].name}`}</small></span>
+      <span className="person-text"><b><Nama h={c.honor}>{c.name}</Nama><Grade n={c.grade} /></b><small>{status ? STATUS[status] : titleName(c.title) ?? tr`Level ${levelOf(c.xp)}, ${TIERS[tierIndex(c.cp)].name}`}</small></span>
     </button>
     {children}
   </li>
@@ -152,7 +152,7 @@ function RanksTab({ onRanked }: { onRanked: () => void }) {
       <header className="bar-head"><p>{week ? tr`Menang online 3 poin, seri 1 poin. Mulai lagi setiap Senin.` : tr`Berdasarkan Chess Point dari ranked.`}{data?.rank ? tr` Kamu di peringkat ${data.rank}.` : ''}</p><Segments label={tr`Jenis peringkat`} value={kind} options={[['all', tr`Chess Point`], ['week', tr`Pekan ini`]]} onChange={setKind} /></header>
       {!data ? <p className="empty">{tr`Memuat peringkat…`}</p> : !data.top.length ? <div className="empty"><p>{tr`${week ? tr`Belum ada kemenangan online pekan ini.` : tr`Belum ada yang punya Chess Point.`} Jadilah yang pertama!`}</p><button type="button" className="btn gold" onClick={onRanked}>{tr`Main ranked`}</button></div>
         : <>
-          {data.top.length >= 3 && <ol className="podium">{[1, 0, 2].map((i) => { const r = data.top[i]; return <li key={r.id} className={`p${i + 1}`}><button type="button" onClick={() => showPlayer(r.id)}><Medal cp={r.cp} frame={r.frame} /><b>{r.name}</b><small>{r.points} {unit}</small><i>{i + 1}</i></button></li> })}</ol>}
+          {data.top.length >= 3 && <ol className="podium">{[1, 0, 2].map((i) => { const r = data.top[i]; return <li key={r.id} className={`p${i + 1}`}><button type="button" onClick={() => showPlayer(r.id)}><Medal cp={r.cp} frame={r.frame} /><b><Nama h={r.honor}>{r.name}</Nama></b><small>{r.points} {unit}</small><i>{i + 1}</i></button></li> })}</ol>}
           <ol className="people ranked-list" start={data.top.length >= 3 ? 4 : 1} style={{ counterReset: `n ${data.top.length >= 3 ? 3 : 0}` }}>{data.top.slice(data.top.length >= 3 ? 3 : 0).map((r) => <Person key={r.id} c={r}>{r.me && <span className="title">{tr`Kamu`}</span>}<strong>{r.points}<small> {unit}</small></strong></Person>)}</ol>
         </>}
     </section>
@@ -170,7 +170,7 @@ export function PlayerLayer() {
   return <>
     {id && !v && <Modal title={tr`Membuka profil…`} onClose={close} className="small"><p>{tr`Sebentar.`}</p></Modal>}
     {id && v && <Modal title={v.card.name} onClose={close} className="player">
-      <div className="player-top"><span className={`with-dot ${v.status}`}><Medal cp={v.card.cp} frame={v.card.frame} /></span><div>{v.card.title && <span className="title">{titleName(v.card.title)}</span>}{!!v.card.grade && <span className="kol-kecil"><Grade n={v.card.grade} />{KEEPS[v.card.grade - 1].name}</span>}<p>{tr`Level ${levelOf(v.card.xp)}, tingkat ${TIERS[tierIndex(v.card.cp)].name}`}</p><small>{tr`${STATUS[v.status]}. Bergabung ${since.format(new Date(v.createdAt))}.`}</small></div></div>
+      <div className={`player-top ${(v.card.honor ?? 0) >= 6 ? 'mulia' : ''}`}><span className={`with-dot ${v.status}`}><Medal cp={v.card.cp} frame={v.card.frame} /></span><div>{v.card.title && <span className="title">{titleName(v.card.title)}</span>}{!v.hall && !!v.card.grade && <span className="kol-kecil"><Grade n={v.card.grade} />{KEEPS[v.card.grade - 1].name}</span>}{v.hall && <span className="ukiran"><Icon n="cup" />{tr`${KEEPS[v.hall.grade - 1].name} nomor ${v.hall.no} di Dinding Pusaka`}</span>}<p>{tr`Level ${levelOf(v.card.xp)}, tingkat ${TIERS[tierIndex(v.card.cp)].name}`}</p><small>{tr`${STATUS[v.status]}. Bergabung ${since.format(new Date(v.createdAt))}.`}</small></div></div>
       {v.relation !== 'self' && net === 'online' && <div className="row">
         {v.relation === 'none' && <button type="button" className="btn gold" onClick={() => void addFriend({ id: v.card.id })}><Icon n="plus" />{tr`Tambah teman`}</button>}
         {v.relation === 'sent' && <button type="button" className="btn plain" onClick={() => void removeFriend(v.card.id)}>{tr`Batalkan permintaan`}</button>}

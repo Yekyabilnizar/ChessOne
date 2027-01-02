@@ -1,8 +1,8 @@
 import { createHash, randomBytes, randomInt, randomUUID } from 'node:crypto'
 import { mkdirSync } from 'node:fs'
 import { applyGame, newProfile, type Card, type GameRecord, type Gain, type Profile } from '../shared/progress'
-import { gradeOf } from '../shared/collection'
-import { CLUB_LIMIT, type ClubRow, type CupRow, type Ranks, type Relation, type SharedGame } from '../shared/protocol'
+import { gradeOf, honorOf } from '../shared/collection'
+import { CLUB_LIMIT, type ClubRow, type CupRow, type Engraving, type Ranks, type Relation, type SharedGame } from '../shared/protocol'
 
 import { findMatch, type CupState } from '../shared/tourney'
 import { BANK_SCHEMA, createBank, type BankOptions } from './bank'
@@ -81,7 +81,7 @@ async function connect(url: string | undefined, dir: string): Promise<Db> {
 
 const CARD = `u.id, u.cp, u.xp, u.profile->>'name' as name, u.profile->>'frame' as frame, u.profile->>'title' as title,
   u.profile->'items' as items, u.profile->'kolektor' as kolektor, u.profile->'achievements' as achievements, (u.profile->>'cpPeak')::int as peak`
-const card = (r: Row): Card => ({ id: r.id, name: r.name, cp: r.cp, xp: r.xp, frame: r.frame, title: r.title, grade: gradeOf({ items: r.items ?? undefined, kolektor: r.kolektor ?? undefined, achievements: r.achievements ?? {}, xp: r.xp, cpPeak: r.peak ?? 0 }) })
+const card = (r: Row): Card => ({ id: r.id, name: r.name, cp: r.cp, xp: r.xp, frame: r.frame, title: r.title, honor: honorOf({ kolektor: r.kolektor ?? undefined }), grade: gradeOf({ items: r.items ?? undefined, kolektor: r.kolektor ?? undefined, achievements: r.achievements ?? {}, xp: r.xp, cpPeak: r.peak ?? 0 }) })
 /** Poin pekan ini: menang 3, seri 1, hanya dari pertandingan online melawan pemain. Pekan mulai Senin, waktu Jakarta. */
 const WEEK = `select user_id, sum(case record->>'result' when 'win' then 3 when 'draw' then 1 else 0 end)::int as points from games
   where not offline and record->>'versus' = 'player' and created_at >= date_trunc('week', now() at time zone 'Asia/Jakarta') at time zone 'Asia/Jakarta' group by user_id`
@@ -312,6 +312,13 @@ export async function openStore(url: string | undefined, dir: string, bank: Bank
     activeCups: async (): Promise<string[]> => (await db.query(`select id from cups where status in ('buka', 'jalan')`)).map((r) => r.id),
     hosting: async (me: string): Promise<number> => (await db.query(`select count(*)::int as n from cups where owner = $1 and status in ('buka', 'jalan')`, [me]))[0].n,
     async cards(ids: string[]): Promise<Card[]> { return ids.length ? (await db.query(`select ${CARD} from users u where u.id = any($1)`, [ids])).map(card) : [] },
+
+    /** Dinding Pusaka: pemilik tiap tingkat teratas menurut nomor urutnya. */
+    async hall(): Promise<Engraving[]> {
+      const rows = await db.query(`select ${CARD}, h.grade as engraved, h.no, h.at from engravings h join users u on u.id = h.user_id where h.no <= 50 order by h.grade desc, h.no`)
+      return rows.map((r) => ({ ...card(r), engraved: r.engraved, no: r.no, at: new Date(r.at).toISOString() }))
+    },
+    async engraving(id: string): Promise<{ grade: number; no: number } | null> { const [r] = await db.query('select grade, no from engravings where user_id = $1 order by grade desc limit 1', [id]); return r ? { grade: r.grade, no: r.no } : null },
 
     /** Satu pertandingan untuk diputar ulang. */
     async game(id: string, user: string): Promise<SharedGame | null> {

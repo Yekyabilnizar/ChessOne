@@ -2,7 +2,7 @@ import type { Kind, Match } from './selingan'
 import type { CupRules, CupState, Standing } from './tourney'
 import type { Card, Color, EndReason, Gain, HistoryEntry, Mode, Profile } from './progress'
 
-export interface Seat { name: string; level: number; cp: number; bot: boolean }
+export interface Seat { name: string; level: number; cp: number; bot: boolean; frame?: string; title?: string; /** Keistimewaan koleksi, 0 sampai 8. */ honor?: number }
 export interface GameView {
   id: string
   mode: Mode
@@ -102,7 +102,11 @@ export interface Clubs { mine: string | null; top: ClubRow[] }
 export interface PlayerView {
   card: Card; stats: Profile['stats']; achievements: string[]; bestStreak: number; cpPeak: number; createdAt: string
   history: HistoryEntry[]; status: Status; relation: Relation; club: { id: string; name: string; crest: string } | null
+  /** Ukiran tertingginya di Dinding Pusaka. */
+  hall: { grade: number; no: number } | null
 }
+/** Satu nama di Dinding Pusaka. */
+export interface Engraving extends Card { engraved: number; no: number; at: string }
 export interface Ranks { top: (Card & { me: boolean; points: number })[]; rank: number | null }
 export interface SharedGame { id: string; mode: Mode; white: string; black: string; winner: Color | null; reason: EndReason; moves: string[]; at: string; you: Color }
 export const CLUB_LIMIT = 50
